@@ -12,11 +12,11 @@ describe("LayoutComponent query params", () => {
   let router: Router;
   let url: string;
 
-  function setItems(items: LoggedRequest[]) {
+  const setItems = (items: LoggedRequest[]) => {
     const previous = component.items;
     component.items = items;
     component.ngOnChanges({ items: new SimpleChange(previous, items, false) });
-  }
+  };
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({ imports: [WiremockTestingModule] }).compileComponents();

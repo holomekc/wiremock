@@ -1,13 +1,13 @@
 import { DiffSection, NearMissDiff } from "./near-miss-diff";
 import { LoggedRequest } from "../model/wiremock/logged-request";
 
-function request(overrides: Partial<LoggedRequest>): LoggedRequest {
+const request = (overrides: Partial<LoggedRequest>): LoggedRequest => {
   return new LoggedRequest().deserialize({ method: "GET", url: "/", loggedDate: 0, ...overrides } as LoggedRequest);
-}
+};
 
-function statusOf(sections: DiffSection[], part: string): string | undefined {
+const statusOf = (sections: DiffSection[], part: string): string | undefined => {
   return sections.find(section => section.part === part)?.status;
-}
+};
 
 describe("NearMissDiff", () => {
   describe("method", () => {

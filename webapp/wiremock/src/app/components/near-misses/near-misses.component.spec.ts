@@ -13,9 +13,9 @@ describe("NearMissesComponent", () => {
   let component: NearMissesComponent;
   let wiremockService: WiremockService;
 
-  function request(id: string, overrides: Partial<LoggedRequest> = {}): LoggedRequest {
+  const request = (id: string, overrides: Partial<LoggedRequest> = {}): LoggedRequest => {
     return new LoggedRequest().deserialize({ id, method: "GET", url: "/orders", loggedDate: 0, ...overrides } as any);
-  }
+  };
 
   const nearMisses: NearMiss[] = [
     {
@@ -30,12 +30,12 @@ describe("NearMissesComponent", () => {
     },
   ];
 
-  function select(selected: LoggedRequest | undefined) {
+  const select = (selected: LoggedRequest | undefined) => {
     const previous = component.request;
     component.request = selected;
     component.ngOnChanges({ request: new SimpleChange(previous, selected, previous === undefined) });
     fixture.detectChanges();
-  }
+  };
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({ imports: [WiremockTestingModule] }).compileComponents();

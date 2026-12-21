@@ -1,13 +1,13 @@
 import { RequestStubBuilder } from "./request-stub-builder";
 import { LoggedRequest } from "../model/wiremock/logged-request";
 
-function request(overrides: Partial<LoggedRequest>): LoggedRequest {
+const request = (overrides: Partial<LoggedRequest>): LoggedRequest => {
   return new LoggedRequest().deserialize({ method: "GET", url: "/", loggedDate: 0, ...overrides } as LoggedRequest);
-}
+};
 
-function roundTrip(json: string): any {
+const roundTrip = (json: string): any => {
   return JSON.parse(json);
-}
+};
 
 describe("RequestStubBuilder", () => {
   describe("stubFor", () => {
