@@ -63,8 +63,8 @@ export class LoggedRequest extends Proxy implements Item {
   }
 
   deserialize(unchecked: LoggedRequest): LoggedRequest {
-    // We hide a generated id in a "transient" layer
-    UtilService.transient(this, "id", UtilService.generateUUID());
+    // We hide the journal id in a "transient" layer. A stable id keeps the selection when the journal reloads.
+    UtilService.transient(this, "id", (unchecked as any).id || UtilService.generateUUID());
     this.url = unchecked.url;
     this.absoluteUrl = unchecked.absoluteUrl;
     this.clientIp = unchecked.clientIp;
