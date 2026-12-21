@@ -16,6 +16,7 @@ import { AutoRefreshService } from "../../services/auto-refresh.service";
 import { CodeEditorComponent } from "../code-editor/code-editor.component";
 import { NgbModal } from "@ng-bootstrap/ng-bootstrap";
 import { FileNameComponent } from "../../dialogs/file-name/file-name.component";
+import { ConfirmDialogComponent } from "../../dialogs/confirm-dialog/confirm-dialog.component";
 import { fromPromise } from "rxjs/internal/observable/innerFrom";
 
 @Component({
@@ -162,14 +163,20 @@ export class MappingsComponent implements OnInit, OnDestroy, WebSocketListener {
   }
 
   removeMapping(item: Item) {
-    this.wiremockService.deleteMapping(item.getId()).subscribe({
-      next: () => {
-        // do nothing
-      },
-      error: err => {
-        UtilService.showErrorMessage(this.messageService, err);
-      },
-    });
+    ConfirmDialogComponent.open(this.modalService, {
+      title: "Remove mapping",
+      message: `Remove mapping "${item.getTitle()}"?`,
+      confirmLabel: "Remove",
+    })
+      .pipe(switchMap(() => this.wiremockService.deleteMapping(item.getId())))
+      .subscribe({
+        next: () => {
+          // do nothing
+        },
+        error: err => {
+          UtilService.showErrorMessage(this.messageService, err);
+        },
+      });
   }
 
   saveMappings() {
@@ -195,14 +202,21 @@ export class MappingsComponent implements OnInit, OnDestroy, WebSocketListener {
   }
 
   removeAllMappings() {
-    this.wiremockService.deleteAllMappings().subscribe({
-      next: () => {
-        this.messageService.setMessage(new Message("All mappings removed", MessageType.INFO));
-      },
-      error: err => {
-        UtilService.showErrorMessage(this.messageService, err);
-      },
-    });
+    const count = this.result?.mappings.length ?? 0;
+    ConfirmDialogComponent.open(this.modalService, {
+      title: "Remove all mappings",
+      message: `Remove all ${count} mapping${count === 1 ? "" : "s"}?`,
+      confirmLabel: "Remove all",
+    })
+      .pipe(switchMap(() => this.wiremockService.deleteAllMappings()))
+      .subscribe({
+        next: () => {
+          this.messageService.setMessage(new Message("All mappings removed", MessageType.INFO));
+        },
+        error: err => {
+          UtilService.showErrorMessage(this.messageService, err);
+        },
+      });
   }
 
   resetAllScenarios() {
@@ -418,19 +432,25 @@ export class MappingsComponent implements OnInit, OnDestroy, WebSocketListener {
 
   deleteFile() {
     if (this.bodyFileName) {
-      this.wiremockService.deleteFile(this.bodyFileName).subscribe({
-        next: () => {
-          this.messageService.setMessage(new Message(`File "${this.bodyFileName}" deleted.`, MessageType.INFO));
-          if (this.editorText) {
-            this.setMappingForHelper(MappingHelperService.helperRemoveBodyFileName(this.getMappingForHelper()));
-          }
-        },
-        error: err => {
-          this.messageService.setMessage(
-            new Message(`File deletion failed.\n${err.message || err}`, MessageType.ERROR)
-          );
-        },
-      });
+      const fileName = this.bodyFileName;
+      ConfirmDialogComponent.open(this.modalService, {
+        title: "Delete file",
+        message: `Delete file "${fileName}"? This cannot be undone.`,
+      })
+        .pipe(switchMap(() => this.wiremockService.deleteFile(fileName)))
+        .subscribe({
+          next: () => {
+            this.messageService.setMessage(new Message(`File "${fileName}" deleted.`, MessageType.INFO));
+            if (this.editorText) {
+              this.setMappingForHelper(MappingHelperService.helperRemoveBodyFileName(this.getMappingForHelper()));
+            }
+          },
+          error: err => {
+            this.messageService.setMessage(
+              new Message(`File deletion failed.\n${err.message || err}`, MessageType.ERROR)
+            );
+          },
+        });
     }
   }
 }
