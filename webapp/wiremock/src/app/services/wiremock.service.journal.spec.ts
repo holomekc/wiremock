@@ -57,4 +57,27 @@ describe("WiremockService journal", () => {
 
     expect(emitted).toEqual(nearMisses);
   });
+
+  it("asks the server only for matched requests logged after since", () => {
+    service.getRequests(200, new Date("2026-12-21T11:45:00.000Z")).subscribe();
+
+    const request = http.expectOne(req => req.url === environment.url + "requests");
+    expect(request.request.params.get("limit")).toBe("200");
+    expect(request.request.params.get("since")).toBe("2026-12-21T11:45:00.000Z");
+    request.flush({ requests: [] });
+  });
+
+  it("asks the server only for unmatched requests logged after since and keeps the journal total", () => {
+    let emitted: any;
+    service.getUnmatched(undefined, new Date("2026-12-21T11:45:00.000Z")).subscribe(result => (emitted = result));
+
+    const request = http.expectOne(req => req.url === environment.url + "requests");
+    expect(request.request.params.get("unmatched")).toBe("true");
+    expect(request.request.params.has("limit")).toBeFalse();
+    expect(request.request.params.get("since")).toBe("2026-12-21T11:45:00.000Z");
+    request.flush({ requests: [{ request: { url: "/a" } }], meta: { total: 42 }, requestJournalDisabled: false });
+
+    expect(emitted.meta).toEqual({ total: 42 });
+    expect(emitted.requests).toEqual([{ url: "/a" }]);
+  });
 });

@@ -103,29 +103,32 @@ export class WiremockService {
     );
   }
 
-  /** Newest serve events first, at most limit of them. Without limit the whole journal. */
-  getRequests(limit?: number): Observable<GetServeEventsResult> {
+  /** Newest serve events first, at most limit of them, only those logged after since. Without limit the whole journal. */
+  getRequests(limit?: number, since?: Date): Observable<GetServeEventsResult> {
     return this.defaultPipe(
       this.http.get<GetServeEventsResult>(WiremockService.getUrl("requests"), {
-        params: WiremockService.limitParams(limit),
+        params: WiremockService.limitParams(limit, since),
       })
     );
   }
 
-  /** Newest unmatched requests first, at most limit of them. Without limit all of them. */
-  getUnmatched(limit?: number): Observable<FindRequestResult> {
+  /** Newest unmatched requests first, at most limit of them, only those logged after since. Without limit all of them. */
+  getUnmatched(limit?: number, since?: Date): Observable<FindRequestResult> {
     return this.defaultPipe(
       this.http.get<GetServeEventsResult>(WiremockService.getUrl("requests"), {
-        params: WiremockService.limitParams(limit).set("unmatched", "true"),
+        params: WiremockService.limitParams(limit, since).set("unmatched", "true"),
       })
     ).pipe(
-      map(
-        result =>
-          <FindRequestResult>{
-            requests: result.requests.map(event => event.request),
-            requestJournalDisabled: result.requestJournalDisabled,
-          }
-      )
+      map(result => {
+        const unmatched = <FindRequestResult>{
+          requests: result.requests.map(event => event.request),
+          requestJournalDisabled: result.requestJournalDisabled,
+        };
+        if (result.meta) {
+          unmatched.meta = result.meta;
+        }
+        return unmatched;
+      })
     );
   }
 
@@ -154,9 +157,12 @@ export class WiremockService {
     ).pipe(map(result => result.nearMisses));
   }
 
-  private static limitParams(limit?: number): HttpParams {
-    const params = new HttpParams();
-    return limit === undefined ? params : params.set("limit", limit);
+  private static limitParams(limit?: number, since?: Date): HttpParams {
+    let params = new HttpParams();
+    if (limit !== undefined) {
+      params = params.set("limit", limit);
+    }
+    return since === undefined ? params : params.set("since", since.toISOString());
   }
 
   startRecording(recordSpec: RecordSpec): Observable<ResponseDefinition> {
