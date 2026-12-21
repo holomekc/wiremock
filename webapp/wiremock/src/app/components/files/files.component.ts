@@ -1,4 +1,4 @@
-import { Component, HostBinding, OnDestroy, OnInit } from "@angular/core";
+import { Component, HostBinding, OnDestroy, OnInit, ChangeDetectionStrategy } from "@angular/core";
 import { Item } from "../../model/wiremock/item";
 import { File as WmFile } from "../../model/wiremock/file";
 import { WiremockService } from "../../services/wiremock.service";
@@ -17,6 +17,7 @@ import { of } from "rxjs";
   selector: "wm-files",
   templateUrl: "./files.component.html",
   styleUrl: "./files.component.scss",
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class FilesComponent implements OnInit, OnDestroy {

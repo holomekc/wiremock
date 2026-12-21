@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import js from "@eslint/js";
 import { FlatCompat } from "@eslint/eslintrc";
+import angular from "angular-eslint";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -48,17 +49,19 @@ export default [
     },
   },
   ...compat
-    .extends(
-      "eslint:recommended",
-      "plugin:@typescript-eslint/recommended",
-      "plugin:@angular-eslint/recommended",
-      "plugin:@angular-eslint/template/process-inline-templates",
-      "plugin:prettier/recommended"
-    )
+    .extends("eslint:recommended", "plugin:@typescript-eslint/recommended", "plugin:prettier/recommended")
     .map(config => ({
       ...config,
       files: ["**/*.ts"],
     })),
+  ...angular.configs.tsRecommended.map(config => ({
+    ...config,
+    files: ["**/*.ts"],
+  })),
+  {
+    files: ["**/*.ts"],
+    processor: angular.processInlineTemplates,
+  },
   {
     files: ["**/*.ts"],
 
@@ -67,6 +70,8 @@ export default [
       "@typescript-eslint/no-unused-vars": "off",
 
       "@angular-eslint/prefer-standalone": "off",
+      // Components keep ChangeDetectionStrategy.Eager (added by the Angular 22 migration).
+      "@angular-eslint/prefer-on-push-component-change-detection": "off",
 
       "@angular-eslint/directive-selector": [
         "error",
@@ -87,7 +92,11 @@ export default [
       ],
     },
   },
-  ...compat.extends("plugin:@angular-eslint/template/recommended", "plugin:prettier/recommended").map(config => ({
+  ...angular.configs.templateRecommended.map(config => ({
+    ...config,
+    files: ["**/*.html"],
+  })),
+  ...compat.extends("plugin:prettier/recommended").map(config => ({
     ...config,
     files: ["**/*.html"],
   })),

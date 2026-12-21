@@ -1,4 +1,4 @@
-import { Component, inject } from "@angular/core";
+import { Component, inject, ChangeDetectionStrategy } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { LoginService } from "../../services/login.service";
 import { Router } from "@angular/router";
@@ -7,6 +7,7 @@ import { Router } from "@angular/router";
   selector: "wm-login",
   imports: [FormsModule],
   templateUrl: "./login.component.html",
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: "./login.component.scss",
 })
 export class LoginComponent {

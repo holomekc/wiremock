@@ -1,5 +1,5 @@
 import { TestBed } from "@angular/core/testing";
-import { provideHttpClient } from "@angular/common/http";
+import { provideHttpClient, withXhr } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
 
 import { WiremockService } from "./wiremock.service";
@@ -11,7 +11,7 @@ describe("WiremockService", () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [WiremockService, provideHttpClient(), provideHttpClientTesting()],
+      providers: [WiremockService, provideHttpClient(withXhr()), provideHttpClientTesting()],
     });
     service = TestBed.inject(WiremockService);
     http = TestBed.inject(HttpTestingController);

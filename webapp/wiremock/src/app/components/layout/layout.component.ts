@@ -10,6 +10,7 @@ import {
   Output,
   SimpleChanges,
   TemplateRef,
+  ChangeDetectionStrategy,
 } from "@angular/core";
 import { Item } from "../../model/wiremock/item";
 import { UtilService } from "../../services/util.service";
@@ -24,6 +25,7 @@ import { Subject } from "rxjs/internal/Subject";
   selector: "wm-layout",
   templateUrl: "./layout.component.html",
   styleUrls: ["./layout.component.scss"],
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class LayoutComponent implements OnInit, OnChanges, OnDestroy {

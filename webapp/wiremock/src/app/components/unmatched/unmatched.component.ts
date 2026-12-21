@@ -1,4 +1,4 @@
-import { Component, HostBinding, OnDestroy, OnInit } from "@angular/core";
+import { Component, HostBinding, OnDestroy, OnInit, ChangeDetectionStrategy } from "@angular/core";
 import { UtilService } from "../../services/util.service";
 import { WiremockService } from "../../services/wiremock.service";
 import { WebSocketService } from "../../services/web-socket.service";
@@ -16,6 +16,7 @@ import { CurlPreviewComponent } from "../curl-preview/curl-preview.component";
   selector: "wm-unmatched",
   templateUrl: "./unmatched.component.html",
   styleUrls: ["./unmatched.component.scss"],
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class UnmatchedComponent implements OnInit, OnDestroy {

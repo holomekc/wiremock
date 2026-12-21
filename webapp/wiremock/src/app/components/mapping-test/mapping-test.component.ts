@@ -1,4 +1,4 @@
-import { Component, HostBinding, Input, OnChanges, ViewChild } from "@angular/core";
+import { Component, HostBinding, Input, OnChanges, ViewChild, ChangeDetectionStrategy } from "@angular/core";
 import { StubMapping } from "../../model/wiremock/stub-mapping";
 import { FormControl } from "@angular/forms";
 import { debounceTime, distinctUntilChanged } from "rxjs/operators";
@@ -16,6 +16,7 @@ import EditorOptions = Ace.EditorOptions;
   selector: "wm-mapping-test",
   templateUrl: "./mapping-test.component.html",
   styleUrls: ["./mapping-test.component.scss"],
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class MappingTestComponent implements OnChanges {

@@ -1,4 +1,13 @@
-import { Component, ElementRef, HostListener, Input, OnChanges, OnInit, ViewChild } from "@angular/core";
+import {
+  Component,
+  ElementRef,
+  HostListener,
+  Input,
+  OnChanges,
+  OnInit,
+  ViewChild,
+  ChangeDetectionStrategy,
+} from "@angular/core";
 import * as joint from "jointjs";
 import { dia } from "jointjs";
 import dagre from "dagre";
@@ -18,6 +27,7 @@ import Graph = dia.Graph;
   selector: "wm-state-machine",
   templateUrl: "./state-machine.component.html",
   styleUrls: ["./state-machine.component.scss"],
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class StateMachineComponent implements OnInit, OnChanges {
@@ -220,7 +230,7 @@ export class StateMachineComponent implements OnInit, OnChanges {
     });
   }
 
-  @HostListener("window:resize", ["$event"])
+  @HostListener("window:resize")
   onResize() {
     if (this.paper) {
       this.paper.setDimensions(0, 0);
@@ -240,13 +250,13 @@ export class StateMachineComponent implements OnInit, OnChanges {
     }
   }
 
-  @HostListener("document:keyup.space", ["$event"])
+  @HostListener("document:keyup.space")
   onSpaceUp() {
     this.space = false;
     this.dragStartPosition = undefined;
   }
 
-  @HostListener("document:keydown.space", ["$event"])
+  @HostListener("document:keydown.space")
   onSpaceDown() {
     this.space = true;
   }

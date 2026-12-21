@@ -1,10 +1,11 @@
-import { Component } from "@angular/core";
+import { Component, ChangeDetectionStrategy } from "@angular/core";
 import { Message, MessageService, MessageType } from "./message.service";
 
 @Component({
   selector: "wm-message",
   templateUrl: "./message.component.html",
   styleUrls: ["./message.component.scss"],
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class MessageComponent {

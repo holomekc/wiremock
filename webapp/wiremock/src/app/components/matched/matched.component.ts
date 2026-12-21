@@ -1,4 +1,4 @@
-import { Component, HostBinding, OnDestroy, OnInit } from "@angular/core";
+import { Component, HostBinding, OnDestroy, OnInit, ChangeDetectionStrategy } from "@angular/core";
 import { WiremockService } from "../../services/wiremock.service";
 import { WebSocketService } from "../../services/web-socket.service";
 import { Message, MessageService, MessageType } from "../message/message.service";
@@ -16,6 +16,7 @@ import { NgbModal } from "@ng-bootstrap/ng-bootstrap";
   selector: "wm-matched",
   templateUrl: "./matched.component.html",
   styleUrls: ["./matched.component.scss"],
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class MatchedComponent implements OnInit, OnDestroy {

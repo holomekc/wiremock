@@ -6,19 +6,19 @@
   [supportsListView]="false">
   <ng-template #actions let-activeItem>
     <div class="btn-group" role="group">
-      <ng-container *ngIf="state === State.NEW">
+      @if (state === State.NEW) {
         <button type="button" class="btn btn-secondary" (click)="saveNewFile()">
           <fa-icon icon="save"></fa-icon>
           Save
         </button>
-      </ng-container>
-      <ng-container *ngIf="state === State.EDIT">
+      }
+      @if (state === State.EDIT) {
         <button type="button" class="btn btn-secondary" (click)="saveEditFile(activeItem)">
           <fa-icon icon="save"></fa-icon>
           Save
         </button>
-      </ng-container>
-      <ng-container *ngIf="state === State.NORMAL">
+      }
+      @if (state === State.NORMAL) {
         <button type="button" class="btn btn-secondary" (click)="addNewFile()">
           <fa-icon icon="add"></fa-icon>
           New
@@ -44,13 +44,13 @@
           <fa-icon icon="trash"></fa-icon>
           Delete
         </button>
-      </ng-container>
-      <ng-container *ngIf="state === State.EDIT || state === State.NEW">
+      }
+      @if (state === State.EDIT || state === State.NEW) {
         <button type="button" class="btn btn-secondary" (click)="cancelEditing(activeItem)">
           <fa-icon icon="times"></fa-icon>
           Cancel
         </button>
-      </ng-container>
+      }
     </div>
   </ng-template>
   <ng-template #content let-activeItem>

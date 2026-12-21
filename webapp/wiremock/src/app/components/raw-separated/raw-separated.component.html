@@ -18,15 +18,17 @@
         <ng-content select="wm-raw-separated-separated"></ng-content>
       </ng-template>
     </li>
-    <li [ngbNavItem]="TEST" *ngIf="!testHidden" [disabled]="testDisabled">
-      <a ngbNavLink>
-        <fa-icon icon="play"></fa-icon>
-        Test</a
-      >
-      <ng-template ngbNavContent>
-        <ng-content select="wm-raw-separated-test"></ng-content>
-      </ng-template>
-    </li>
+    @if (!testHidden) {
+      <li [ngbNavItem]="TEST" [disabled]="testDisabled">
+        <a ngbNavLink>
+          <fa-icon icon="play"></fa-icon>
+          Test</a
+        >
+        <ng-template ngbNavContent>
+          <ng-content select="wm-raw-separated-test"></ng-content>
+        </ng-template>
+      </li>
+    }
   </ul>
   <div [ngbNavOutlet]="nav" class="navPaneContainer wmHolyGrailBody"></div>
 </div>

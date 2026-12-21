@@ -43,7 +43,9 @@
         </ng-container>
       </wm-raw-separated-raw>
       <wm-raw-separated-separated>
-        <wm-separated *ngIf="activeItem" [activeItem]="activeItem"></wm-separated>
+        @if (activeItem) {
+          <wm-separated [activeItem]="activeItem"></wm-separated>
+        }
       </wm-raw-separated-separated>
     </wm-raw-separated>
   </ng-template>
