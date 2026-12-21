@@ -80,4 +80,15 @@ describe("WiremockService journal", () => {
     expect(emitted.meta).toEqual({ total: 42 });
     expect(emitted.requests).toEqual([{ url: "/a" }]);
   });
+
+  it("gives each unmatched request the id of its serve event, which stays the same across reloads", () => {
+    let emitted: any;
+    service.getUnmatched(200).subscribe(result => (emitted = result));
+
+    http
+      .expectOne(req => req.url === environment.url + "requests")
+      .flush({ requests: [{ id: "e1", request: { url: "/a", method: "GET", loggedDate: 0 } }] });
+
+    expect(new LoggedRequest().deserialize(emitted.requests[0]).getId()).toBe("e1");
+  });
 });

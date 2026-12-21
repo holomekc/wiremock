@@ -21,6 +21,7 @@ import { File as WmFile } from "../model/wiremock/file";
 import { Version } from "../model/wiremock/version";
 import { LoggedRequest } from "../model/wiremock/logged-request";
 import { NearMiss } from "../model/wiremock/near-miss";
+import { ServeEvent } from "../model/wiremock/serve-event";
 
 @Injectable()
 export class WiremockService {
@@ -121,7 +122,7 @@ export class WiremockService {
     ).pipe(
       map(result => {
         const unmatched = <FindRequestResult>{
-          requests: result.requests.map(event => event.request),
+          requests: result.requests.map(event => WiremockService.withServeEventId(event)),
           requestJournalDisabled: result.requestJournalDisabled,
         };
         if (result.meta) {
@@ -155,6 +156,12 @@ export class WiremockService {
         WiremockService.mapBody(journalRequest)
       )
     ).pipe(map(result => result.nearMisses));
+  }
+
+  /** A logged request has no id in JSON. Its serve event's id keeps it selected when the journal reloads. */
+  private static withServeEventId(event: ServeEvent): LoggedRequest {
+    Object.defineProperty(event.request, "id", { value: event.id, enumerable: false, configurable: true });
+    return event.request;
   }
 
   private static limitParams(limit?: number, since?: Date): HttpParams {
