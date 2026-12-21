@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2011-2025 Thomas Akehurst
+ * Copyright (C) 2011-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -53,7 +53,10 @@ import java.net.URI;
 import java.util.*;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import joptsimple.OptionParser;
 import joptsimple.OptionSet;
 
@@ -65,6 +68,7 @@ public class CommandLineOptions implements Options {
   private static final String RECORD_MAPPINGS = "record-mappings";
   private static final String MATCH_HEADERS = "match-headers";
   private static final String PROXY_ALL = "proxy-all";
+  private static final Pattern URL_USER_INFO = Pattern.compile("^([^:/?#]+://)[^/?#@]*@");
   private static final String PRESERVE_HOST_HEADER = "preserve-host-header";
   private static final String PRESERVE_USER_AGENT_PROXY_HEADER = "preserve-user-agent-proxy-header";
   private static final String PROXY_VIA = "proxy-via";
@@ -845,7 +849,7 @@ public class CommandLineOptions implements Options {
       map.put(PROXY_VIA, proxyVia());
     }
     if (proxyUrl() != null) {
-      map.put(PROXY_ALL, nullToString(proxyUrl()));
+      map.put(PROXY_ALL, withCredentialsMasked(proxyUrl()));
       map.put(PRESERVE_HOST_HEADER, shouldPreserveHostHeader());
       map.put(PRESERVE_USER_AGENT_PROXY_HEADER, shouldPreserveUserAgentProxyHeader());
     }
@@ -970,20 +974,29 @@ public class CommandLineOptions implements Options {
         : DataTruncationSettings.DEFAULTS;
   }
 
+  private static String withCredentialsMasked(String url) {
+    Matcher userInfo = URL_USER_INFO.matcher(url);
+    return userInfo.find() ? userInfo.replaceFirst("$1") + " (with credentials)" : url;
+  }
+
   @Override
   public NetworkAddressRules getProxyTargetRules() {
     DefaultNetworkAddressRules.Builder builder = NetworkAddressRules.builder();
     if (optionSet.has(ALLOW_PROXY_TARGETS)) {
-      Arrays.stream(((String) optionSet.valueOf(ALLOW_PROXY_TARGETS)).split(","))
-          .forEach(builder::allow);
+      proxyTargetsFrom(ALLOW_PROXY_TARGETS).forEach(builder::allow);
     }
 
     if (optionSet.has(DENY_PROXY_TARGETS)) {
-      Arrays.stream(((String) optionSet.valueOf(DENY_PROXY_TARGETS)).split(","))
-          .forEach(builder::deny);
+      proxyTargetsFrom(DENY_PROXY_TARGETS).forEach(builder::deny);
     }
 
     return builder.build();
+  }
+
+  private Stream<String> proxyTargetsFrom(String option) {
+    return Arrays.stream(((String) optionSet.valueOf(option)).split(","))
+        .map(String::trim)
+        .filter(target -> !target.isEmpty());
   }
 
   @SuppressWarnings("unchecked")
