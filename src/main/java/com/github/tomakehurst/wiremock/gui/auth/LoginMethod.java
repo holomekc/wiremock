@@ -19,9 +19,11 @@ import com.fasterxml.jackson.databind.JsonNode;
 import java.util.Optional;
 
 /**
- * A way to log in. Phase 1 only has {@link PasswordLoginMethod}; further factors (TOTP, recovery
- * codes) or providers (passkeys, OIDC) are meant to be added as additional implementations, with
- * {@code POST /__admin/auth/login} selecting the method via the {@code method} field of the body.
+ * A way to log in (first factor). Phase 1 only has {@link PasswordLoginMethod}; further providers
+ * (passkeys, OIDC) are meant to be added as additional implementations, with {@code POST
+ * /__admin/auth/login} selecting the method via the {@code method} field of the body. The optional
+ * second factor (TOTP or recovery code, see {@link TotpService}) is not a login method: users with
+ * TOTP get a pending login from {@code /auth/login} and finish it at {@code /auth/login/totp}.
  */
 public interface LoginMethod {
 
