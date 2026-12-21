@@ -14,9 +14,16 @@ analyzeCommits:
   - path: "@semantic-release/commit-analyzer"
     preset: "conventionalcommits"
     # Default rules: https://github.com/semantic-release/commit-analyzer/blob/master/lib/default-release-rules.js
+    # The minor version follows WireMock's (3.13.x = WireMock 3.13): GUI features are patches,
+    # only a WireMock minor update (feat(wiremock): ...) raises the minor.
     releaseRules:
       - type: "chore"
         scope: "deps"
+        release: "patch"
+      - type: "feat"
+        scope: "wiremock"
+        release: "minor"
+      - type: "feat"
         release: "patch"
 
 verifyRelease:
