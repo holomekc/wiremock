@@ -55,9 +55,19 @@
                 "output": "./assets/ace"
               }
             ],
-            "styles": ["src/styles.scss"],
+            "styles": [
+              "src/styles.scss",
+              {
+                "input": "node_modules/monaco-editor/min/vs/editor/editor.main.css",
+                "bundleName": "monaco",
+                "inject": false
+              }
+            ],
             "scripts": [],
-            "baseHref": "/__admin/webapp/"
+            "baseHref": "/__admin/webapp/",
+            "loader": {
+              ".ttf": "file"
+            }
           },
           "configurations": {
             "development": {
