@@ -219,11 +219,13 @@ public class GzipAcceptanceTest {
       try {
         // The server registers the session asynchronously, so retry until a broadcast arrives.
         String message = null;
-        for (int i = 0; i < 20 && !"mappings".equals(message); i++) {
+        for (int i = 0;
+            i < 20 && (message == null || !message.contains("\"type\":\"mappings\""));
+            i++) {
           wm.stubFor(get(urlEqualTo("/ws-trigger")).willReturn(ok()));
           message = messages.poll(500, MILLISECONDS);
         }
-        assertThat(message, is("mappings"));
+        assertThat(message, containsString("\"type\":\"mappings\""));
       } finally {
         webSocket.abort();
       }

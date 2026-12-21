@@ -67,6 +67,22 @@ class GuiWebSocketAcceptanceTest {
                 URI.create("ws://localhost:" + wireMockServer.port() + "/__admin/events"),
                 new CollectingListener())
             .join();
+    awaitSessionRegistered();
+  }
+
+  // The server registers the WebSocket session asynchronously after the handshake. Trigger
+  // events until one arrives, so that no test loses its first message to that race.
+  private void awaitSessionRegistered() {
+    await()
+        .atMost(10, SECONDS)
+        .pollInterval(100, MILLISECONDS)
+        .until(
+            () -> {
+              testClient.get("/__session-probe");
+              return !received.isEmpty();
+            });
+    sleepPastFlushWindow();
+    received.clear();
   }
 
   @AfterEach
