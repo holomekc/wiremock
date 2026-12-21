@@ -31,12 +31,17 @@ public class PendingLogins {
   private final long lifetimeMillis;
   private final int maxAttempts;
   private final Clock clock;
-  private final Map<String, Entry> entries = new HashMap<>();
+  private final Map<String, Entry> entries;
 
   public PendingLogins(Duration lifetime, int maxAttempts, Clock clock) {
+    this(lifetime, maxAttempts, clock, new HashMap<>());
+  }
+
+  PendingLogins(Duration lifetime, int maxAttempts, Clock clock, Map<String, Entry> entries) {
     this.lifetimeMillis = lifetime.toMillis();
     this.maxAttempts = maxAttempts;
     this.clock = clock;
+    this.entries = entries;
   }
 
   /**
@@ -80,10 +85,6 @@ public class PendingLogins {
     }
   }
 
-  synchronized int size() {
-    return entries.size();
-  }
-
   private void purgeExpired() {
     long now = clock.millis();
     entries.values().removeIf(e -> now >= e.expiresAtMillis);
@@ -108,7 +109,7 @@ public class PendingLogins {
     }
   }
 
-  private static final class Entry {
+  static final class Entry {
     final Pending pending;
     final long expiresAtMillis;
     int attempts;

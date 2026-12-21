@@ -19,12 +19,15 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.*;
 
 import java.time.Duration;
+import java.util.HashMap;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class PendingLoginsTest {
 
   private final MutableClock clock = new MutableClock();
-  private final PendingLogins pending = new PendingLogins(Duration.ofMinutes(5), 5, clock);
+  private final Map<String, PendingLogins.Entry> entries = new HashMap<>();
+  private final PendingLogins pending = new PendingLogins(Duration.ofMinutes(5), 5, clock, entries);
 
   @Test
   void returnsTheUserOfAPendingLoginUntilItIsCompleted() {
@@ -77,6 +80,6 @@ class PendingLoginsTest {
 
     pending.create("bob", "hash");
 
-    assertThat(pending.size(), is(1));
+    assertThat(entries, aMapWithSize(1));
   }
 }
