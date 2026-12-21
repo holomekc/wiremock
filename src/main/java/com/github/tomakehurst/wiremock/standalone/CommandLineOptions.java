@@ -33,6 +33,7 @@ import com.github.tomakehurst.wiremock.core.Version;
 import com.github.tomakehurst.wiremock.core.WireMockApp;
 import com.github.tomakehurst.wiremock.extension.ExtensionDeclarations;
 import com.github.tomakehurst.wiremock.global.GlobalSettings;
+import com.github.tomakehurst.wiremock.gui.auth.AdminAuthSettings;
 import com.github.tomakehurst.wiremock.http.CaseInsensitiveKey;
 import com.github.tomakehurst.wiremock.http.HttpServerFactory;
 import com.github.tomakehurst.wiremock.http.ThreadPoolFactory;
@@ -110,6 +111,10 @@ public class CommandLineOptions implements Options {
   public static final String FILENAME_TEMPLATE = "filename-template";
   private static final String ADMIN_API_BASIC_AUTH = "admin-api-basic-auth";
   private static final String ADMIN_API_REQUIRE_HTTPS = "admin-api-require-https";
+  private static final String ADMIN_AUTH = "admin-auth";
+  private static final String ADMIN_AUTH_DIR = "admin-auth-dir";
+  private static final String ADMIN_AUTH_TRUST_PROXY = "admin-auth-trust-proxy";
+  private static final String ADMIN_AUTH_CORS_ORIGINS = "admin-auth-cors-origins";
   private static final String ASYNCHRONOUS_RESPONSE_ENABLED = "async-response-enabled";
   private static final String ASYNCHRONOUS_RESPONSE_THREADS = "async-response-threads";
   private static final String USE_CHUNKED_ENCODING = "use-chunked-encoding";
@@ -141,6 +146,7 @@ public class CommandLineOptions implements Options {
 
   private final Stores stores;
   private final FileSource fileSource;
+  private final AdminAuthSettings adminAuthSettings;
 
   private final MappingsSource mappingsSource;
   private final ExtensionDeclarations extensions;
@@ -300,6 +306,24 @@ public class CommandLineOptions implements Options {
     optionParser.accepts(
         ADMIN_API_REQUIRE_HTTPS, "Require HTTPS to be used to access the admin API");
     optionParser
+        .accepts(
+            ADMIN_AUTH,
+            "Set to 'session' to protect the admin API and web app with a user login (env WIREMOCK_ADMIN_AUTH)")
+        .withRequiredArg();
+    optionParser
+        .accepts(
+            ADMIN_AUTH_DIR,
+            "Directory for users.json and tokens.json of --admin-auth=session, defaults to <root-dir>/auth (env WIREMOCK_ADMIN_AUTH_DIR)")
+        .withRequiredArg();
+    optionParser.accepts(
+        ADMIN_AUTH_TRUST_PROXY,
+        "Trust X-Forwarded-Proto/X-Forwarded-For of a reverse proxy for --admin-auth=session (env WIREMOCK_ADMIN_AUTH_TRUST_PROXY)");
+    optionParser
+        .accepts(
+            ADMIN_AUTH_CORS_ORIGINS,
+            "Comma-separated origins allowed to call the admin API cross-origin with --admin-auth=session, default same-origin only (env WIREMOCK_ADMIN_AUTH_CORS_ORIGINS)")
+        .withRequiredArg();
+    optionParser
         .accepts(ASYNCHRONOUS_RESPONSE_ENABLED, "Enable asynchronous response")
         .withRequiredArg()
         .defaultsTo("false");
@@ -413,6 +437,12 @@ public class CommandLineOptions implements Options {
 
     optionSet = optionParser.parse(args);
     validate();
+    adminAuthSettings = AdminAuthSettings.fromCommandLine(this::adminAuthOption, System::getenv);
+    if (adminAuthSettings.isSessionEnabled()
+        && !(getAdminAuthenticator() instanceof NoAuthenticator)) {
+      throw new IllegalArgumentException(
+          "--admin-auth=session can't be combined with --admin-api-basic-auth");
+    }
     captureHelpTextIfRequested(optionParser);
 
     extensions = new ExtensionDeclarations();
@@ -752,6 +782,18 @@ public class CommandLineOptions implements Options {
     return optionSet.has(ADMIN_API_REQUIRE_HTTPS);
   }
 
+  @Override
+  public AdminAuthSettings getAdminAuthSettings() {
+    return adminAuthSettings;
+  }
+
+  private String adminAuthOption(String name) {
+    if (!optionSet.has(name)) {
+      return null;
+    }
+    return optionSet.hasArgument(name) ? (String) optionSet.valueOf(name) : "";
+  }
+
   /**
    * @deprecated use {@link BrowserProxySettings#enabled()}
    */
@@ -896,6 +938,10 @@ public class CommandLineOptions implements Options {
 
     if (getHttpsRequiredForAdminApi()) {
       map.put(ADMIN_API_REQUIRE_HTTPS, "true");
+    }
+
+    if (adminAuthSettings.isSessionEnabled()) {
+      map.put(ADMIN_AUTH, AdminAuthSettings.MODE_SESSION);
     }
 
     StringBuilder sb = new StringBuilder();

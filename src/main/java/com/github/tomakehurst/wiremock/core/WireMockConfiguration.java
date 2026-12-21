@@ -33,6 +33,7 @@ import com.github.tomakehurst.wiremock.extension.ExtensionDeclarations;
 import com.github.tomakehurst.wiremock.extension.ExtensionFactory;
 import com.github.tomakehurst.wiremock.extension.Extensions;
 import com.github.tomakehurst.wiremock.global.GlobalSettings;
+import com.github.tomakehurst.wiremock.gui.auth.AdminAuthSettings;
 import com.github.tomakehurst.wiremock.http.CaseInsensitiveKey;
 import com.github.tomakehurst.wiremock.http.HttpServerFactory;
 import com.github.tomakehurst.wiremock.http.ThreadPoolFactory;
@@ -119,6 +120,7 @@ public class WireMockConfiguration implements Options {
       new DoNothingWiremockNetworkTrafficListener();
 
   private Authenticator adminAuthenticator = new NoAuthenticator();
+  private AdminAuthSettings adminAuthSettings = AdminAuthSettings.DISABLED;
   private boolean requireHttpsForAdminApi = false;
 
   private Function<Extensions, NotMatchedRenderer> notMatchedRendererFactory =
@@ -484,6 +486,17 @@ public class WireMockConfiguration implements Options {
     return adminAuthenticator(new BasicAuthenticator(username, password));
   }
 
+  /** Enables the session login for the admin API and web app with the given settings. */
+  public WireMockConfiguration adminAuthSettings(AdminAuthSettings adminAuthSettings) {
+    this.adminAuthSettings = adminAuthSettings;
+    return this;
+  }
+
+  /** Enables the session login for the admin API and web app with default settings. */
+  public WireMockConfiguration adminSessionAuth() {
+    return adminAuthSettings(AdminAuthSettings.session());
+  }
+
   public WireMockConfiguration requireHttpsForAdminApi() {
     this.requireHttpsForAdminApi = true;
     return this;
@@ -784,6 +797,11 @@ public class WireMockConfiguration implements Options {
   @Override
   public boolean getHttpsRequiredForAdminApi() {
     return requireHttpsForAdminApi;
+  }
+
+  @Override
+  public AdminAuthSettings getAdminAuthSettings() {
+    return adminAuthSettings;
   }
 
   @Override

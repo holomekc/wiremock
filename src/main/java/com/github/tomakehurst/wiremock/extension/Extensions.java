@@ -27,10 +27,13 @@ import com.github.tomakehurst.wiremock.core.Options;
 import com.github.tomakehurst.wiremock.extension.responsetemplating.LazyTemplateEngine;
 import com.github.tomakehurst.wiremock.extension.responsetemplating.ResponseTemplateTransformer;
 import com.github.tomakehurst.wiremock.extension.responsetemplating.TemplateEngine;
+import com.github.tomakehurst.wiremock.gui.auth.AdminAuthSettings;
+import com.github.tomakehurst.wiremock.gui.auth.SessionAuthExtension;
 import com.github.tomakehurst.wiremock.http.client.HttpClient;
 import com.github.tomakehurst.wiremock.http.client.HttpClientFactory;
 import com.github.tomakehurst.wiremock.http.client.LazyHttpClient;
 import com.github.tomakehurst.wiremock.http.client.LazyHttpClientFactory;
+import com.github.tomakehurst.wiremock.security.NoAuthenticator;
 import com.github.tomakehurst.wiremock.store.Stores;
 import java.util.*;
 import java.util.concurrent.Executors;
@@ -113,6 +116,38 @@ public class Extensions implements WireMockServices {
     configureTemplating();
     configureHttpClient();
     configureWebhooks();
+    configureAdminSessionAuth();
+  }
+
+  private void configureAdminSessionAuth() {
+    final AdminAuthSettings settings = options.getAdminAuthSettings();
+    if (settings == null || !settings.isSessionEnabled()) {
+      return;
+    }
+    if (!(options.getAdminAuthenticator() instanceof NoAuthenticator)) {
+      throw new IllegalArgumentException(
+          "--admin-auth=session can't be combined with --admin-api-basic-auth or another admin"
+              + " authenticator");
+    }
+    final SessionAuthExtension auth =
+        new SessionAuthExtension(
+            settings.runtime(options.filesRoot(), options.notifier()), setupBaseUrl());
+    // First in line, so that no other admin request filter sees unauthenticated requests
+    final Map<String, Extension> reordered = new LinkedHashMap<>();
+    reordered.put(auth.getName(), auth);
+    reordered.putAll(loadedExtensions);
+    loadedExtensions.clear();
+    loadedExtensions.putAll(reordered);
+  }
+
+  private String setupBaseUrl() {
+    if (!options.getHttpDisabled() && options.portNumber() > 0) {
+      return "http://localhost:" + options.portNumber();
+    }
+    if (options.httpsSettings().enabled() && options.httpsSettings().port() > 0) {
+      return "https://localhost:" + options.httpsSettings().port();
+    }
+    return "";
   }
 
   private Stream<Extension> loadExtensionsAsServices() {
