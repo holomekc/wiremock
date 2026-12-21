@@ -163,6 +163,8 @@ describe("LoginService", () => {
 
       const req = http.expectOne(environment.url + "auth/logout");
       expect(req.request.method).toBe("POST");
+      // the login page asks auth/me again, so wait until the server ended the session
+      expect(router.navigate).not.toHaveBeenCalled();
       req.flush(null, { status: 204, statusText: "No Content" });
 
       expect(service.state.authenticated).toBeFalse();
@@ -196,6 +198,15 @@ describe("LoginService", () => {
       req.flush(null, { status: 204, statusText: "No Content" });
 
       await result;
+    });
+
+    it("navigates to login even if the logout request fails", () => {
+      service.logout();
+
+      http.expectOne(environment.url + "auth/logout").error(new ProgressEvent("error"));
+
+      expect(service.state.authenticated).toBeFalse();
+      expect(router.navigate).toHaveBeenCalledWith(["login"]);
     });
 
     it("handles an expired session without calling the server", () => {

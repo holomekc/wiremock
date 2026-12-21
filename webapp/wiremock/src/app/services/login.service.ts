@@ -1,7 +1,7 @@
 import { inject, Injectable } from "@angular/core";
 import { HttpClient, HttpErrorResponse } from "@angular/common/http";
 import { Router } from "@angular/router";
-import { BehaviorSubject, catchError, map, Observable, of, tap } from "rxjs";
+import { BehaviorSubject, catchError, finalize, map, Observable, of, tap } from "rxjs";
 import { distinctUntilChanged } from "rxjs/operators";
 import { environment } from "../../environments/environment";
 
@@ -120,9 +120,14 @@ export class LoginService {
 
   logout() {
     if (this.state.mode === "session") {
-      this.http.post(LoginService.url("auth/logout"), null).subscribe({
-        error: err => console.warn("Logout failed", err),
-      });
+      // navigate only after the server ended the session: the login page asks auth/me again
+      this.http
+        .post(LoginService.url("auth/logout"), null)
+        .pipe(finalize(() => this.handleUnauthorized()))
+        .subscribe({
+          error: err => console.warn("Logout failed", err),
+        });
+      return;
     }
     this.handleUnauthorized();
   }
