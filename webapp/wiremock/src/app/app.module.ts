@@ -31,6 +31,7 @@ import {
   faCircleHalfStroke,
   faClock,
   faCog,
+  faComment,
   faCopy,
   faDoorOpen,
   faDotCircle,
@@ -192,6 +193,7 @@ export class AppModule {
     library.addIcons(faExchangeAlt);
     library.addIcons(faCopy);
     library.addIcons(faCog);
+    library.addIcons(faComment);
     library.addIcons(faPowerOff);
     library.addIcons(faDotCircle);
     library.addIcons(faPlay);

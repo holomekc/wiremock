@@ -73,6 +73,13 @@
               </form>
             }
             <div class="wmIndicatorContainer">
+              @if (row.comment) {
+                <fa-icon
+                  icon="comment"
+                  class="wmCommentIndicator"
+                  [ngbTooltip]="row.comment"
+                  [attr.aria-label]="'Comment: ' + row.comment"></fa-icon>
+              }
               @if (node.value.isHighPrio()) {
                 <fa-icon icon="arrow-up" ngbTooltip="Higher priority"></fa-icon>
               }

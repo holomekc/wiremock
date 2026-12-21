@@ -30,6 +30,8 @@ export interface TreeRow {
   key: string;
   title: string;
   subtitle: string;
+  /** First line of the comment, if the item has one. */
+  comment?: string;
   /** Has children, so it is shown as an expandable folder. */
   folder: boolean;
   depthClass: string;
@@ -132,6 +134,7 @@ export class TreeViewComponent implements OnChanges, AfterViewChecked {
         key: (node.value instanceof Folder ? "folder:" : "item:") + node.value.getId(),
         title: node.value.getTitle(),
         subtitle: node.value.getSubtitle(),
+        comment: UtilService.firstLine(node.value.getComment?.()),
         folder: !node.isLeaf(),
         depthClass: "depth-" + node.depth,
         lines: Array.from({ length: node.depth }, (_, i) => i),
