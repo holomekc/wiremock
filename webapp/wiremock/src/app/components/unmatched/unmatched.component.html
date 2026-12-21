@@ -1,6 +1,29 @@
 <wm-layout [items]="requestResult ? requestResult.requests : []">
   <ng-template #actions let-activeItem>
     <div class="btn-group" role="group">
+      <div ngbDropdown class="btn-group" role="group" placement="bottom-left">
+        <button
+          type="button"
+          class="btn btn-secondary"
+          [disabled]="!activeItem"
+          title="Create a stub mapping that matches this request and open it"
+          (click)="createStub(activeItem)">
+          <fa-icon icon="plus"></fa-icon>
+          Create Stub
+        </button>
+        <button
+          type="button"
+          class="btn btn-secondary dropdown-toggle-split"
+          ngbDropdownToggle
+          aria-label="Create Stub options"
+          [disabled]="!activeItem"></button>
+        <div ngbDropdownMenu class="dropdown-menu px-3">
+          <div class="form-check text-nowrap">
+            <input class="form-check-input" type="checkbox" id="wmStubJsonBody" [(ngModel)]="includeJsonBody" />
+            <label class="form-check-label" for="wmStubJsonBody">Match JSON body (equalToJson)</label>
+          </div>
+        </div>
+      </div>
       <button type="button" class="btn btn-secondary" [disabled]="!activeItem" (click)="copyRequest(activeItem)">
         <fa-icon icon="copy"></fa-icon>
         Copy Request

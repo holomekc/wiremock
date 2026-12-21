@@ -8,10 +8,12 @@ import { MessageService } from "../message/message.service";
 import { AutoRefreshService } from "../../services/auto-refresh.service";
 import { UtilService } from "../../services/util.service";
 import { LoggedRequest } from "../../model/wiremock/logged-request";
+import { RequestStubService } from "../../services/request-stub.service";
 
 describe("UnmatchedComponent stub templates", () => {
   let component: UnmatchedComponent;
   let copied: string[];
+  let requestStubService: jasmine.SpyObj<RequestStubService>;
 
   function request(overrides: Partial<LoggedRequest>): LoggedRequest {
     return new LoggedRequest().deserialize({ method: "GET", url: "/", loggedDate: 0, ...overrides } as LoggedRequest);
@@ -23,12 +25,14 @@ describe("UnmatchedComponent stub templates", () => {
       copied.push(text);
       return true;
     });
+    requestStubService = jasmine.createSpyObj<RequestStubService>("RequestStubService", ["createAndOpen"]);
     component = new UnmatchedComponent(
       jasmine.createSpyObj<WiremockService>("WiremockService", ["getUnmatched"]),
       { observe: () => NEVER } as unknown as WebSocketService,
       jasmine.createSpyObj<MessageService>("MessageService", ["setMessage"]),
       {} as AutoRefreshService,
-      {} as NgbModal
+      {} as NgbModal,
+      requestStubService
     );
   });
 
@@ -49,5 +53,16 @@ describe("UnmatchedComponent stub templates", () => {
 
     const stub = JSON.parse(copied[0]);
     expect(stub.request.bodyPatterns[0].matchesXPath).toBe("/s:Envelope/s:Body/x:op");
+  });
+
+  it("creates a stub from the request, with the JSON body only when asked to", () => {
+    const loggedRequest = request({ method: "POST", body: "{}" });
+
+    component.createStub(loggedRequest);
+    expect(requestStubService.createAndOpen).toHaveBeenCalledWith(loggedRequest, { includeJsonBody: false });
+
+    component.includeJsonBody = true;
+    component.createStub(loggedRequest);
+    expect(requestStubService.createAndOpen).toHaveBeenCalledWith(loggedRequest, { includeJsonBody: true });
   });
 });

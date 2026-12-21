@@ -11,6 +11,7 @@ import { CurlExtractor } from "../../services/curl-extractor";
 import { AutoRefreshService } from "../../services/auto-refresh.service";
 import { CurlPreviewComponent } from "../curl-preview/curl-preview.component";
 import { NgbModal } from "@ng-bootstrap/ng-bootstrap";
+import { RequestStubService } from "../../services/request-stub.service";
 
 @Component({
   selector: "wm-matched",
@@ -24,6 +25,9 @@ export class MatchedComponent implements OnInit, OnDestroy {
 
   private ngUnsubscribe: Subject<boolean> = new Subject();
 
+  /** Create Stub also matches a JSON body with equalToJson. */
+  includeJsonBody = false;
+
   /** Newest requests to load, undefined loads all. */
   limit: number | undefined = WiremockService.DEFAULT_REQUEST_LIMIT;
   limits = WiremockService.REQUEST_LIMITS;
@@ -35,7 +39,8 @@ export class MatchedComponent implements OnInit, OnDestroy {
     private webSocketService: WebSocketService,
     private messageService: MessageService,
     private autoRefreshService: AutoRefreshService,
-    private modalService: NgbModal
+    private modalService: NgbModal,
+    private requestStubService: RequestStubService
   ) {}
 
   ngOnInit() {
@@ -84,6 +89,10 @@ export class MatchedComponent implements OnInit, OnDestroy {
       windowClass: "modal-h70",
     });
     modalRef.componentInstance.curl = curl;
+  }
+
+  createStub(event: ServeEvent) {
+    this.requestStubService.createAndOpen(event.request, { includeJsonBody: this.includeJsonBody });
   }
 
   resetJournal() {

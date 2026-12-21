@@ -6,6 +6,7 @@ import { WiremockService } from "../../services/wiremock.service";
 import { WebSocketService } from "../../services/web-socket.service";
 import { MessageService } from "../message/message.service";
 import { AutoRefreshService } from "../../services/auto-refresh.service";
+import { RequestStubService } from "../../services/request-stub.service";
 
 describe("UnmatchedComponent request limit", () => {
   let component: UnmatchedComponent;
@@ -19,7 +20,8 @@ describe("UnmatchedComponent request limit", () => {
       { observe: () => NEVER } as unknown as WebSocketService,
       jasmine.createSpyObj<MessageService>("MessageService", ["setMessage"]),
       {} as AutoRefreshService,
-      {} as NgbModal
+      {} as NgbModal,
+      {} as RequestStubService
     );
   });
 

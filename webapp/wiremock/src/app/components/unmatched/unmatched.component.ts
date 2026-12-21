@@ -10,6 +10,7 @@ import { Subject } from "rxjs/internal/Subject";
 import { CurlExtractor } from "../../services/curl-extractor";
 import { AutoRefreshService } from "../../services/auto-refresh.service";
 import { NgbModal } from "@ng-bootstrap/ng-bootstrap";
+import { RequestStubService } from "../../services/request-stub.service";
 import { CurlPreviewComponent } from "../curl-preview/curl-preview.component";
 import { RequestStubBuilder } from "../../services/request-stub-builder";
 
@@ -25,6 +26,9 @@ export class UnmatchedComponent implements OnInit, OnDestroy {
 
   private ngUnsubscribe: Subject<boolean> = new Subject();
 
+  /** Create Stub also matches a JSON body with equalToJson. */
+  includeJsonBody = false;
+
   /** Newest requests to load, undefined loads all. */
   limit: number | undefined = WiremockService.DEFAULT_REQUEST_LIMIT;
   limits = WiremockService.REQUEST_LIMITS;
@@ -36,7 +40,8 @@ export class UnmatchedComponent implements OnInit, OnDestroy {
     private webSocketService: WebSocketService,
     private messageService: MessageService,
     private autoRefreshService: AutoRefreshService,
-    private modalService: NgbModal
+    private modalService: NgbModal,
+    private requestStubService: RequestStubService
   ) {}
 
   ngOnInit() {
@@ -109,6 +114,10 @@ export class UnmatchedComponent implements OnInit, OnDestroy {
     } else {
       this.messageService.setMessage(new Message("Was not able to copy. Details in log", MessageType.ERROR));
     }
+  }
+
+  createStub(request: LoggedRequest) {
+    this.requestStubService.createAndOpen(request, { includeJsonBody: this.includeJsonBody });
   }
 
   resetJournal() {
