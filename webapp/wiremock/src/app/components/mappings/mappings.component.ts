@@ -191,14 +191,20 @@ export class MappingsComponent implements OnInit, OnDestroy, WebSocketListener {
   }
 
   resetMappings() {
-    this.wiremockService.resetMappings().subscribe({
-      next: () => {
-        // do nothing
-      },
-      error: err => {
-        UtilService.showErrorMessage(this.messageService, err);
-      },
-    });
+    ConfirmDialogComponent.open(this.modalService, {
+      title: "Reset mappings",
+      message: "Reset the mappings to the ones in the mapping files? Mappings that only exist in memory are removed.",
+      confirmLabel: "Reset mappings",
+    })
+      .pipe(switchMap(() => this.wiremockService.resetMappings()))
+      .subscribe({
+        next: () => {
+          // do nothing
+        },
+        error: err => {
+          UtilService.showErrorMessage(this.messageService, err);
+        },
+      });
   }
 
   removeAllMappings() {
@@ -220,14 +226,20 @@ export class MappingsComponent implements OnInit, OnDestroy, WebSocketListener {
   }
 
   resetAllScenarios() {
-    this.wiremockService.resetScenarios().subscribe({
-      next: () => {
-        this.messageService.setMessage(new Message("Reset of all scenarios successful", MessageType.INFO));
-      },
-      error: err => {
-        UtilService.showErrorMessage(this.messageService, err);
-      },
-    });
+    ConfirmDialogComponent.open(this.modalService, {
+      title: "Reset scenarios",
+      message: "Reset all scenarios to their initial state?",
+      confirmLabel: "Reset scenarios",
+    })
+      .pipe(switchMap(() => this.wiremockService.resetScenarios()))
+      .subscribe({
+        next: () => {
+          this.messageService.setMessage(new Message("Reset of all scenarios successful", MessageType.INFO));
+        },
+        error: err => {
+          UtilService.showErrorMessage(this.messageService, err);
+        },
+      });
   }
 
   onMessage(): void {

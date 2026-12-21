@@ -5,12 +5,13 @@ import { UtilService } from "../../services/util.service";
 import { Message, MessageService, MessageType } from "../message/message.service";
 import { RecordSpec } from "../../model/wiremock/record-spec";
 import { NgbModal } from "@ng-bootstrap/ng-bootstrap";
+import { ConfirmDialogComponent } from "../../dialogs/confirm-dialog/confirm-dialog.component";
 import { DialogRecordingComponent } from "../../dialogs/dialog-recording/dialog-recording.component";
 import { SearchService } from "../../services/search.service";
 import { RecordingStatus } from "../../model/wiremock/recording-status";
 import { Subject } from "rxjs/internal/Subject";
 import { WebSocketService } from "../../services/web-socket.service";
-import { debounceTime, takeUntil } from "rxjs/operators";
+import { debounceTime, switchMap, takeUntil } from "rxjs/operators";
 import { AutoRefreshService } from "../../services/auto-refresh.service";
 import { Theme, ThemeService } from "../../services/theme.service";
 import { LoginService } from "../../services/login.service";
@@ -109,14 +110,21 @@ export class HomeComponent implements OnInit, OnDestroy {
   }
 
   resetAll() {
-    this.wiremockService.resetAll().subscribe({
-      next: () => {
-        this.messageService.setMessage(new Message("Reset all successful", MessageType.INFO));
-      },
-      error: err => {
-        UtilService.showErrorMessage(this.messageService, err);
-      },
-    });
+    ConfirmDialogComponent.open(this.modalService, {
+      title: "Reset all",
+      message:
+        "Reset mappings, scenarios and the request journal? Mappings that only exist in memory are removed and all recorded requests are cleared.",
+      confirmLabel: "Reset all",
+    })
+      .pipe(switchMap(() => this.wiremockService.resetAll()))
+      .subscribe({
+        next: () => {
+          this.messageService.setMessage(new Message("Reset all successful", MessageType.INFO));
+        },
+        error: err => {
+          UtilService.showErrorMessage(this.messageService, err);
+        },
+      });
   }
 
   startRecording() {
