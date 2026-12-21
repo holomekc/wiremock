@@ -23,7 +23,6 @@
             "allowedCommonJsDependencies": [
               "dagre",
               "graphlib",
-              "ace-builds",
               "mime-db",
               "vkbeautify",
               "moment",
@@ -48,11 +47,6 @@
                 "glob": "github-dark.css",
                 "input": "./node_modules/highlight.js/styles",
                 "output": "./assets/highlightjs/styles"
-              },
-              {
-                "glob": "**/*",
-                "input": "./node_modules/ace-builds/src-min",
-                "output": "./assets/ace"
               }
             ],
             "styles": [
@@ -136,11 +130,6 @@
                 "glob": "github-dark.css",
                 "input": "./node_modules/highlight.js/styles",
                 "output": "./assets/highlightjs/styles"
-              },
-              {
-                "glob": "**/*",
-                "input": "./node_modules/ace-builds/src-min",
-                "output": "./assets/ace"
               }
             ]
           }
