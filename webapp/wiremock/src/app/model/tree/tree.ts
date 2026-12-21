@@ -4,8 +4,15 @@ import { Item } from "../wiremock/item";
 export class Tree {
   private root: TreeNode;
 
+  /**
+   * Nodes by item id, so find does not need to walk the tree. Ids are expected to be unique; if not, the first
+   * indexed node wins.
+   */
+  private nodesById = new Map<string, TreeNode>();
+
   private constructor(node: TreeNode) {
     this.root = node;
+    this.index(node);
   }
 
   public static createFromItem(value: Item) {
@@ -36,39 +43,51 @@ export class Tree {
   }
 
   insert(parentId: string, value: Item): TreeNode | undefined {
-    for (const node of this.preOrderTraversal()) {
-      if (node.value.getId() === parentId) {
-        const newNode = new TreeNode(value, this.find(parentId)!.depth + 1, node);
-        node.children.push(newNode);
-        return newNode;
-      }
-    }
-    return undefined;
+    const parent = this.find(parentId);
+    return parent ? this.insertByNode(parent, value) : undefined;
   }
 
   insertByNode(parent: TreeNode, value: Item): TreeNode {
     const newNode = new TreeNode(value, parent.depth + 1, parent);
     parent.children.push(newNode);
+    this.indexNode(newNode);
     return newNode;
   }
 
   remove(id: string): boolean {
-    for (const node of this.preOrderTraversal()) {
-      const filtered = node.children.filter(c => c.value.getId() !== id);
-      if (filtered.length !== node.children.length) {
-        node.children = filtered;
-        return true;
-      }
+    const parent = this.find(id)?.parent;
+    if (!parent) {
+      return false;
     }
-    return false;
+    const removed = parent.children.filter(c => c.value.getId() === id);
+    parent.children = parent.children.filter(c => c.value.getId() !== id);
+    removed.forEach(node => this.unindex(node));
+    return true;
   }
 
   find(id: string): TreeNode | undefined {
-    for (const node of this.preOrderTraversal()) {
-      if (node.value.getId() === id) {
-        return node;
+    return this.nodesById.get(id);
+  }
+
+  private index(node: TreeNode) {
+    for (const n of this.preOrderTraversal(node)) {
+      this.indexNode(n);
+    }
+  }
+
+  private indexNode(node: TreeNode) {
+    const id = node.value.getId();
+    if (!this.nodesById.has(id)) {
+      this.nodesById.set(id, node);
+    }
+  }
+
+  private unindex(node: TreeNode) {
+    for (const n of this.preOrderTraversal(node)) {
+      const id = n.value.getId();
+      if (this.nodesById.get(id) === n) {
+        this.nodesById.delete(id);
       }
     }
-    return undefined;
   }
 }
