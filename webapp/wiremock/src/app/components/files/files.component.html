@@ -7,28 +7,33 @@
   <ng-template #actions let-activeItem>
     <div class="btn-group" role="group">
       @if (state === State.NEW) {
-        <button type="button" class="btn btn-secondary" (click)="saveNewFile()">
+        <button type="button" class="btn btn-secondary" wmWriteAction (click)="saveNewFile()">
           <fa-icon icon="save"></fa-icon>
           Save
         </button>
       }
       @if (state === State.EDIT) {
-        <button type="button" class="btn btn-secondary" (click)="saveEditFile(activeItem)">
+        <button type="button" class="btn btn-secondary" wmWriteAction (click)="saveEditFile(activeItem)">
           <fa-icon icon="save"></fa-icon>
           Save
         </button>
       }
       @if (state === State.NORMAL) {
-        <button type="button" class="btn btn-secondary" (click)="addNewFile()">
+        <button type="button" class="btn btn-secondary" wmWriteAction (click)="addNewFile()">
           <fa-icon icon="add"></fa-icon>
           New
         </button>
-        <button type="button" class="btn btn-secondary" (click)="editFile(activeItem)" [disabled]="!activeItem">
+        <button
+          type="button"
+          class="btn btn-secondary"
+          wmWriteAction
+          (click)="editFile(activeItem)"
+          [disabled]="!activeItem">
           <fa-icon icon="pencil"></fa-icon>
           Edit
         </button>
         <input type="file" class="file-input hidden" (change)="uploadFile($event)" #fileUpload />
-        <button type="button" class="btn btn-secondary" (click)="fileUpload.click()">
+        <button type="button" class="btn btn-secondary" wmWriteAction (click)="fileUpload.click()">
           <fa-icon icon="upload"></fa-icon>
           Upload
         </button>
@@ -40,7 +45,12 @@
           <fa-icon icon="copy"></fa-icon>
           Copy BodyFileName
         </button>
-        <button type="button" class="btn btn-secondary" (click)="deleteFile(activeItem)" [disabled]="!activeItem">
+        <button
+          type="button"
+          class="btn btn-secondary"
+          wmWriteAction
+          (click)="deleteFile(activeItem)"
+          [disabled]="!activeItem">
           <fa-icon icon="trash"></fa-icon>
           Delete
         </button>

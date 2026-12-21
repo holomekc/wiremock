@@ -42,6 +42,7 @@
                     [id]="node.value.getId() + '-wmProxyEnable'"
                     autocomplete="off"
                     [checked]="node.value.isProxyEnabled()"
+                    wmWriteAction
                     (click)="enableProxy(node.value)" />
                   <label
                     class="btn btn-outline-info wmProxyEnable"
@@ -59,6 +60,7 @@
                     [id]="node.value.getId() + '-wmProxyDisable'"
                     autocomplete="off"
                     [checked]="!node.value.isProxyEnabled()"
+                    wmWriteAction
                     (click)="disableProxy(node.value)" />
                   <label
                     class="btn btn-outline-info wmProxyDisable"

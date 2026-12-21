@@ -9,6 +9,7 @@ const PROXY_CONFIG = [
       "/__admin/shutdown",
       "/__admin/files",
       "/__admin/version",
+      "/__admin/auth",
     ],
     target: "http://127.0.0.1:8088",
     secure: false,

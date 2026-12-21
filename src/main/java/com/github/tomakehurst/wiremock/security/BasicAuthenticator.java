@@ -16,12 +16,13 @@
 package com.github.tomakehurst.wiremock.security;
 
 import static com.github.tomakehurst.wiremock.common.ContentTypes.AUTHORIZATION;
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Arrays.asList;
 
 import com.github.tomakehurst.wiremock.client.BasicCredentials;
 import com.github.tomakehurst.wiremock.http.Request;
+import java.security.MessageDigest;
 import java.util.List;
-import java.util.stream.Collectors;
 
 public class BasicAuthenticator implements Authenticator {
 
@@ -41,11 +42,17 @@ public class BasicAuthenticator implements Authenticator {
 
   @Override
   public boolean authenticate(Request request) {
-    List<String> headerValues =
-        credentials.stream()
-            .map(BasicCredentials::asAuthorizationHeaderValue)
-            .collect(Collectors.toList());
-    return request.containsHeader(AUTHORIZATION)
-        && headerValues.contains(request.header(AUTHORIZATION).firstValue());
+    if (!request.containsHeader(AUTHORIZATION)) {
+      return false;
+    }
+    byte[] presented = request.header(AUTHORIZATION).firstValue().getBytes(UTF_8);
+    boolean matched = false;
+    // Compare against every credential in constant time, so neither the position of a match
+    // nor the length of the common prefix leaks through the response time.
+    for (BasicCredentials credential : credentials) {
+      byte[] expected = credential.asAuthorizationHeaderValue().getBytes(UTF_8);
+      matched |= MessageDigest.isEqual(expected, presented);
+    }
+    return matched;
   }
 }
