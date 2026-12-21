@@ -11,6 +11,7 @@ import { CurlExtractor } from "../../services/curl-extractor";
 import { AutoRefreshService } from "../../services/auto-refresh.service";
 import { NgbModal } from "@ng-bootstrap/ng-bootstrap";
 import { CurlPreviewComponent } from "../curl-preview/curl-preview.component";
+import { RequestStubBuilder } from "../../services/request-stub-builder";
 
 @Component({
   selector: "wm-unmatched",
@@ -77,13 +78,12 @@ export class UnmatchedComponent implements OnInit, OnDestroy {
   }
 
   copyRequest(request: LoggedRequest) {
-    const message = this.createMapping(request);
-    this.copyMappingTemplateToClipboard(message);
+    this.copyMappingTemplateToClipboard(RequestStubBuilder.toJson(RequestStubBuilder.stubFor(request)));
   }
 
   copySoap(request: LoggedRequest) {
-    const message = this.createSoapMapping(request);
-    this.copyMappingTemplateToClipboard(message);
+    const stub = RequestStubBuilder.soapStubFor(request);
+    this.copyMappingTemplateToClipboard(stub && RequestStubBuilder.toJson(stub));
   }
 
   copyCurl(request: LoggedRequest) {
@@ -109,77 +109,6 @@ export class UnmatchedComponent implements OnInit, OnDestroy {
     } else {
       this.messageService.setMessage(new Message("Was not able to copy. Details in log", MessageType.ERROR));
     }
-  }
-
-  private createMapping(request: LoggedRequest): string {
-    return UtilService.prettify(
-      '{"request": {"method": "' +
-        request.method +
-        '","url": "' +
-        request.url +
-        '"},"response": {"status": 200,"body": "","headers": {"Content-Type": "text/plain"}}}'
-    );
-  }
-
-  private createSoapMapping(request: LoggedRequest): string | undefined {
-    const method: string = request.method;
-    const url: string = request.url;
-    const body: string = request.body;
-    const result = body.match(UtilService.getSoapRecognizeRegex());
-
-    if (!result) {
-      return;
-    }
-
-    const nameSpaces: { [key: string]: string } = {};
-
-    let match;
-    const regex = UtilService.getSoapNamespaceRegex();
-    while ((match = regex.exec(body)) !== null) {
-      nameSpaces[match[1]] = match[2];
-    }
-
-    const soapMethod = body.match(UtilService.getSoapMethodRegex());
-
-    if (!soapMethod) {
-      return;
-    }
-
-    const xPath =
-      "/" +
-      String(result[1]) +
-      ":Envelope/" +
-      String(result[2]) +
-      ":Body/" +
-      String(soapMethod[1]) +
-      ":" +
-      String(soapMethod[2]);
-
-    let printedNamespaces = "";
-
-    let first = true;
-    for (const key of Object.keys(nameSpaces)) {
-      if (!first) {
-        printedNamespaces += ",";
-      } else {
-        first = false;
-      }
-      printedNamespaces += '"' + key + '": "' + nameSpaces[key] + '"';
-    }
-
-    let message =
-      '{"request": {"method": "' +
-      method +
-      '","url": "' +
-      url +
-      '","bodyPatterns": [{"matchesXPath": "' +
-      xPath +
-      '","xPathNamespaces": {' +
-      printedNamespaces +
-      '}}]},"response": {"status": 200,"body": "","headers": {"Content-Type": "text/xml"}}}';
-    message = UtilService.prettify(message);
-
-    return message;
   }
 
   resetJournal() {
