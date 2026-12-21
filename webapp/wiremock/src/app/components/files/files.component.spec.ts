@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 
 import { FilesComponent } from "./files.component";
+import { WiremockTestingModule } from "../../testing/wiremock-testing.module";
 
 describe("FilesComponent", () => {
   let component: FilesComponent;
@@ -8,7 +9,7 @@ describe("FilesComponent", () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [FilesComponent],
+      imports: [WiremockTestingModule],
     }).compileComponents();
 
     fixture = TestBed.createComponent(FilesComponent);

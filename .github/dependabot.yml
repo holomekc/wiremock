@@ -1,60 +1,52 @@
-# To get started with Dependabot version updates, you'll need to specify which
-# package ecosystems to update and where the package manifests are located.
-# Please see the documentation for all configuration options:
-# https://docs.github.com/github/administering-a-repository/configuration-options-for-dependency-updates
-
+# Version updates wait until a release is 7 days old (cooldown: supply-chain attacks are
+# usually found and yanked by then); security updates are not delayed.
+# Minor and patch updates are grouped per ecosystem and merged by the `automerge` job in
+# build-and-test.yml once the build is green; major updates are left for review.
 version: 2
 updates:
   - package-ecosystem: npm
-    directory: "/webapp/wiremock"
+    directory: /webapp/wiremock
     schedule:
-      interval: daily
-      time: "04:00"
-      timezone: Europe/Berlin
-    open-pull-requests-limit: 20
-    assignees:
-      - Author
+      interval: weekly
+    cooldown:
+      default-days: 7
     versioning-strategy: increase
+    # Jasmine 6+ breaks zone.js/testing under Karma ("Cannot assign to read only property
+    # 'describe'"); stay on 5.x until the tests move off Karma.
+    ignore:
+      - dependency-name: jasmine-core
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/jasmine"
+        update-types: ["version-update:semver-major"]
+    commit-message:
+      prefix: "chore(deps)"
     groups:
-      angular-fortawesome:
-        patterns:
-        - "@angular*"
-        - "@fortawesome"
-        update-types:
-        - "major"
-      angular:
-        patterns:
-        - "@angular*"
-        update-types:
-        - "minor"
-        - "patch"
-      fortawesome:
-        patterns:
-        - "@fortawesome"
-        update-types:
-        - "minor"
-        - "patch"
-    commit-message:
-      prefix: "chore(deps)"
+      npm-minor-patch:
+        update-types: [minor, patch]
+      # Angular packages only work in lockstep: one PR per major.
+      angular-major:
+        patterns: ["@angular*", "@angular-devkit/*", "@angular-eslint/*", "zone.js", "typescript"]
+        update-types: [major]
   - package-ecosystem: docker
-    directory: "/"
+    directories: ["/", "/alpine"]
     schedule:
-      interval: daily
-      time: "04:00"
-      timezone: Europe/Berlin
-    open-pull-requests-limit: 20
-    assignees:
-      - Author
+      interval: weekly
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: "chore(deps)"
-  - package-ecosystem: docker
-    directory: "/alpine"
+    groups:
+      docker-minor-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    # Actions are pinned to commits; Dependabot moves the commit and its version comment.
+    directory: /
     schedule:
-      interval: daily
-      time: "04:00"
-      timezone: Europe/Berlin
-    open-pull-requests-limit: 20
-    assignees:
-      - Author
+      interval: weekly
+    cooldown:
+      default-days: 7
     commit-message:
-      prefix: "chore(deps)"
+      prefix: "ci(deps)"
+    groups:
+      actions-minor-patch:
+        update-types: [minor, patch]

@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 
 import { CurlPreviewComponent } from "./curl-preview.component";
+import { WiremockTestingModule } from "../../testing/wiremock-testing.module";
 
 describe("CurlPreviewComponent", () => {
   let component: CurlPreviewComponent;
@@ -8,7 +9,7 @@ describe("CurlPreviewComponent", () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [CurlPreviewComponent],
+      imports: [WiremockTestingModule],
     }).compileComponents();
   });
 

@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 
 import { UnmatchedComponent } from "./unmatched.component";
+import { WiremockTestingModule } from "../../testing/wiremock-testing.module";
 
 describe("UnmatchedComponent", () => {
   let component: UnmatchedComponent;
@@ -8,7 +9,7 @@ describe("UnmatchedComponent", () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [UnmatchedComponent],
+      imports: [WiremockTestingModule],
     }).compileComponents();
   });
 

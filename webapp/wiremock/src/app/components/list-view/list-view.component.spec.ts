@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 
 import { ListViewComponent } from "./list-view.component";
+import { WiremockTestingModule } from "../../testing/wiremock-testing.module";
 
 describe("ListViewComponent", () => {
   let component: ListViewComponent;
@@ -8,7 +9,7 @@ describe("ListViewComponent", () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [ListViewComponent],
+      imports: [WiremockTestingModule],
     }).compileComponents();
   });
 

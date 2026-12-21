@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 
 import { StateComponent } from "./state.component";
+import { WiremockTestingModule } from "../../testing/wiremock-testing.module";
 
 describe("StateComponent", () => {
   let component: StateComponent;
@@ -8,7 +9,7 @@ describe("StateComponent", () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [StateComponent],
+      imports: [WiremockTestingModule],
     }).compileComponents();
   });
 
