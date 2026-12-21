@@ -1,5 +1,7 @@
 import { Component } from "@angular/core";
-import { NgbActiveModal } from "@ng-bootstrap/ng-bootstrap";
+import { NgbActiveModal, NgbModal } from "@ng-bootstrap/ng-bootstrap";
+import { from, Observable } from "rxjs";
+import { filter, map } from "rxjs/operators";
 
 @Component({
   selector: "wm-file-name",
@@ -11,4 +13,23 @@ export class FileNameComponent {
   fileName!: string;
 
   constructor(public activeModal: NgbActiveModal) {}
+
+  /**
+   * Asks for a file name, prefilled with the given one. The returned observable emits the chosen name once and
+   * completes without emitting if the dialog is cancelled or dismissed (Cancel, close icon, Escape, backdrop).
+   */
+  static open(modalService: NgbModal, fileName?: string): Observable<string> {
+    const dialog = modalService.open(FileNameComponent);
+    (dialog.componentInstance as FileNameComponent).fileName = fileName as string;
+
+    return from(
+      (dialog.result as Promise<string>).then(
+        name => ({ name }),
+        () => undefined
+      )
+    ).pipe(
+      filter(chosen => chosen !== undefined),
+      map(chosen => chosen!.name)
+    );
+  }
 }

@@ -17,7 +17,6 @@ import { CodeEditorComponent } from "../code-editor/code-editor.component";
 import { NgbModal } from "@ng-bootstrap/ng-bootstrap";
 import { FileNameComponent } from "../../dialogs/file-name/file-name.component";
 import { ConfirmDialogComponent } from "../../dialogs/confirm-dialog/confirm-dialog.component";
-import { fromPromise } from "rxjs/internal/observable/innerFrom";
 
 @Component({
   selector: "wm-mappings",
@@ -403,10 +402,7 @@ export class MappingsComponent implements OnInit, OnDestroy, WebSocketListener {
     if (fileList && fileList.length > 0) {
       const file = fileList[0];
 
-      const dialog = this.modalService.open(FileNameComponent);
-      dialog.componentInstance.fileName = file.name;
-
-      fromPromise(dialog.result)
+      FileNameComponent.open(this.modalService, file.name)
         .pipe(
           switchMap(fileName => this.wiremockService.uploadFile(file, fileName).pipe(map(() => fileName))),
           tap(fileName => {
