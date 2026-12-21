@@ -1,4 +1,4 @@
-<wm-layout [items]="requestResult ? requestResult.requests : []">
+<wm-layout #layout [items]="filteredRequests">
   <ng-template #actions let-activeItem>
     <div class="btn-group" role="group">
       <div ngbDropdown class="btn-group" role="group" placement="bottom-left">
@@ -67,6 +67,14 @@
         <option [ngValue]="undefined">All</option>
       </select>
     </div>
+    <wm-journal-filter
+      class="d-block mt-2"
+      [filter]="filter"
+      [showStatus]="false"
+      [shown]="layout.filteredItems?.length"
+      [loaded]="requestResult?.requests?.length"
+      [total]="requestResult?.meta?.total"
+      (filterChange)="onFilterChange($event)"></wm-journal-filter>
   </ng-template>
 
   <ng-template #content let-activeItem>

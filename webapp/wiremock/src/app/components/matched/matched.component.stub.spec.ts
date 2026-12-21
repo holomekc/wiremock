@@ -1,5 +1,6 @@
-import { NEVER } from "rxjs";
+import { NEVER, of } from "rxjs";
 import { NgbModal } from "@ng-bootstrap/ng-bootstrap";
+import { ActivatedRoute, Router } from "@angular/router";
 
 import { MatchedComponent } from "./matched.component";
 import { WiremockService } from "../../services/wiremock.service";
@@ -18,7 +19,9 @@ describe("MatchedComponent stub from request", () => {
       jasmine.createSpyObj<MessageService>("MessageService", ["setMessage"]),
       {} as AutoRefreshService,
       {} as NgbModal,
-      requestStubService
+      requestStubService,
+      { queryParams: of({}) } as unknown as ActivatedRoute,
+      jasmine.createSpyObj<Router>("Router", ["navigate"])
     );
     const event = new ServeEvent().deserialize({
       id: "e1",

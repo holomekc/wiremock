@@ -1,5 +1,6 @@
-import { NEVER } from "rxjs";
+import { NEVER, of } from "rxjs";
 import { NgbModal } from "@ng-bootstrap/ng-bootstrap";
+import { ActivatedRoute, Router } from "@angular/router";
 
 import { UnmatchedComponent } from "./unmatched.component";
 import { WiremockService } from "../../services/wiremock.service";
@@ -15,9 +16,9 @@ describe("UnmatchedComponent stub templates", () => {
   let copied: string[];
   let requestStubService: jasmine.SpyObj<RequestStubService>;
 
-  function request(overrides: Partial<LoggedRequest>): LoggedRequest {
+  const request = (overrides: Partial<LoggedRequest>): LoggedRequest => {
     return new LoggedRequest().deserialize({ method: "GET", url: "/", loggedDate: 0, ...overrides } as LoggedRequest);
-  }
+  };
 
   beforeEach(() => {
     copied = [];
@@ -32,7 +33,9 @@ describe("UnmatchedComponent stub templates", () => {
       jasmine.createSpyObj<MessageService>("MessageService", ["setMessage"]),
       {} as AutoRefreshService,
       {} as NgbModal,
-      requestStubService
+      requestStubService,
+      { queryParams: of({}) } as unknown as ActivatedRoute,
+      jasmine.createSpyObj<Router>("Router", ["navigate"])
     );
   });
 

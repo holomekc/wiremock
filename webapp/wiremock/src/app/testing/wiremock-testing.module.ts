@@ -41,6 +41,7 @@ import { FileNameComponent } from "../dialogs/file-name/file-name.component";
 import { ConfirmDialogComponent } from "../dialogs/confirm-dialog/confirm-dialog.component";
 import { FilesComponent } from "../components/files/files.component";
 import { NearMissesComponent } from "../components/near-misses/near-misses.component";
+import { JournalFilterComponent } from "../components/journal-filter/journal-filter.component";
 import { WebSocketService } from "../services/web-socket.service";
 import { WiremockService } from "../services/wiremock.service";
 
@@ -79,6 +80,7 @@ const DECLARATIONS = [
   ConfirmDialogComponent,
   FilesComponent,
   NearMissesComponent,
+  JournalFilterComponent,
 ];
 
 const MODULES = [

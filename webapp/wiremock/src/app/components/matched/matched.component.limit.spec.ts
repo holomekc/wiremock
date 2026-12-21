@@ -1,5 +1,6 @@
 import { NEVER, of } from "rxjs";
 import { NgbModal } from "@ng-bootstrap/ng-bootstrap";
+import { ActivatedRoute, Router } from "@angular/router";
 
 import { MatchedComponent } from "./matched.component";
 import { WiremockService } from "../../services/wiremock.service";
@@ -21,14 +22,16 @@ describe("MatchedComponent request limit", () => {
       jasmine.createSpyObj<MessageService>("MessageService", ["setMessage"]),
       {} as AutoRefreshService,
       {} as NgbModal,
-      {} as RequestStubService
+      {} as RequestStubService,
+      { queryParams: of({}) } as unknown as ActivatedRoute,
+      jasmine.createSpyObj<Router>("Router", ["navigate"])
     );
   });
 
   it("loads only the newest requests by default", () => {
     component.ngOnInit();
 
-    expect(wiremockService.getRequests).toHaveBeenCalledOnceWith(WiremockService.DEFAULT_REQUEST_LIMIT);
+    expect(wiremockService.getRequests).toHaveBeenCalledOnceWith(WiremockService.DEFAULT_REQUEST_LIMIT, undefined);
     expect(WiremockService.DEFAULT_REQUEST_LIMIT).toBe(200);
   });
 
@@ -36,10 +39,10 @@ describe("MatchedComponent request limit", () => {
     component.ngOnInit();
 
     component.changeLimit(1000);
-    expect(wiremockService.getRequests).toHaveBeenCalledWith(1000);
+    expect(wiremockService.getRequests).toHaveBeenCalledWith(1000, undefined);
 
     component.changeLimit(undefined);
-    expect(wiremockService.getRequests).toHaveBeenCalledWith(undefined);
+    expect(wiremockService.getRequests).toHaveBeenCalledWith(undefined, undefined);
     expect(component.limit).toBeUndefined();
   });
 });
