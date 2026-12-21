@@ -4,6 +4,12 @@
   (activeItemChange)="onActiveItemChange($event)"
   [supportsTreeView]="true">
   <ng-template #actions let-activeItem>
+    <input
+      type="file"
+      class="file-input hidden"
+      accept=".json,application/json"
+      (change)="onImportFileSelected($event)"
+      #importFile />
     <div class="btn-group" role="group">
       @if (editMode === State.NEW) {
         <button type="button" class="btn btn-secondary" (click)="saveNewMapping()">
@@ -170,6 +176,24 @@
             <button type="button" class="dropdown-item" (click)="resetMappings()">
               <fa-icon icon="sync-alt"></fa-icon>
               Reset Mappings
+            </button>
+            <div class="dropdown-divider"></div>
+            <button type="button" class="dropdown-item" id="wmImportMappings" (click)="importFile.click()">
+              <fa-icon icon="upload"></fa-icon>
+              Import Mappings…
+            </button>
+            <button type="button" class="dropdown-item" id="wmExportAllMappings" (click)="exportAllMappings()">
+              <fa-icon icon="download"></fa-icon>
+              Export all Mappings
+            </button>
+            <button
+              type="button"
+              class="dropdown-item"
+              id="wmExportMapping"
+              (click)="exportMapping(activeItem)"
+              [disabled]="!activeItem">
+              <fa-icon icon="download"></fa-icon>
+              Export selected Mapping
             </button>
             <div class="dropdown-divider"></div>
             <button type="button" class="dropdown-item" (click)="removeAllMappings()">

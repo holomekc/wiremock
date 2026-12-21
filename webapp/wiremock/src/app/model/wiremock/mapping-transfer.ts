@@ -33,9 +33,7 @@ export class MappingTransfer {
 
   /** E.g. wiremock-mappings-team-a-2026-12-21.json, local date. */
   static exportFileName(scope: string, date: Date = new Date()): string {
-    const safeScope = scope
-      .replace(/[^A-Za-z0-9._-]+/g, "-")
-      .replace(/^-+|-+$/g, "");
+    const safeScope = scope.replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "");
     const pad = (value: number) => String(value).padStart(2, "0");
     const day = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
     return ["wiremock-mappings", safeScope, day].filter(part => part.length > 0).join("-") + ".json";

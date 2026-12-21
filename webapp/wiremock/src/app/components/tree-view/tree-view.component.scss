@@ -109,3 +109,15 @@ $color-mode-type: data;
   margin-left: 4px;
   align-self: flex-start;
 }
+
+.wmFolderExport {
+  align-self: center;
+  padding: 0 4px;
+  color: inherit;
+  visibility: hidden;
+}
+
+.wmListItem:hover .wmFolderExport,
+.wmFolderExport:focus-visible {
+  visibility: visible;
+}

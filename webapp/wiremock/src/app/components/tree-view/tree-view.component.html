@@ -32,6 +32,16 @@
               <div class="wmListItemTitle">{{ row.title }}</div>
               <div class="wmListItemSubtitle">{{ row.subtitle }}</div>
             </div>
+            @if (row.exportable) {
+              <button
+                type="button"
+                class="btn btn-sm btn-link wmFolderExport"
+                ngbTooltip="Export mappings of this folder"
+                [attr.aria-label]="'Export mappings of folder ' + row.title"
+                (click)="exportFolder(row, $event)">
+                <fa-icon icon="download"></fa-icon>
+              </button>
+            }
             @if (node.value.isProxy()) {
               <form class="wmProxyContainer">
                 <div class="btn-group wmProxyGroup" role="group" aria-label="proxy-btn-group">

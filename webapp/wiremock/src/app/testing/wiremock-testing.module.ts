@@ -39,6 +39,7 @@ import { MappingTestComponent } from "../components/mapping-test/mapping-test.co
 import { TreeViewComponent } from "../components/tree-view/tree-view.component";
 import { FileNameComponent } from "../dialogs/file-name/file-name.component";
 import { MappingCommentComponent } from "../components/mapping-comment/mapping-comment.component";
+import { ImportMappingsComponent } from "../dialogs/import-mappings/import-mappings.component";
 import { ConfirmDialogComponent } from "../dialogs/confirm-dialog/confirm-dialog.component";
 import { FilesComponent } from "../components/files/files.component";
 import { WebSocketService } from "../services/web-socket.service";
@@ -78,6 +79,7 @@ const DECLARATIONS = [
   FileNameComponent,
   ConfirmDialogComponent,
   MappingCommentComponent,
+  ImportMappingsComponent,
   FilesComponent,
 ];
 

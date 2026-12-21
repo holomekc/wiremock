@@ -22,6 +22,7 @@ import { Root } from "../../model/tree/root";
 import { TreeNode } from "../../model/tree/tree-node";
 import { Folder } from "../../model/tree/folder";
 import { TreeHelper } from "./tree-helper";
+import { StubMapping } from "../../model/wiremock/stub-mapping";
 
 /** A visible line of the tree with everything the template needs, computed once per node. */
 export interface TreeRow {
@@ -34,6 +35,8 @@ export interface TreeRow {
   comment?: string;
   /** Has children, so it is shown as an expandable folder. */
   folder: boolean;
+  /** Folder of mappings: can be exported. */
+  exportable: boolean;
   depthClass: string;
   lines: number[];
 }
@@ -136,12 +139,46 @@ export class TreeViewComponent implements OnChanges, AfterViewChecked {
         subtitle: node.value.getSubtitle(),
         comment: UtilService.firstLine(node.value.getComment?.()),
         folder: !node.isLeaf(),
+        exportable: !node.isLeaf() && TreeViewComponent.firstLeaf(node).value instanceof StubMapping,
         depthClass: "depth-" + node.depth,
         lines: Array.from({ length: node.depth }, (_, i) => i),
       };
       this.rowsByNode.set(node, row);
     }
     return row;
+  }
+
+  /** Downloads the mappings of the folder and its sub folders. */
+  exportFolder(row: TreeRow, event: Event) {
+    // the click must not open or close the folder
+    event.stopPropagation();
+    const ids = TreeViewComponent.mappingsBelow(row.node).map(mapping => mapping.getId());
+    this.wiremockService.downloadMappings(row.node.value.getId(), ids).subscribe({
+      error: err => UtilService.showErrorMessage(this.messageService, err),
+    });
+  }
+
+  /** A folder holds one kind of item, so its first leaf tells which. */
+  private static firstLeaf(node: TreeNode): TreeNode {
+    let current = node;
+    while (current.hasChildren()) {
+      current = current.children[0];
+    }
+    return current;
+  }
+
+  private static mappingsBelow(node: TreeNode): StubMapping[] {
+    const result: StubMapping[] = [];
+    const visit = (current: TreeNode) => {
+      for (const child of current.children) {
+        if (child.value instanceof StubMapping) {
+          result.push(child.value);
+        }
+        visit(child);
+      }
+    };
+    visit(node);
+    return result;
   }
 
   ngAfterViewChecked(): void {

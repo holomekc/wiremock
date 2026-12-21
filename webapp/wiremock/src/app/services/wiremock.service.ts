@@ -19,7 +19,7 @@ import { fromPromise } from "rxjs/internal/observable/innerFrom";
 import { FileList } from "../model/wiremock/file-list";
 import { File as WmFile } from "../model/wiremock/file";
 import { Version } from "../model/wiremock/version";
-import { StubImport } from "../model/wiremock/mapping-transfer";
+import { MappingTransfer, StubImport } from "../model/wiremock/mapping-transfer";
 
 @Injectable()
 export class WiremockService {
@@ -75,6 +75,20 @@ export class WiremockService {
     return this.defaultPipe(
       this.http.post<StubMapping>(WiremockService.getUrl("mappings"), WiremockService.mapBody(mapping))
     ).pipe(map(newMapping => new StubMapping().deserialize(newMapping)));
+  }
+
+  /**
+   * Downloads all mappings, or the ones with the given ids, as JSON file in the import format. The mappings come fresh
+   * from the server, as they are. Emits the number of exported mappings.
+   */
+  downloadMappings(scope: string, ids?: string[]): Observable<number> {
+    return this.defaultPipe(this.http.get<{ mappings: any[] }>(WiremockService.getUrl("mappings"))).pipe(
+      map(result => {
+        const body = MappingTransfer.exportBody(result.mappings ?? [], ids);
+        UtilService.downloadFileContent(MappingTransfer.exportFileName(scope), JSON.stringify(body, null, 2));
+        return body.mappings.length;
+      })
+    );
   }
 
   /** POST /__admin/mappings/import. No retry: an import with deleteAllNotInImport must not run twice. */
