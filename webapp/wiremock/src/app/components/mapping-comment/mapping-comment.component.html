@@ -6,6 +6,7 @@
       <button
         type="button"
         class="btn btn-secondary wmCommentSave"
+        wmWriteAction
         (click)="save()"
         [disabled]="!dirty || saving || readOnly">
         <fa-icon icon="save"></fa-icon>

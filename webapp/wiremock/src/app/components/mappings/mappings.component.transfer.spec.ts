@@ -12,6 +12,7 @@ import { AutoRefreshService } from "../../services/auto-refresh.service";
 import { StubMapping } from "../../model/wiremock/stub-mapping";
 import { ListStubMappingsResult } from "../../model/wiremock/list-stub-mappings-result";
 import { ImportOptions } from "../../model/wiremock/mapping-transfer";
+import { LoginService } from "../../services/login.service";
 
 describe("MappingsComponent import and export", () => {
   let component: MappingsComponent;
@@ -170,6 +171,29 @@ describe("MappingsComponent import and export", () => {
 
       expect(event.preventDefault).toHaveBeenCalled();
       expect(importDialog.calls.mostRecent().args[1]).toBe("dropped.json");
+    });
+
+    it("ignores drops for read-only users", async () => {
+      component = new MappingsComponent(
+        wiremockService,
+        {} as WebSocketService,
+        messageService,
+        {} as TabSelectionService,
+        {} as AutoRefreshService,
+        modalService,
+        { isReadOnly: () => true } as LoginService
+      );
+      const event = {
+        preventDefault: jasmine.createSpy(),
+        dataTransfer: { files: [file(JSON.stringify(imported))], types: ["Files"] },
+      };
+
+      component.onDragOver(<any>event);
+      component.onDrop(<any>event);
+      await settled(() => false);
+
+      expect(component.importDropActive).toBeFalse();
+      expect(importDialog).not.toHaveBeenCalled();
     });
 
     it("ignores drops while editing", async () => {

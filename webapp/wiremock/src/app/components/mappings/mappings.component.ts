@@ -2,11 +2,13 @@ import {
   Component,
   HostBinding,
   HostListener,
+  Optional,
   OnDestroy,
   OnInit,
   ViewChild,
   ChangeDetectionStrategy,
 } from "@angular/core";
+import { LoginService } from "../../services/login.service";
 import { WiremockService } from "../../services/wiremock.service";
 import { ListStubMappingsResult } from "../../model/wiremock/list-stub-mappings-result";
 import { UtilService } from "../../services/util.service";
@@ -88,7 +90,8 @@ export class MappingsComponent implements OnInit, OnDestroy, WebSocketListener {
     private messageService: MessageService,
     private tabSelectionService: TabSelectionService,
     private autoRefreshService: AutoRefreshService,
-    private modalService: NgbModal
+    private modalService: NgbModal,
+    @Optional() private loginService?: LoginService
   ) {}
 
   ngOnInit() {
@@ -401,13 +404,17 @@ export class MappingsComponent implements OnInit, OnDestroy, WebSocketListener {
     return this.editMode === State.EDIT || this.editMode === State.NEW;
   }
 
+  private acceptsDrop(event: DragEvent): boolean {
+    return !this.isEditing() && !this.loginService?.isReadOnly() && MappingsComponent.hasFiles(event);
+  }
+
   private static hasFiles(event: DragEvent): boolean {
     return Array.from(event.dataTransfer?.types ?? []).includes("Files");
   }
 
   @HostListener("dragover", ["$event"])
   onDragOver(event: DragEvent) {
-    if (!this.isEditing() && MappingsComponent.hasFiles(event)) {
+    if (this.acceptsDrop(event)) {
       event.preventDefault();
       this.importDropActive = true;
     }
@@ -424,7 +431,7 @@ export class MappingsComponent implements OnInit, OnDestroy, WebSocketListener {
   @HostListener("drop", ["$event"])
   onDrop(event: DragEvent) {
     this.importDropActive = false;
-    if (this.isEditing() || !MappingsComponent.hasFiles(event)) {
+    if (!this.acceptsDrop(event)) {
       return;
     }
     event.preventDefault();
