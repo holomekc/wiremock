@@ -28,6 +28,7 @@ import com.github.tomakehurst.wiremock.common.HttpsSettings;
 import com.github.tomakehurst.wiremock.common.JettySettings;
 import com.github.tomakehurst.wiremock.common.Notifier;
 import com.github.tomakehurst.wiremock.core.Options;
+import com.github.tomakehurst.wiremock.gui.auth.AdminAuthSettings;
 import com.github.tomakehurst.wiremock.http.AdminRequestHandler;
 import com.github.tomakehurst.wiremock.http.RequestHandler;
 import com.github.tomakehurst.wiremock.http.StubRequestHandler;
@@ -240,6 +241,13 @@ public class Jetty11HttpServer extends JettyHttpServer {
     final RewriteHandler rewriteHandler = webAppRewriteContext(adminContext);
     handlers.prependHandler(rewriteHandler);
 
+    // Opt-in session login: the events WebSocket needs a session, too
+    if (options.getAdminAuthSettings().isSessionEnabled()) {
+      handlers.prependHandler(
+          new AdminEventsAuthHandler(
+              options.getAdminAuthSettings().runtime(options.filesRoot(), notifier)));
+    }
+
     if (options.getGzipDisabled()) {
       handlers.addHandler(mockServiceContext);
     } else {
@@ -376,7 +384,7 @@ public class Jetty11HttpServer extends JettyHttpServer {
 
     adminContext.addServlet(NotMatchedServlet.class, "/not-matched");
 
-    addCorsFilter(adminContext);
+    addAdminCorsFilter(adminContext);
 
     // wiremock-gui Include into admin context
     ServletHolder webapp = adminContext.addServlet(DefaultServlet.class, "/webapp/*");
@@ -421,6 +429,35 @@ public class Jetty11HttpServer extends JettyHttpServer {
     rewrite.setHandler(adminContextHandler);
 
     return rewrite;
+  }
+
+  /**
+   * Without the session login, the admin API allows any origin as before. With it, no cross-origin
+   * calls are allowed unless origins are configured, as the session cookie is a credential.
+   */
+  private void addAdminCorsFilter(ServletContextHandler adminContext) {
+    AdminAuthSettings authSettings = options.getAdminAuthSettings();
+    if (!authSettings.isSessionEnabled()) {
+      addCorsFilter(adminContext);
+      return;
+    }
+    if (authSettings.getCorsOrigins().isEmpty()) {
+      return;
+    }
+    FilterHolder filterHolder = new FilterHolder(CrossOriginFilter.class);
+    filterHolder.setInitParameters(
+        Map.of(
+            "chainPreflight",
+            "false",
+            "allowedOrigins",
+            String.join(",", authSettings.getCorsOrigins()),
+            "allowedHeaders",
+            "Content-Type,Authorization,X-WireMock-Csrf",
+            "allowedMethods",
+            "OPTIONS,GET,POST,PUT,PATCH,DELETE",
+            "allowCredentials",
+            "true"));
+    adminContext.addFilter(filterHolder, "/*", EnumSet.of(DispatcherType.REQUEST));
   }
 
   private void addCorsFilter(ServletContextHandler context) {
