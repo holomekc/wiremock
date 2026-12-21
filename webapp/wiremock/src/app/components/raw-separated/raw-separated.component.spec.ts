@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 
 import { RawSeparatedComponent } from "./raw-separated.component";
+import { WiremockTestingModule } from "../../testing/wiremock-testing.module";
 
 describe("RawSeparatedComponent", () => {
   let component: RawSeparatedComponent;
@@ -8,7 +9,7 @@ describe("RawSeparatedComponent", () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [RawSeparatedComponent],
+      imports: [WiremockTestingModule],
     }).compileComponents();
   });
 

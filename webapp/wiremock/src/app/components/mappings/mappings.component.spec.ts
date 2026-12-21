@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 
 import { MappingsComponent } from "./mappings.component";
+import { WiremockTestingModule } from "../../testing/wiremock-testing.module";
 
 describe("MappingsComponent", () => {
   let component: MappingsComponent;
@@ -8,7 +9,7 @@ describe("MappingsComponent", () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [MappingsComponent],
+      imports: [WiremockTestingModule],
     }).compileComponents();
   });
 

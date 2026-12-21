@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 
 import { DialogRecordingComponent } from "./dialog-recording.component";
+import { WiremockTestingModule } from "../../testing/wiremock-testing.module";
 
 describe("DialogRecordingComponent", () => {
   let component: DialogRecordingComponent;
@@ -8,7 +9,7 @@ describe("DialogRecordingComponent", () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [DialogRecordingComponent],
+      imports: [WiremockTestingModule],
     }).compileComponents();
   });
 
