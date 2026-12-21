@@ -1,5 +1,6 @@
 import { BrowserModule } from "@angular/platform-browser";
-import { NgModule } from "@angular/core";
+import { inject, NgModule, provideAppInitializer } from "@angular/core";
+import { firstValueFrom } from "rxjs";
 
 import { AppRoutingModule } from "./app-routing.module";
 import { AppComponent } from "./app.component";
@@ -91,6 +92,7 @@ import { FilesComponent } from "./components/files/files.component";
 import { FileNameComponent } from "./dialogs/file-name/file-name.component";
 import { ConfirmDialogComponent } from "./dialogs/confirm-dialog/confirm-dialog.component";
 import { AuthInterceptor } from "./interceptors/auth-interceptor";
+import { LoginService } from "./services/login.service";
 
 @NgModule({
   declarations: [
@@ -170,6 +172,8 @@ import { AuthInterceptor } from "./interceptors/auth-interceptor";
       useClass: AuthInterceptor,
       multi: true,
     },
+    // detect the auth mode (session / basic / none) before the first navigation
+    provideAppInitializer(() => firstValueFrom(inject(LoginService).init())),
   ],
   bootstrap: [AppComponent],
 })
