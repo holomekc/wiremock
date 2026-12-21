@@ -19,9 +19,6 @@ import static com.github.tomakehurst.wiremock.common.LocalNotifier.notifier;
 
 import jakarta.websocket.*;
 import jakarta.websocket.server.ServerEndpoint;
-import java.io.IOException;
-import java.util.Set;
-import java.util.concurrent.CopyOnWriteArraySet;
 
 /**
  * @author Christopher Holomek
@@ -29,11 +26,11 @@ import java.util.concurrent.CopyOnWriteArraySet;
 @ServerEndpoint("/events")
 public class WebSocketEndpoint {
 
-  private static final Set<Session> sessions = new CopyOnWriteArraySet<>();
+  private static final WebSocketBroadcaster broadcaster = new WebSocketBroadcaster();
 
   @OnOpen
   public void onWebSocketConnect(final Session session) {
-    WebSocketEndpoint.sessions.add(session);
+    broadcaster.addSession(session);
   }
 
   @OnMessage
@@ -43,23 +40,21 @@ public class WebSocketEndpoint {
 
   @OnClose
   public void onWebSocketClose(final CloseReason reason, final Session session) {
-    WebSocketEndpoint.sessions.remove(session);
+    broadcaster.removeSession(session);
   }
 
   @OnError
   public void onWebSocketError(final Session session, final Throwable cause) {
-    //        WebSocketEndpoint.sessions.remove(session);
+    broadcaster.removeSession(session);
   }
 
+  /** Queues the message for all GUI sessions. Never blocks the caller. */
   public static void broadcast(final Message message) {
-    for (final Session session : WebSocketEndpoint.sessions) {
-      synchronized (session) { // we need to synchronize the messages send to client.
-        try {
-          session.getBasicRemote().sendText(message.getMessage());
-        } catch (final IOException e) {
-          notifier().error("Could not broadcast websocket message", e);
-        }
-      }
-    }
+    broadcaster.broadcast(message.getMessage());
+  }
+
+  /** Stops the background sender. It restarts on the next broadcast. */
+  public static void shutdown() {
+    broadcaster.shutdown();
   }
 }
