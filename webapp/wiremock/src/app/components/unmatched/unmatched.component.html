@@ -70,17 +70,22 @@
   </ng-template>
 
   <ng-template #content let-activeItem>
-    <wm-raw-separated [separatedDisabled]="!activeItem">
-      <wm-raw-separated-raw>
-        <ng-container>
-          <wm-code-entry [code]="activeItem?.getCode()" [language]="'json'"></wm-code-entry>
-        </ng-container>
-      </wm-raw-separated-raw>
-      <wm-raw-separated-separated>
-        @if (activeItem) {
-          <wm-separated [activeItem]="activeItem"></wm-separated>
-        }
-      </wm-raw-separated-separated>
-    </wm-raw-separated>
+    <div class="wmHolyGrailBody column">
+      @if (activeItem) {
+        <wm-near-misses class="container-fluid pt-2" [request]="activeItem"></wm-near-misses>
+      }
+      <wm-raw-separated [separatedDisabled]="!activeItem">
+        <wm-raw-separated-raw>
+          <ng-container>
+            <wm-code-entry [code]="activeItem?.getCode()" [language]="'json'"></wm-code-entry>
+          </ng-container>
+        </wm-raw-separated-raw>
+        <wm-raw-separated-separated>
+          @if (activeItem) {
+            <wm-separated [activeItem]="activeItem"></wm-separated>
+          }
+        </wm-raw-separated-separated>
+      </wm-raw-separated>
+    </div>
   </ng-template>
 </wm-layout>

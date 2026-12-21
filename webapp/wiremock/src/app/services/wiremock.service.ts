@@ -19,6 +19,8 @@ import { fromPromise } from "rxjs/internal/observable/innerFrom";
 import { FileList } from "../model/wiremock/file-list";
 import { File as WmFile } from "../model/wiremock/file";
 import { Version } from "../model/wiremock/version";
+import { LoggedRequest } from "../model/wiremock/logged-request";
+import { NearMiss } from "../model/wiremock/near-miss";
 
 @Injectable()
 export class WiremockService {
@@ -125,6 +127,31 @@ export class WiremockService {
           }
       )
     );
+  }
+
+  /** Stubs closest to a logged request, nearest first. */
+  findNearMisses(request: LoggedRequest): Observable<NearMiss[]> {
+    // The fields of the journal, without what the webapp added for display.
+    const journalRequest = {
+      url: request.url,
+      absoluteUrl: request.absoluteUrl,
+      method: request.method,
+      clientIp: request.clientIp,
+      headers: request.headers,
+      cookies: request.cookies,
+      body: request.body,
+      bodyAsBase64: request.bodyAsBase64,
+      loggedDate: request.loggedDate,
+      browserProxyRequest: request.browserProxyRequest,
+      protocol: request.protocol,
+      multiparts: request.multiparts,
+    };
+    return this.defaultPipe(
+      this.http.post<{ nearMisses: NearMiss[] }>(
+        WiremockService.getUrl("near-misses/request"),
+        WiremockService.mapBody(journalRequest)
+      )
+    ).pipe(map(result => result.nearMisses));
   }
 
   private static limitParams(limit?: number): HttpParams {

@@ -88,6 +88,7 @@ import { TestDirective } from "./components/raw-separated/test.directive";
 import { TreeViewComponent } from "./components/tree-view/tree-view.component";
 import { HIGHLIGHT_OPTIONS, HighlightModule } from "ngx-highlightjs";
 import { FilesComponent } from "./components/files/files.component";
+import { NearMissesComponent } from "./components/near-misses/near-misses.component";
 import { FileNameComponent } from "./dialogs/file-name/file-name.component";
 import { ConfirmDialogComponent } from "./dialogs/confirm-dialog/confirm-dialog.component";
 import { AuthInterceptor } from "./interceptors/auth-interceptor";
@@ -125,6 +126,7 @@ import { AuthInterceptor } from "./interceptors/auth-interceptor";
     FileNameComponent,
     ConfirmDialogComponent,
     FilesComponent,
+    NearMissesComponent,
   ],
   imports: [
     BrowserModule,

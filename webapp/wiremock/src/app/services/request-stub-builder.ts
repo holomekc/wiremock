@@ -91,29 +91,10 @@ export class RequestStubBuilder {
 
   private static queryParametersOf(request: LoggedRequest): { [key: string]: any } {
     const result: { [key: string]: any } = {};
-    for (const [key, values] of Object.entries(RequestStubBuilder.queryValuesOf(request))) {
+    for (const [key, values] of Object.entries(request.queryValues())) {
       result[key] =
         values.length === 1 ? { equalTo: values[0] } : { hasExactly: values.map(value => ({ equalTo: value })) };
     }
     return result;
-  }
-
-  /** Decoded values per query parameter, preferring what the journal parsed. */
-  private static queryValuesOf(request: LoggedRequest): { [key: string]: string[] } {
-    const values: { [key: string]: string[] } = {};
-    if (request.queryParams) {
-      for (const parameter of Object.values<any>(request.queryParams)) {
-        values[parameter.key] = parameter.values;
-      }
-      return values;
-    }
-
-    const queryIndex = request.url.indexOf("?");
-    if (queryIndex > -1) {
-      new URLSearchParams(request.url.substring(queryIndex + 1)).forEach((value, key) => {
-        (values[key] = values[key] || []).push(value);
-      });
-    }
-    return values;
   }
 }
