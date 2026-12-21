@@ -39,6 +39,7 @@ import {
   faExchangeAlt,
   faFileAlt,
   faFolder,
+  faKey,
   faLink,
   faList,
   faMoon,
@@ -55,6 +56,8 @@ import {
   faTimes,
   faTrash,
   faUpload,
+  faUser,
+  faUsers,
 } from "@fortawesome/free-solid-svg-icons";
 import { ListViewComponent } from "./components/list-view/list-view.component";
 import { MatchedComponent } from "./components/matched/matched.component";
@@ -215,5 +218,8 @@ export class AppModule {
     library.addIcons(faArrowUp);
     library.addIcons(faArrowDown);
     library.addIcons(faDoorOpen);
+    library.addIcons(faKey);
+    library.addIcons(faUser);
+    library.addIcons(faUsers);
   }
 }

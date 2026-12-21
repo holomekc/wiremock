@@ -105,9 +105,29 @@
           <fa-icon icon="sync-alt"></fa-icon>
           {{ autoRefreshEnabled ? "Disable auto refresh" : "Enable auto refresh" }}
         </button>
-        @if (canLogout) {
+        @if (authState?.authenticated && authState?.user) {
           <div class="dropdown-divider"></div>
-          <button type="button" class="dropdown-item" (click)="logout()">
+          <h6 id="wmCurrentUser" class="dropdown-header">
+            <fa-icon icon="user"></fa-icon>
+            {{ authState?.user }}
+            @if (authState?.role) {
+              <span class="badge text-bg-secondary ms-1">{{
+                authState?.role === "ADMIN" ? "Admin" : "Read-only"
+              }}</span>
+            }
+          </h6>
+        }
+        @if (authState?.mode === "session" && authState?.authenticated) {
+          <a id="wmChangePassword" class="dropdown-item" routerLink="/password">
+            <fa-icon icon="key"></fa-icon>
+            Change password
+          </a>
+        }
+        @if (canLogout) {
+          @if (!authState?.user) {
+            <div class="dropdown-divider"></div>
+          }
+          <button id="wmLogout" type="button" class="dropdown-item" (click)="logout()">
             <fa-icon icon="door-open"></fa-icon>
             Logout
           </button>

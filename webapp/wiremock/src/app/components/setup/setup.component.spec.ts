@@ -1,0 +1,138 @@
+import { ComponentFixture, TestBed } from "@angular/core/testing";
+import { provideHttpClient, withXhr } from "@angular/common/http";
+import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
+import { ActivatedRoute, provideRouter, Router } from "@angular/router";
+import { Location } from "@angular/common";
+
+import { SetupComponent } from "./setup.component";
+import { MeResponse } from "../../services/login.service";
+import { environment } from "../../../environments/environment";
+
+const SETUP = environment.url + "auth/setup";
+
+function me(overrides: Partial<MeResponse> = {}): MeResponse {
+  return {
+    mode: "session",
+    authenticated: true,
+    setupRequired: false,
+    user: "admin",
+    role: "ADMIN",
+    csrfToken: "csrf",
+    ...overrides,
+  };
+}
+
+describe("SetupComponent", () => {
+  let fixture: ComponentFixture<SetupComponent>;
+  let component: SetupComponent;
+  let http: HttpTestingController;
+  let router: Router;
+  let location: jasmine.SpyObj<Location>;
+
+  async function create(fragment: string | null) {
+    location = jasmine.createSpyObj<Location>("Location", ["replaceState"]);
+    await TestBed.configureTestingModule({
+      imports: [SetupComponent],
+      providers: [
+        provideHttpClient(withXhr()),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: ActivatedRoute, useValue: { snapshot: { fragment } } },
+        { provide: Location, useValue: location },
+      ],
+    }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
+    router = TestBed.inject(Router);
+    spyOn(router, "navigate").and.resolveTo(true);
+    fixture = TestBed.createComponent(SetupComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  }
+
+  afterEach(() => http.verify());
+
+  function text(): string {
+    return (fixture.nativeElement as HTMLElement).textContent ?? "";
+  }
+
+  function fill(username: string, password: string, repeat = password) {
+    component.username = username;
+    component.password = password;
+    component.passwordRepeat = repeat;
+  }
+
+  it("reads the token from the URL fragment and removes it from the address bar", async () => {
+    await create("token=abc123");
+
+    expect(component.token).toBe("abc123");
+    expect(location.replaceState).toHaveBeenCalledWith("/setup");
+  });
+
+  it("creates the first admin and continues to the mappings", async () => {
+    await create("token=abc123");
+    fill("admin", "a-long-password");
+
+    component.submit();
+    const req = http.expectOne(SETUP);
+    expect(req.request.method).toBe("POST");
+    expect(req.request.body).toEqual({ token: "abc123", username: "admin", password: "a-long-password" });
+    req.flush(me());
+
+    expect(router.navigate).toHaveBeenCalledWith(["mappings"]);
+  });
+
+  it("shows a hint when the fragment has no token", async () => {
+    await create(null);
+
+    expect(component.token).toBeNull();
+    expect(fixture.nativeElement.querySelector("form")).toBeNull();
+    expect(text()).toContain("token");
+  });
+
+  it("does not send mismatching passwords", async () => {
+    await create("token=abc123");
+    fill("admin", "a-long-password", "another-password");
+
+    component.submit();
+
+    http.expectNone(SETUP);
+    expect(component.error).toContain("match");
+  });
+
+  it("does not send too short passwords", async () => {
+    await create("token=abc123");
+    fill("admin", "short");
+
+    component.submit();
+
+    http.expectNone(SETUP);
+    expect(component.error).toContain("12");
+  });
+
+  it("explains an invalid or expired token", async () => {
+    await create("token=abc123");
+    fill("admin", "a-long-password");
+
+    component.submit();
+    http
+      .expectOne(SETUP)
+      .flush({ errors: [{ code: 403, title: "Forbidden" }] }, { status: 403, statusText: "Forbidden" });
+    fixture.detectChanges();
+
+    expect(router.navigate).not.toHaveBeenCalled();
+    expect(text()).toContain("invalid or expired");
+  });
+
+  it("points to the login page when users already exist", async () => {
+    await create("token=abc123");
+    fill("admin", "a-long-password");
+
+    component.submit();
+    http
+      .expectOne(SETUP)
+      .flush({ errors: [{ code: 409, title: "Conflict" }] }, { status: 409, statusText: "Conflict" });
+    fixture.detectChanges();
+
+    expect(text()).toContain("already");
+  });
+});

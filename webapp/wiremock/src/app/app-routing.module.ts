@@ -7,11 +7,15 @@ import { StateComponent } from "./components/state/state.component";
 import { FilesComponent } from "./components/files/files.component";
 import { LoginComponent } from "./components/login/login.component";
 import { HomeComponent } from "./components/home/home.component";
+import { SetupComponent } from "./components/setup/setup.component";
+import { ChangePasswordComponent } from "./components/change-password/change-password.component";
+import { authGuard, sessionGuard } from "./guards/auth.guard";
 
 const routes: Routes = [
   {
     path: "",
     component: HomeComponent,
+    canActivate: [authGuard],
     children: [
       {
         path: "",
@@ -38,11 +42,21 @@ const routes: Routes = [
         path: "files",
         component: FilesComponent,
       },
+      // no dot in route paths: the server only rewrites /__admin/webapp/<x> without dot to index.html
+      {
+        path: "password",
+        component: ChangePasswordComponent,
+        canActivate: [sessionGuard],
+      },
     ],
   },
   {
     path: "login",
     component: LoginComponent,
+  },
+  {
+    path: "setup",
+    component: SetupComponent,
   },
 ];
 
