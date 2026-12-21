@@ -50,6 +50,13 @@ describe("HomeComponent", () => {
     expect(menu().querySelector("#wmCurrentUser")?.textContent).toContain("Read-only");
     expect(menu().querySelector("#wmChangePassword")).not.toBeNull();
     expect(menu().querySelector("#wmLogout")).not.toBeNull();
+    expect(menu().querySelector("#wmUsersAndTokens")).toBeNull();
+  });
+
+  it("links admins to users and tokens", () => {
+    setState({ role: "ADMIN" });
+
+    expect(menu().querySelector("#wmUsersAndTokens")).not.toBeNull();
   });
 
   it("hides account entries when the server has no authentication", () => {

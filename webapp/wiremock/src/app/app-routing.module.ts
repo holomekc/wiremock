@@ -9,7 +9,8 @@ import { LoginComponent } from "./components/login/login.component";
 import { HomeComponent } from "./components/home/home.component";
 import { SetupComponent } from "./components/setup/setup.component";
 import { ChangePasswordComponent } from "./components/change-password/change-password.component";
-import { authGuard, sessionGuard } from "./guards/auth.guard";
+import { UsersComponent } from "./components/users/users.component";
+import { adminGuard, authGuard, sessionGuard } from "./guards/auth.guard";
 
 const routes: Routes = [
   {
@@ -47,6 +48,11 @@ const routes: Routes = [
         path: "password",
         component: ChangePasswordComponent,
         canActivate: [sessionGuard],
+      },
+      {
+        path: "users",
+        component: UsersComponent,
+        canActivate: [adminGuard],
       },
     ],
   },

@@ -1,0 +1,214 @@
+<div class="container-fluid py-3" id="wmUsers">
+  <div class="row g-3">
+    <div class="col-lg-6">
+      <div class="card">
+        <div class="card-header">Users</div>
+        <div class="card-body">
+          <table class="table table-sm align-middle mb-3">
+            <thead>
+              <tr>
+                <th>Username</th>
+                <th>Role</th>
+                <th class="text-end">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (user of users; track user.username) {
+                <tr class="wm-user-row">
+                  <td>
+                    {{ user.username }}
+                    @if (user.username === currentUser) {
+                      <span class="badge text-bg-secondary ms-1">you</span>
+                    }
+                  </td>
+                  <td>
+                    <select
+                      class="form-select form-select-sm"
+                      [attr.aria-label]="'Role of ' + user.username"
+                      [ngModel]="user.role"
+                      (ngModelChange)="changeRole(user, $event)">
+                      @for (role of roles; track role) {
+                        <option [value]="role">{{ roleLabel(role) }}</option>
+                      }
+                    </select>
+                  </td>
+                  <td class="text-end text-nowrap">
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-secondary me-1"
+                      title="Set password"
+                      (click)="startSetPassword(user)">
+                      <fa-icon icon="key"></fa-icon>
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-danger wm-delete-user"
+                      title="Delete user"
+                      [disabled]="user.username === currentUser"
+                      (click)="deleteUser(user)">
+                      <fa-icon icon="trash"></fa-icon>
+                    </button>
+                  </td>
+                </tr>
+                @if (passwordFor === user.username) {
+                  <tr>
+                    <td colspan="3">
+                      <form class="d-flex gap-2" (ngSubmit)="savePassword()">
+                        <input
+                          type="password"
+                          class="form-control form-control-sm"
+                          name="password"
+                          autocomplete="new-password"
+                          [placeholder]="'New password for ' + user.username"
+                          [(ngModel)]="password"
+                          required
+                          [minlength]="passwordMinLength" />
+                        <button type="submit" class="btn btn-sm btn-primary">Save</button>
+                        <button type="button" class="btn btn-sm btn-secondary" (click)="cancelSetPassword()">
+                          Cancel
+                        </button>
+                      </form>
+                    </td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+
+          <h6>Add user</h6>
+          <form class="row g-2" #userForm="ngForm" (ngSubmit)="createUser()">
+            <div class="col-sm-4">
+              <input
+                type="text"
+                class="form-control form-control-sm"
+                name="username"
+                placeholder="Username"
+                aria-label="Username"
+                autocomplete="off"
+                [(ngModel)]="newUser.username"
+                required
+                [pattern]="usernamePattern" />
+            </div>
+            <div class="col-sm-4">
+              <input
+                type="password"
+                class="form-control form-control-sm"
+                name="password"
+                [placeholder]="'Password (min. ' + passwordMinLength + ')'"
+                aria-label="Password"
+                autocomplete="new-password"
+                [(ngModel)]="newUser.password"
+                required
+                [minlength]="passwordMinLength" />
+            </div>
+            <div class="col-sm-2">
+              <select class="form-select form-select-sm" name="role" aria-label="Role" [(ngModel)]="newUser.role">
+                @for (role of roles; track role) {
+                  <option [value]="role">{{ roleLabel(role) }}</option>
+                }
+              </select>
+            </div>
+            <div class="col-sm-2">
+              <button type="submit" class="btn btn-sm btn-primary w-100" [disabled]="userForm.invalid">
+                <fa-icon icon="plus"></fa-icon>
+                Add
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-6">
+      <div class="card">
+        <div class="card-header">API tokens</div>
+        <div class="card-body">
+          @if (createdToken) {
+            <div id="wmCreatedToken" class="alert alert-success">
+              <div class="mb-2">
+                Token <strong>{{ createdToken.name }}</strong> created. Copy it now, it will not be shown again.
+              </div>
+              <div class="input-group input-group-sm">
+                <input
+                  type="text"
+                  class="form-control font-monospace"
+                  readonly
+                  aria-label="New token"
+                  [value]="createdToken.token" />
+                <button type="button" class="btn btn-outline-secondary" (click)="copyToken()">
+                  <fa-icon [icon]="copied ? 'check' : 'copy'"></fa-icon>
+                  {{ copied ? "Copied" : "Copy" }}
+                </button>
+                <button type="button" class="btn btn-outline-secondary" (click)="dismissToken()">Done</button>
+              </div>
+            </div>
+          }
+          <table class="table table-sm align-middle mb-3">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Role</th>
+                <th>Created</th>
+                <th class="text-end">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (token of tokens; track token.id) {
+                <tr class="wm-token-row">
+                  <td>{{ token.name }}</td>
+                  <td>{{ roleLabel(token.role) }}</td>
+                  <td class="small">{{ token.createdAt | date: "short" }} by {{ token.createdBy }}</td>
+                  <td class="text-end">
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-danger wm-revoke-token"
+                      title="Revoke token"
+                      (click)="revokeToken(token)">
+                      <fa-icon icon="trash"></fa-icon>
+                    </button>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="4" class="text-body-secondary">No API tokens</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+
+          <h6>Create token</h6>
+          <form class="row g-2" #tokenForm="ngForm" (ngSubmit)="createToken()">
+            <div class="col-sm-6">
+              <input
+                type="text"
+                class="form-control form-control-sm"
+                name="name"
+                placeholder="Name, e.g. CI pipeline"
+                aria-label="Token name"
+                autocomplete="off"
+                [(ngModel)]="newToken.name"
+                required />
+            </div>
+            <div class="col-sm-3">
+              <select
+                class="form-select form-select-sm"
+                name="role"
+                aria-label="Token role"
+                [(ngModel)]="newToken.role">
+                @for (role of roles; track role) {
+                  <option [value]="role">{{ roleLabel(role) }}</option>
+                }
+              </select>
+            </div>
+            <div class="col-sm-3">
+              <button type="submit" class="btn btn-sm btn-primary w-100" [disabled]="tokenForm.invalid">
+                <fa-icon icon="plus"></fa-icon>
+                Create
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

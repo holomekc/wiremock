@@ -117,6 +117,12 @@
             }
           </h6>
         }
+        @if (authState?.mode === "session" && authState?.authenticated && authState?.role === "ADMIN") {
+          <a id="wmUsersAndTokens" class="dropdown-item" routerLink="/users">
+            <fa-icon icon="users"></fa-icon>
+            Users &amp; Tokens
+          </a>
+        }
         @if (authState?.mode === "session" && authState?.authenticated) {
           <a id="wmChangePassword" class="dropdown-item" routerLink="/password">
             <fa-icon icon="key"></fa-icon>
