@@ -42,6 +42,7 @@ import { ConfirmDialogComponent } from "../dialogs/confirm-dialog/confirm-dialog
 import { FilesComponent } from "../components/files/files.component";
 import { WebSocketService } from "../services/web-socket.service";
 import { WiremockService } from "../services/wiremock.service";
+import { WriteActionDirective } from "../directives/write-action.directive";
 
 // Same declarations as AppModule, so a component under test finds its child components,
 // directives and pipes. Keep in sync with app.module.ts.
@@ -87,6 +88,7 @@ const MODULES = [
   NgbModule,
   FontAwesomeModule,
   HighlightModule,
+  WriteActionDirective,
 ];
 
 /**

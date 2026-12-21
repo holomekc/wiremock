@@ -59,6 +59,20 @@ describe("HomeComponent", () => {
     expect(menu().querySelector("#wmUsersAndTokens")).not.toBeNull();
   });
 
+  it("disables reset, recording, snapshot and shutdown for read-only users", () => {
+    setState({ role: "READ_ONLY" });
+
+    const writeActions = Array.from(menu().querySelectorAll<HTMLButtonElement>("button[wmWriteAction]"));
+    expect(writeActions.map(b => b.textContent?.trim())).toEqual([
+      "Reset all",
+      "Start recording",
+      "Stop recording",
+      "Snapshot",
+      "Shutdown",
+    ]);
+    expect(writeActions.every(b => b.disabled)).toBeTrue();
+  });
+
   it("hides account entries when the server has no authentication", () => {
     setState({ mode: "none", user: null, role: null, csrfToken: null });
 

@@ -71,7 +71,7 @@
         <fa-icon icon="cog"></fa-icon>
       </a>
       <div ngbDropdownMenu class="dropdown-menu dropdown-menu-right">
-        <button type="button" class="dropdown-item" (click)="resetAll()">
+        <button type="button" class="dropdown-item" wmWriteAction (click)="resetAll()">
           <fa-icon icon="trash"></fa-icon>
           Reset all
         </button>
@@ -79,6 +79,7 @@
         <button
           type="button"
           class="dropdown-item"
+          wmWriteAction
           (click)="startRecording()"
           [disabled]="currentRecordingStatus === RecordingStatus.Recording">
           <fa-icon icon="dot-circle"></fa-icon>
@@ -87,12 +88,13 @@
         <button
           type="button"
           class="dropdown-item"
+          wmWriteAction
           (click)="stopRecording()"
           [disabled]="currentRecordingStatus !== RecordingStatus.Recording">
           <fa-icon icon="stop"></fa-icon>
           Stop recording
         </button>
-        <button type="button" class="dropdown-item" (click)="snapshot()">
+        <button type="button" class="dropdown-item" wmWriteAction (click)="snapshot()">
           <fa-icon icon="camera"></fa-icon>
           Snapshot
         </button>
@@ -139,7 +141,7 @@
           </button>
         }
         <div class="dropdown-divider"></div>
-        <button type="button" class="dropdown-item" (click)="shutdown()">
+        <button type="button" class="dropdown-item" wmWriteAction (click)="shutdown()">
           <fa-icon icon="power-off"></fa-icon>
           Shutdown
         </button>

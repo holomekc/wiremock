@@ -96,6 +96,7 @@ import { FileNameComponent } from "./dialogs/file-name/file-name.component";
 import { ConfirmDialogComponent } from "./dialogs/confirm-dialog/confirm-dialog.component";
 import { AuthInterceptor } from "./interceptors/auth-interceptor";
 import { LoginService } from "./services/login.service";
+import { WriteActionDirective } from "./directives/write-action.directive";
 
 @NgModule({
   declarations: [
@@ -148,6 +149,7 @@ import { LoginService } from "./services/login.service";
     NgbPaginationModule,
     NgbToastModule,
     HighlightModule,
+    WriteActionDirective,
   ],
   providers: [
     WiremockService,
