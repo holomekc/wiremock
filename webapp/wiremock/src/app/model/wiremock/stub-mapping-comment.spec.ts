@@ -74,8 +74,10 @@ describe("StubMapping comment", () => {
           .metadata
       ).toEqual({ o: 1 });
       expect(
-        MappingHelperService.helperSetComment(<any>{ metadata: { "wiremock-gui": { folder: "/x", comment: "o" } } }, "")!
-          .metadata
+        MappingHelperService.helperSetComment(
+          <any>{ metadata: { "wiremock-gui": { folder: "/x", comment: "o" } } },
+          ""
+        )!.metadata
       ).toEqual({ "wiremock-gui": { folder: "/x" } });
     });
 

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, Input, OnChanges, SimpleChanges } from "@angular/core";
+import { ChangeDetectionStrategy, Component, inject, Input, OnChanges, SimpleChanges } from "@angular/core";
 import { StubMapping } from "../../model/wiremock/stub-mapping";
 import { WiremockService } from "../../services/wiremock.service";
 import { Message, MessageService, MessageType } from "../message/message.service";
@@ -23,10 +23,8 @@ export class MappingCommentComponent implements OnChanges {
   draft = "";
   saving = false;
 
-  constructor(
-    private wiremockService: WiremockService,
-    private messageService: MessageService
-  ) {}
+  private wiremockService = inject(WiremockService);
+  private messageService = inject(MessageService);
 
   ngOnChanges(changes: SimpleChanges): void {
     const change = changes["mapping"];
