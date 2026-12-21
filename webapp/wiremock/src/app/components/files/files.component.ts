@@ -9,6 +9,7 @@ import { WebSocketService } from "../../services/web-socket.service";
 import { AutoRefreshService } from "../../services/auto-refresh.service";
 import { Subject } from "rxjs/internal/Subject";
 import { FileNameComponent } from "../../dialogs/file-name/file-name.component";
+import { ConfirmDialogComponent } from "../../dialogs/confirm-dialog/confirm-dialog.component";
 import { fromPromise } from "rxjs/internal/observable/innerFrom";
 import { NgbModal } from "@ng-bootstrap/ng-bootstrap";
 import { of } from "rxjs";
@@ -227,14 +228,22 @@ export class FilesComponent implements OnInit, OnDestroy {
   }
 
   deleteFile(item: WmFile) {
-    this.wiremockService.deleteFile(item.getBodyFileName()!).subscribe({
-      next: () => {
-        this.messageService.setMessage(new Message(`File "${item.getBodyFileName()}" deleted.`, MessageType.INFO));
-      },
-      error: err => {
-        this.messageService.setMessage(new Message(`File deletion failed.\n${err.message || err}`, MessageType.ERROR));
-      },
-    });
+    const fileName = item.getBodyFileName()!;
+    ConfirmDialogComponent.open(this.modalService, {
+      title: "Delete file",
+      message: `Delete file "${fileName}"? This cannot be undone.`,
+    })
+      .pipe(switchMap(() => this.wiremockService.deleteFile(fileName)))
+      .subscribe({
+        next: () => {
+          this.messageService.setMessage(new Message(`File "${fileName}" deleted.`, MessageType.INFO));
+        },
+        error: err => {
+          this.messageService.setMessage(
+            new Message(`File deletion failed.\n${err.message || err}`, MessageType.ERROR)
+          );
+        },
+      });
   }
 
   ngOnDestroy(): void {
