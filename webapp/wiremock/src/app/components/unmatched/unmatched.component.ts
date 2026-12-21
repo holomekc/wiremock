@@ -24,6 +24,10 @@ export class UnmatchedComponent implements OnInit, OnDestroy {
 
   private ngUnsubscribe: Subject<boolean> = new Subject();
 
+  /** Newest requests to load, undefined loads all. */
+  limit: number | undefined = WiremockService.DEFAULT_REQUEST_LIMIT;
+  limits = WiremockService.REQUEST_LIMITS;
+
   requestResult!: FindRequestResult;
 
   constructor(
@@ -49,8 +53,13 @@ export class UnmatchedComponent implements OnInit, OnDestroy {
     this.loadMappings();
   }
 
+  changeLimit(limit: number | undefined) {
+    this.limit = limit;
+    this.loadMappings();
+  }
+
   private loadMappings() {
-    this.wiremockService.getUnmatched().subscribe(
+    this.wiremockService.getUnmatched(this.limit).subscribe(
       data => {
         this.requestResult = new FindRequestResult().deserialize(data);
       },
