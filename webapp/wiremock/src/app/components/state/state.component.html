@@ -11,6 +11,7 @@
             type="button"
             class="dropdown-item"
             [disabled]="state === activeItem.state"
+            wmWriteAction
             (click)="setScenarioState(activeItem, state)">
             {{ state }}
           </button>
@@ -18,7 +19,7 @@
       </div>
     </div>
     <div id="wmScenarioSection" ngbDropdown class="btn-group" role="group">
-      <button id="wmScenarioDrop" type="button" class="btn btn-secondary" (click)="resetAllScenarios()">
+      <button id="wmScenarioDrop" type="button" class="btn btn-secondary" wmWriteAction (click)="resetAllScenarios()">
         <fa-icon icon="sync-alt"></fa-icon>
         Reset all Scenarios
       </button>

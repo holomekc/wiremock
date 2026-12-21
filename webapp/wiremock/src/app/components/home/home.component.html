@@ -71,7 +71,7 @@
         <fa-icon icon="cog"></fa-icon>
       </a>
       <div ngbDropdownMenu class="dropdown-menu dropdown-menu-right">
-        <button type="button" class="dropdown-item" (click)="resetAll()">
+        <button type="button" class="dropdown-item" wmWriteAction (click)="resetAll()">
           <fa-icon icon="trash"></fa-icon>
           Reset all
         </button>
@@ -79,6 +79,7 @@
         <button
           type="button"
           class="dropdown-item"
+          wmWriteAction
           (click)="startRecording()"
           [disabled]="currentRecordingStatus === RecordingStatus.Recording">
           <fa-icon icon="dot-circle"></fa-icon>
@@ -87,12 +88,13 @@
         <button
           type="button"
           class="dropdown-item"
+          wmWriteAction
           (click)="stopRecording()"
           [disabled]="currentRecordingStatus !== RecordingStatus.Recording">
           <fa-icon icon="stop"></fa-icon>
           Stop recording
         </button>
-        <button type="button" class="dropdown-item" (click)="snapshot()">
+        <button type="button" class="dropdown-item" wmWriteAction (click)="snapshot()">
           <fa-icon icon="camera"></fa-icon>
           Snapshot
         </button>
@@ -105,15 +107,41 @@
           <fa-icon icon="sync-alt"></fa-icon>
           {{ autoRefreshEnabled ? "Disable auto refresh" : "Enable auto refresh" }}
         </button>
-        @if (canLogout) {
+        @if (authState?.authenticated && authState?.user) {
           <div class="dropdown-divider"></div>
-          <button type="button" class="dropdown-item" (click)="logout()">
+          <h6 id="wmCurrentUser" class="dropdown-header">
+            <fa-icon icon="user"></fa-icon>
+            {{ authState?.user }}
+            @if (authState?.role) {
+              <span class="badge text-bg-secondary ms-1">{{
+                authState?.role === "ADMIN" ? "Admin" : "Read-only"
+              }}</span>
+            }
+          </h6>
+        }
+        @if (authState?.mode === "session" && authState?.authenticated && authState?.role === "ADMIN") {
+          <a id="wmUsersAndTokens" class="dropdown-item" routerLink="/users">
+            <fa-icon icon="users"></fa-icon>
+            Users &amp; Tokens
+          </a>
+        }
+        @if (authState?.mode === "session" && authState?.authenticated) {
+          <a id="wmChangePassword" class="dropdown-item" routerLink="/password">
+            <fa-icon icon="key"></fa-icon>
+            Change password
+          </a>
+        }
+        @if (canLogout) {
+          @if (!authState?.user) {
+            <div class="dropdown-divider"></div>
+          }
+          <button id="wmLogout" type="button" class="dropdown-item" (click)="logout()">
             <fa-icon icon="door-open"></fa-icon>
             Logout
           </button>
         }
         <div class="dropdown-divider"></div>
-        <button type="button" class="dropdown-item" (click)="shutdown()">
+        <button type="button" class="dropdown-item" wmWriteAction (click)="shutdown()">
           <fa-icon icon="power-off"></fa-icon>
           Shutdown
         </button>

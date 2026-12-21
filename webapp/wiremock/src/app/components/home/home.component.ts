@@ -14,7 +14,7 @@ import { WebSocketService } from "../../services/web-socket.service";
 import { debounceTime, switchMap, takeUntil } from "rxjs/operators";
 import { AutoRefreshService } from "../../services/auto-refresh.service";
 import { Theme, ThemeService } from "../../services/theme.service";
-import { LoginService } from "../../services/login.service";
+import { AuthState, LoginService } from "../../services/login.service";
 
 @Component({
   selector: "wm-home",
@@ -44,6 +44,8 @@ export class HomeComponent implements OnInit, OnDestroy {
 
   canLogout = false;
 
+  authState?: AuthState;
+
   constructor(
     private wiremockService: WiremockService,
     private messageService: MessageService,
@@ -71,8 +73,12 @@ export class HomeComponent implements OnInit, OnDestroy {
     this.themeService.setTheme(this.themeService.getPreferredTheme());
     this.theme = this.themeService.getPreferredTheme();
 
+    this.loginService.state$.pipe(takeUntil(this.ngUnsubscribe)).subscribe(state => {
+      this.authState = state;
+    });
+
     this.loginService.login$.pipe(takeUntil(this.ngUnsubscribe)).subscribe(loggedIn => {
-      this.canLogout = loggedIn;
+      this.canLogout = this.loginService.canLogout();
       if (loggedIn) {
         this.loadOnInit();
       }
