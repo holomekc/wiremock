@@ -31,6 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.github.tomakehurst.wiremock.admin.model.ListStubMappingsResult;
 import com.github.tomakehurst.wiremock.common.Errors;
 import com.github.tomakehurst.wiremock.common.FileSource;
 import com.github.tomakehurst.wiremock.common.Json;
@@ -152,6 +153,20 @@ class AdminApiTest extends AcceptanceTestBase {
         .field("request")
         .field("url")
         .isEqualTo("/things/14");
+  }
+
+  @Test
+  void getAllStubMappingsWithOffsetGreaterThanNumberOfMappingsReturnsEmptyList() {
+    for (int i = 1; i <= 5; i++) {
+      dsl.stubFor(get(urlEqualTo("/things/" + i)).willReturn(aResponse().withStatus(418)));
+    }
+
+    WireMockResponse response = testClient.get("/__admin/mappings?offset=10");
+
+    assertThat(response.statusCode(), is(200));
+    ListStubMappingsResult result = Json.read(response.content(), ListStubMappingsResult.class);
+    assertThat(result.getMappings(), is(empty()));
+    assertThat(result.getMeta().total, is(5));
   }
 
   @Test
