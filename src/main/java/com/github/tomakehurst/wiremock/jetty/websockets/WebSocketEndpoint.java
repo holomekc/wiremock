@@ -53,6 +53,11 @@ public class WebSocketEndpoint {
     broadcaster.broadcast(message.getMessage());
   }
 
+  /** Queues a message naming the changed stub mappings. Never blocks the caller. */
+  public static void broadcast(final MappingsMessage message) {
+    broadcaster.broadcast(message.getMessage());
+  }
+
   /** Stops the background sender. It restarts on the next broadcast. */
   public static void shutdown() {
     broadcaster.shutdown();
