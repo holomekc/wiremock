@@ -49,19 +49,19 @@ describe("CodeEditorComponent", () => {
 
   const stubMappingSuffix = STUB_MAPPING_FILE_MATCH.replace("*", "");
 
-  async function render(configure: (host: HostComponent) => void = () => undefined) {
+  const render = async (configure: (host: HostComponent) => void = () => undefined) => {
     fixture = TestBed.createComponent(HostComponent);
     host = fixture.componentInstance;
     configure(host);
     fixture.detectChanges();
     await fixture.whenStable();
-  }
+  };
 
-  async function update(change: (host: HostComponent) => void) {
+  const update = async (change: (host: HostComponent) => void) => {
     change(host);
     fixture.detectChanges();
     await fixture.whenStable();
-  }
+  };
 
   beforeEach(async () => {
     fake = new FakeMonaco();

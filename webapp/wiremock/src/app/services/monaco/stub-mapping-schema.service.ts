@@ -1,4 +1,4 @@
-import { Injectable } from "@angular/core";
+import { inject, Injectable } from "@angular/core";
 import { HttpClient } from "@angular/common/http";
 import { firstValueFrom } from "rxjs";
 import { MonacoJson } from "./monaco-api";
@@ -13,9 +13,8 @@ type JsonSchema = Record<string, unknown>;
 
 @Injectable({ providedIn: "root" })
 export class StubMappingSchemaService {
+  private readonly http = inject(HttpClient);
   private registration?: Promise<boolean>;
-
-  constructor(private http: HttpClient) {}
 
   /** Registers the schema with Monaco's JSON language once. Resolves false if the schema is not available. */
   register(json: MonacoJson): Promise<boolean> {
@@ -45,8 +44,8 @@ export class StubMappingSchemaService {
 
   /** The generated schema accepts one mapping or a list ({"mappings": [...]}); the editor always shows one. */
   private static singleStubMapping(schema: JsonSchema): JsonSchema {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { oneOf, ...rest } = schema;
+    const rest = { ...schema };
+    delete rest["oneOf"];
     return { ...rest, $ref: "#/definitions/stub-mapping" };
   }
 }

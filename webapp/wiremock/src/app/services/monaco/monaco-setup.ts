@@ -13,12 +13,10 @@ import "monaco-editor/languages/definitions/handlebars/register";
 
 // Angular's application builder bundles workers written as `new Worker(new URL("./x", import.meta.url))`.
 (globalThis as { MonacoEnvironment?: monaco.Environment }).MonacoEnvironment = {
-  getWorker(_workerId: string, label: string): Worker {
-    if (label === "json") {
-      return new Worker(new URL("./json.worker", import.meta.url), { type: "module" });
-    }
-    return new Worker(new URL("./editor.worker", import.meta.url), { type: "module" });
-  },
+  getWorker: (_workerId: string, label: string): Worker =>
+    label === "json"
+      ? new Worker(new URL("./json.worker", import.meta.url), { type: "module" })
+      : new Worker(new URL("./editor.worker", import.meta.url), { type: "module" }),
 };
 
 export { monaco, json };

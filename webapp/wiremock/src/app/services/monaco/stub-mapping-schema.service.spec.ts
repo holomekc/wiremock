@@ -28,9 +28,9 @@ describe("StubMappingSchemaService", () => {
     schema: Record<string, unknown>;
   }
 
-  function schemas(): SchemaEntry[] {
+  const schemas = (): SchemaEntry[] => {
     return fake.jsonDefaults.diagnosticsOptions["schemas"] as SchemaEntry[];
-  }
+  };
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });

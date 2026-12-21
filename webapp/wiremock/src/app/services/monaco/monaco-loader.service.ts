@@ -1,4 +1,4 @@
-import { DOCUMENT, Inject, Injectable } from "@angular/core";
+import { DOCUMENT, inject, Injectable } from "@angular/core";
 import { MONACO_IMPORTER, Monaco, MonacoApi } from "./monaco-api";
 
 /**
@@ -12,12 +12,9 @@ export const MONACO_THEMES = { light: "wiremock-light", dark: "wiremock-dark" } 
 /** Loads Monaco on first use: the lazy chunk, its stylesheet and the WireMock themes. */
 @Injectable({ providedIn: "root" })
 export class MonacoLoaderService {
+  private readonly importer = inject(MONACO_IMPORTER);
+  private readonly document = inject(DOCUMENT);
   private loading?: Promise<MonacoApi>;
-
-  constructor(
-    @Inject(MONACO_IMPORTER) private importer: () => Promise<MonacoApi>,
-    @Inject(DOCUMENT) private document: Document
-  ) {}
 
   load(): Promise<MonacoApi> {
     this.loading ??= Promise.all([this.importer(), this.loadStylesheet()]).then(([api]) => {

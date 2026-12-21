@@ -4,6 +4,7 @@ import {
   Component,
   ElementRef,
   EventEmitter,
+  inject,
   Input,
   NgZone,
   OnChanges,
@@ -41,6 +42,11 @@ export class CodeEditorComponent implements OnInit, OnChanges, AfterViewInit, On
   @ViewChild("editorCanvas")
   editorCanvas!: ElementRef<HTMLElement>;
 
+  private readonly zone = inject(NgZone);
+  private readonly themeService = inject(ThemeService);
+  private readonly monacoLoader = inject(MonacoLoaderService);
+  private readonly stubMappingSchema = inject(StubMappingSchemaService);
+
   private api?: MonacoApi;
   private editor?: editor.IStandaloneCodeEditor;
   private model?: editor.ITextModel;
@@ -69,13 +75,6 @@ export class CodeEditorComponent implements OnInit, OnChanges, AfterViewInit, On
 
   @Output()
   valueChange = new EventEmitter<string>();
-
-  constructor(
-    private zone: NgZone,
-    private themeService: ThemeService,
-    private monacoLoader: MonacoLoaderService,
-    private stubMappingSchema: StubMappingSchemaService
-  ) {}
 
   ngOnInit() {
     this.themeService.changes$.pipe(takeUntil(this.ngUnsubscribe)).subscribe(() => this.setTheme());

@@ -38,7 +38,9 @@ describe("code editor options", () => {
     });
 
     it("keeps suggest and hover widgets visible inside modals and clipped containers", () => {
-      expect(toMonacoOptions({})).toEqual(jasmine.objectContaining({ fixedOverflowWidgets: true, automaticLayout: true }));
+      expect(toMonacoOptions({})).toEqual(
+        jasmine.objectContaining({ fixedOverflowWidgets: true, automaticLayout: true })
+      );
     });
   });
 });

@@ -7,13 +7,13 @@ describe("MonacoLoaderService", () => {
   let fake: FakeMonaco;
   let importer: jasmine.Spy;
 
-  function stylesheetLinks(): HTMLLinkElement[] {
+  const stylesheetLinks = (): HTMLLinkElement[] => {
     return Array.from(document.head.querySelectorAll<HTMLLinkElement>(`link[href$="${MONACO_STYLESHEET}"]`));
-  }
+  };
 
-  function settleStylesheet() {
+  const settleStylesheet = () => {
     stylesheetLinks().forEach(link => link.dispatchEvent(new Event("load")));
-  }
+  };
 
   beforeEach(() => {
     stylesheetLinks().forEach(link => link.remove());
