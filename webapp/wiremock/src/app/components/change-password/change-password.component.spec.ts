@@ -26,11 +26,11 @@ describe("ChangePasswordComponent", () => {
 
   afterEach(() => http.verify());
 
-  function fill(current: string, password: string, repeat = password) {
+  const fill = (current: string, password: string, repeat = password) => {
     component.currentPassword = current;
     component.newPassword = password;
     component.newPasswordRepeat = repeat;
-  }
+  };
 
   it("changes the password and clears the form", () => {
     fill("old-password", "new-long-password");

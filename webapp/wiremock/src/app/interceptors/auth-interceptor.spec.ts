@@ -47,7 +47,7 @@ describe("AuthInterceptor", () => {
     sessionStorage.clear();
   });
 
-  function setState(state: Partial<AuthState>) {
+  const setState = (state: Partial<AuthState>) => {
     loginService.state$.next({
       mode: "session",
       authenticated: true,
@@ -57,7 +57,7 @@ describe("AuthInterceptor", () => {
       csrfToken: "csrf-1",
       ...state,
     });
-  }
+  };
 
   describe("session mode", () => {
     beforeEach(() => setState({}));

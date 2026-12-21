@@ -9,7 +9,7 @@ import { environment } from "../../environments/environment";
 
 const ME = environment.url + "auth/me";
 
-function me(overrides: Partial<MeResponse> = {}): MeResponse {
+const me = (overrides: Partial<MeResponse> = {}): MeResponse => {
   return {
     mode: "session",
     authenticated: true,
@@ -19,7 +19,7 @@ function me(overrides: Partial<MeResponse> = {}): MeResponse {
     csrfToken: "csrf-1",
     ...overrides,
   };
-}
+};
 
 describe("LoginService", () => {
   let service: LoginService;
@@ -44,11 +44,11 @@ describe("LoginService", () => {
     sessionStorage.clear();
   });
 
-  function init(respond: (req: TestRequest) => void): Promise<AuthState> {
+  const init = (respond: (req: TestRequest) => void): Promise<AuthState> => {
     const result = firstValueFrom(service.init());
     respond(http.expectOne(ME));
     return result;
-  }
+  };
 
   describe("mode detection", () => {
     it("starts in unknown mode", () => {

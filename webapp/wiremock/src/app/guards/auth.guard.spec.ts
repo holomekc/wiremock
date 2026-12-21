@@ -25,7 +25,7 @@ describe("auth guards", () => {
     router = TestBed.inject(Router);
   });
 
-  function setState(state: Partial<AuthState>) {
+  const setState = (state: Partial<AuthState>) => {
     loginService.state$.next({
       mode: "session",
       authenticated: true,
@@ -35,17 +35,17 @@ describe("auth guards", () => {
       csrfToken: "csrf",
       ...state,
     });
-  }
+  };
 
-  function run(guard: CanActivateFn): boolean | UrlTree {
+  const run = (guard: CanActivateFn): boolean | UrlTree => {
     return TestBed.runInInjectionContext(() => guard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot)) as
       boolean | UrlTree;
-  }
+  };
 
-  function redirect(result: boolean | UrlTree): string {
+  const redirect = (result: boolean | UrlTree): string => {
     expect(result).toBeInstanceOf(UrlTree);
     return router.serializeUrl(result as UrlTree);
-  }
+  };
 
   describe("authGuard", () => {
     it("lets logged in session users through", () => {

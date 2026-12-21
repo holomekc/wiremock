@@ -22,7 +22,7 @@ describe("HomeComponent", () => {
     fixture.detectChanges();
   });
 
-  function setState(state: Partial<AuthState>) {
+  const setState = (state: Partial<AuthState>) => {
     loginService.state$.next({
       mode: "session",
       authenticated: true,
@@ -33,11 +33,11 @@ describe("HomeComponent", () => {
       ...state,
     });
     fixture.detectChanges();
-  }
+  };
 
-  function menu(): HTMLElement {
+  const menu = (): HTMLElement => {
     return fixture.nativeElement as HTMLElement;
-  }
+  };
 
   it("should create", () => {
     expect(component).toBeTruthy();

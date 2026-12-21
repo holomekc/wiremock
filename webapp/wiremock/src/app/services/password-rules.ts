@@ -1,7 +1,7 @@
 import { PASSWORD_MIN_LENGTH } from "./login.service";
 
 /** @return why the new password is not acceptable or null if it is fine */
-export function passwordProblem(password: string, repeat: string): string | null {
+export const passwordProblem = (password: string, repeat: string): string | null => {
   if (password.length < PASSWORD_MIN_LENGTH) {
     return `The password needs at least ${PASSWORD_MIN_LENGTH} characters.`;
   }
@@ -9,4 +9,4 @@ export function passwordProblem(password: string, repeat: string): string | null
     return "The passwords do not match.";
   }
   return null;
-}
+};

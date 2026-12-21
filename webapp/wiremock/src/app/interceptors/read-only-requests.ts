@@ -15,18 +15,18 @@ export const READ_ONLY_ALLOWED_POSTS: readonly string[] = [
 
 const READING_METHODS = ["GET", "HEAD", "OPTIONS"];
 
-export function isMutating(method: string): boolean {
+export const isMutating = (method: string): boolean => {
   return !READING_METHODS.includes(method.toUpperCase());
-}
+};
 
 /** @param path admin path relative to /__admin/, e.g. "requests/find" */
-export function isAllowedForReadOnly(method: string, path: string): boolean {
+export const isAllowedForReadOnly = (method: string, path: string): boolean => {
   if (!isMutating(method)) {
     return true;
   }
   return method.toUpperCase() === "POST" && READ_ONLY_ALLOWED_POSTS.includes(normalize(path));
-}
+};
 
-function normalize(path: string): string {
+const normalize = (path: string): string => {
   return path.split(/[?#]/)[0].replace(/^\/+/, "").replace(/\/+$/, "");
-}
+};

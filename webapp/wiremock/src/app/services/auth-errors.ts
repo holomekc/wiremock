@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from "@angular/common/http";
 
 /** Readable text for an error of the admin API ({"errors":[{"code":401,"title":"..."}]}). */
-export function authErrorMessage(err: unknown, fallbacks: { [status: number]: string } = {}): string {
+export const authErrorMessage = (err: unknown, fallbacks: { [status: number]: string } = {}): string => {
   if (err instanceof HttpErrorResponse) {
     if (fallbacks[err.status]) {
       return fallbacks[err.status];
@@ -16,4 +16,4 @@ export function authErrorMessage(err: unknown, fallbacks: { [status: number]: st
     return `${err.status} ${err.statusText}`.trim();
   }
   return "Unknown error";
-}
+};

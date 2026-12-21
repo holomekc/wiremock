@@ -10,7 +10,7 @@ import { environment } from "../../../environments/environment";
 
 const SETUP = environment.url + "auth/setup";
 
-function me(overrides: Partial<MeResponse> = {}): MeResponse {
+const me = (overrides: Partial<MeResponse> = {}): MeResponse => {
   return {
     mode: "session",
     authenticated: true,
@@ -20,7 +20,7 @@ function me(overrides: Partial<MeResponse> = {}): MeResponse {
     csrfToken: "csrf",
     ...overrides,
   };
-}
+};
 
 describe("SetupComponent", () => {
   let fixture: ComponentFixture<SetupComponent>;
@@ -29,7 +29,7 @@ describe("SetupComponent", () => {
   let router: Router;
   let location: jasmine.SpyObj<Location>;
 
-  async function create(fragment: string | null) {
+  const create = async (fragment: string | null) => {
     location = jasmine.createSpyObj<Location>("Location", ["replaceState"]);
     await TestBed.configureTestingModule({
       imports: [SetupComponent],
@@ -47,19 +47,19 @@ describe("SetupComponent", () => {
     fixture = TestBed.createComponent(SetupComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
-  }
+  };
 
   afterEach(() => http.verify());
 
-  function text(): string {
+  const text = (): string => {
     return (fixture.nativeElement as HTMLElement).textContent ?? "";
-  }
+  };
 
-  function fill(username: string, password: string, repeat = password) {
+  const fill = (username: string, password: string, repeat = password) => {
     component.username = username;
     component.password = password;
     component.passwordRepeat = repeat;
-  }
+  };
 
   it("reads the token from the URL fragment and removes it from the address bar", async () => {
     await create("token=abc123");

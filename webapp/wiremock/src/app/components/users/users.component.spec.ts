@@ -60,9 +60,9 @@ describe("UsersComponent", () => {
 
   afterEach(() => http.verify());
 
-  function element(): HTMLElement {
+  const element = (): HTMLElement => {
     return fixture.nativeElement as HTMLElement;
-  }
+  };
 
   it("lists users and tokens", () => {
     expect(element().querySelectorAll(".wm-user-row").length).toBe(2);

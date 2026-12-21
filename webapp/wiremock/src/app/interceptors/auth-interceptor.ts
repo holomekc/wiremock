@@ -61,6 +61,6 @@ export class AuthInterceptor implements HttpInterceptor {
   }
 }
 
-function stripQuery(path: string): string {
+const stripQuery = (path: string): string => {
   return path.split(/[?#]/)[0];
-}
+};

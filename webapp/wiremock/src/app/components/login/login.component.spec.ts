@@ -9,7 +9,7 @@ import { environment } from "../../../environments/environment";
 
 const ME = environment.url + "auth/me";
 
-function me(overrides: Partial<MeResponse> = {}): MeResponse {
+const me = (overrides: Partial<MeResponse> = {}): MeResponse => {
   return {
     mode: "session",
     authenticated: false,
@@ -19,7 +19,7 @@ function me(overrides: Partial<MeResponse> = {}): MeResponse {
     csrfToken: null,
     ...overrides,
   };
-}
+};
 
 describe("LoginComponent", () => {
   let component: LoginComponent;
@@ -47,9 +47,9 @@ describe("LoginComponent", () => {
     sessionStorage.clear();
   });
 
-  function text(): string {
+  const text = (): string => {
     return (fixture.nativeElement as HTMLElement).textContent ?? "";
-  }
+  };
 
   it("asks the server for the auth mode", () => {
     http.expectOne(ME).flush(me());

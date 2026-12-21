@@ -34,7 +34,7 @@ describe("WriteActionDirective", () => {
     loginService = TestBed.inject(LoginService);
   });
 
-  function create(state: Partial<AuthState>) {
+  const create = (state: Partial<AuthState>) => {
     loginService.state$.next({
       mode: "session",
       authenticated: true,
@@ -46,15 +46,15 @@ describe("WriteActionDirective", () => {
     });
     fixture = TestBed.createComponent(HostComponent);
     fixture.detectChanges();
-  }
+  };
 
-  function el<T extends HTMLElement>(id: string): T {
+  const el = <T extends HTMLElement>(id: string): T => {
     return fixture.nativeElement.querySelector("#" + id) as T;
-  }
+  };
 
-  function role(r: Role): Partial<AuthState> {
+  const role = (r: Role): Partial<AuthState> => {
     return { role: r };
-  }
+  };
 
   describe("READ_ONLY", () => {
     beforeEach(() => create(role("READ_ONLY")));
