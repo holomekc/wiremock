@@ -20,6 +20,9 @@ import { FileList } from "../model/wiremock/file-list";
 import { File as WmFile } from "../model/wiremock/file";
 import { Version } from "../model/wiremock/version";
 import { MappingTransfer, StubImport } from "../model/wiremock/mapping-transfer";
+import { LoggedRequest } from "../model/wiremock/logged-request";
+import { NearMiss } from "../model/wiremock/near-miss";
+import { ServeEvent } from "../model/wiremock/serve-event";
 
 @Injectable()
 export class WiremockService {
@@ -121,35 +124,72 @@ export class WiremockService {
     );
   }
 
-  /** Newest serve events first, at most limit of them. Without limit the whole journal. */
-  getRequests(limit?: number): Observable<GetServeEventsResult> {
+  /** Newest serve events first, at most limit of them, only those logged after since. Without limit the whole journal. */
+  getRequests(limit?: number, since?: Date): Observable<GetServeEventsResult> {
     return this.defaultPipe(
       this.http.get<GetServeEventsResult>(WiremockService.getUrl("requests"), {
-        params: WiremockService.limitParams(limit),
+        params: WiremockService.limitParams(limit, since),
       })
     );
   }
 
-  /** Newest unmatched requests first, at most limit of them. Without limit all of them. */
-  getUnmatched(limit?: number): Observable<FindRequestResult> {
+  /** Newest unmatched requests first, at most limit of them, only those logged after since. Without limit all of them. */
+  getUnmatched(limit?: number, since?: Date): Observable<FindRequestResult> {
     return this.defaultPipe(
       this.http.get<GetServeEventsResult>(WiremockService.getUrl("requests"), {
-        params: WiremockService.limitParams(limit).set("unmatched", "true"),
+        params: WiremockService.limitParams(limit, since).set("unmatched", "true"),
       })
     ).pipe(
-      map(
-        result =>
-          <FindRequestResult>{
-            requests: result.requests.map(event => event.request),
-            requestJournalDisabled: result.requestJournalDisabled,
-          }
-      )
+      map(result => {
+        const unmatched = <FindRequestResult>{
+          requests: result.requests.map(event => WiremockService.withServeEventId(event)),
+          requestJournalDisabled: result.requestJournalDisabled,
+        };
+        if (result.meta) {
+          unmatched.meta = result.meta;
+        }
+        return unmatched;
+      })
     );
   }
 
-  private static limitParams(limit?: number): HttpParams {
-    const params = new HttpParams();
-    return limit === undefined ? params : params.set("limit", limit);
+  /** Stubs closest to a logged request, nearest first. */
+  findNearMisses(request: LoggedRequest): Observable<NearMiss[]> {
+    // The fields of the journal, without what the webapp added for display.
+    const journalRequest = {
+      url: request.url,
+      absoluteUrl: request.absoluteUrl,
+      method: request.method,
+      clientIp: request.clientIp,
+      headers: request.headers,
+      cookies: request.cookies,
+      body: request.body,
+      bodyAsBase64: request.bodyAsBase64,
+      loggedDate: request.loggedDate,
+      browserProxyRequest: request.browserProxyRequest,
+      protocol: request.protocol,
+      multiparts: request.multiparts,
+    };
+    return this.defaultPipe(
+      this.http.post<{ nearMisses: NearMiss[] }>(
+        WiremockService.getUrl("near-misses/request"),
+        WiremockService.mapBody(journalRequest)
+      )
+    ).pipe(map(result => result.nearMisses));
+  }
+
+  /** A logged request has no id in JSON. Its serve event's id keeps it selected when the journal reloads. */
+  private static withServeEventId(event: ServeEvent): LoggedRequest {
+    Object.defineProperty(event.request, "id", { value: event.id, enumerable: false, configurable: true });
+    return event.request;
+  }
+
+  private static limitParams(limit?: number, since?: Date): HttpParams {
+    let params = new HttpParams();
+    if (limit !== undefined) {
+      params = params.set("limit", limit);
+    }
+    return since === undefined ? params : params.set("since", since.toISOString());
   }
 
   startRecording(recordSpec: RecordSpec): Observable<ResponseDefinition> {

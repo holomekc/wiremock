@@ -54,6 +54,24 @@ export class LoggedRequest extends Proxy implements Item {
     return UtilService.itemModelStringify(this);
   }
 
+  /** Decoded values per query parameter, preferring what the journal parsed over the url. */
+  queryValues(): { [key: string]: string[] } {
+    const values: { [key: string]: string[] } = {};
+    if (this.queryParams) {
+      for (const parameter of Object.values<any>(this.queryParams)) {
+        values[parameter.key] = parameter.values;
+      }
+      return values;
+    }
+    const queryIndex = this.url.indexOf("?");
+    if (queryIndex > -1) {
+      new URLSearchParams(this.url.substring(queryIndex + 1)).forEach((value, key) => {
+        (values[key] = values[key] || []).push(value);
+      });
+    }
+    return values;
+  }
+
   hasFolderDefinition(): boolean {
     return false;
   }
@@ -63,8 +81,8 @@ export class LoggedRequest extends Proxy implements Item {
   }
 
   deserialize(unchecked: LoggedRequest): LoggedRequest {
-    // We hide a generated id in a "transient" layer
-    UtilService.transient(this, "id", UtilService.generateUUID());
+    // We hide the journal id in a "transient" layer. A stable id keeps the selection when the journal reloads.
+    UtilService.transient(this, "id", (unchecked as any).id || UtilService.generateUUID());
     this.url = unchecked.url;
     this.absoluteUrl = unchecked.absoluteUrl;
     this.clientIp = unchecked.clientIp;

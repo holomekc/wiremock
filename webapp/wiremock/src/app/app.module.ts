@@ -93,6 +93,8 @@ import { TestDirective } from "./components/raw-separated/test.directive";
 import { TreeViewComponent } from "./components/tree-view/tree-view.component";
 import { HIGHLIGHT_OPTIONS, HighlightModule } from "ngx-highlightjs";
 import { FilesComponent } from "./components/files/files.component";
+import { NearMissesComponent } from "./components/near-misses/near-misses.component";
+import { JournalFilterComponent } from "./components/journal-filter/journal-filter.component";
 import { FileNameComponent } from "./dialogs/file-name/file-name.component";
 import { MappingCommentComponent } from "./components/mapping-comment/mapping-comment.component";
 import { ImportMappingsComponent } from "./dialogs/import-mappings/import-mappings.component";
@@ -136,6 +138,8 @@ import { WriteActionDirective } from "./directives/write-action.directive";
     MappingCommentComponent,
     ImportMappingsComponent,
     FilesComponent,
+    NearMissesComponent,
+    JournalFilterComponent,
   ],
   imports: [
     BrowserModule,

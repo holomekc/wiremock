@@ -1,0 +1,18 @@
+:host {
+  display: block;
+  max-height: 40%;
+  overflow-y: auto;
+  flex-shrink: 0;
+}
+
+.wmNearMissIcon {
+  width: 1.5rem;
+}
+
+.wmNearMissValue {
+  max-width: 20rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--bs-font-monospace);
+}
