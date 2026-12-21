@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2016-2023 Thomas Akehurst
+ * Copyright (C) 2016-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -44,8 +44,8 @@ public class LimitAndOffsetPaginator<T> implements Paginator<T> {
 
   @Override
   public List<T> select() {
-    int start = getFirstNonNull(offset, 0);
-    int end = Math.min(source.size(), start + getFirstNonNull(limit, source.size()));
+    int start = Math.min(source.size(), getFirstNonNull(offset, 0));
+    int end = (int) Math.min(source.size(), (long) start + getFirstNonNull(limit, source.size()));
 
     return source.subList(start, end);
   }

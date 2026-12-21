@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022-2023 Thomas Akehurst
+ * Copyright (C) 2022-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,8 +17,10 @@ package com.github.tomakehurst.wiremock.store;
 
 import com.github.tomakehurst.wiremock.stubbing.SortedConcurrentMappingSet;
 import com.github.tomakehurst.wiremock.stubbing.StubMapping;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
 import org.wiremock.annotations.Beta;
 
@@ -26,20 +28,42 @@ import org.wiremock.annotations.Beta;
 public class InMemoryStubMappingStore implements StubMappingStore {
 
   private final SortedConcurrentMappingSet mappings = new SortedConcurrentMappingSet();
+  // Index for lookups by ID, which would otherwise be linear (O(n^2) when loading or importing
+  // stubs). Modifications are synchronized to keep it consistent with the sorted set, reads are
+  // lock-free.
+  private final Map<UUID, StubMapping> mappingsById = new ConcurrentHashMap<>();
 
   @Override
   public Optional<StubMapping> get(UUID id) {
-    return mappings.stream().filter(stubMapping -> stubMapping.getId().equals(id)).findFirst();
+    if (id == null) {
+      return Optional.empty();
+    }
+    return Optional.ofNullable(mappingsById.get(id));
   }
 
   @Override
-  public void remove(StubMapping stubMapping) {
-    mappings.remove(stubMapping);
+  public synchronized void remove(StubMapping stubMapping) {
+    // Same semantics as SortedConcurrentMappingSet.remove: by ID if a stub with that ID exists,
+    // otherwise all stubs with an equal request pattern.
+    final UUID id = stubMapping.getUuid();
+    final boolean existsById = id != null && mappingsById.containsKey(id);
+    if (!mappings.remove(stubMapping)) {
+      return;
+    }
+
+    if (existsById) {
+      mappingsById.remove(id);
+    } else {
+      mappingsById
+          .values()
+          .removeIf(mapping -> stubMapping.getRequest().equals(mapping.getRequest()));
+    }
   }
 
   @Override
-  public void clear() {
+  public synchronized void clear() {
     mappings.clear();
+    mappingsById.clear();
   }
 
   @Override
@@ -48,12 +72,26 @@ public class InMemoryStubMappingStore implements StubMappingStore {
   }
 
   @Override
-  public void add(StubMapping stubMapping) {
+  public synchronized void add(StubMapping stubMapping) {
     mappings.add(stubMapping);
+    index(stubMapping);
   }
 
   @Override
-  public void replace(StubMapping existing, StubMapping updated) {
-    mappings.replace(existing, updated);
+  public synchronized void replace(StubMapping existing, StubMapping updated) {
+    if (mappings.replace(existing, updated)) {
+      index(updated);
+      final UUID existingId = existing.getId();
+      if (existingId != null && !existingId.equals(updated.getId())) {
+        mappingsById.remove(existingId, existing);
+      }
+    }
+  }
+
+  private void index(StubMapping stubMapping) {
+    final UUID id = stubMapping.getId();
+    if (id != null) {
+      mappingsById.put(id, stubMapping);
+    }
   }
 }
