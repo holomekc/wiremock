@@ -1,6 +1,6 @@
 import { Component, ElementRef, OnDestroy, OnInit, ViewChild } from "@angular/core";
 
-import { debounceTime, filter, takeUntil } from "rxjs/operators";
+import { debounceTime, filter, switchMap, takeUntil } from "rxjs/operators";
 import { Subject } from "rxjs";
 import { WiremockService } from "../../services/wiremock.service";
 import { WebSocketService } from "../../services/web-socket.service";
@@ -10,6 +10,8 @@ import { UtilService } from "../../services/util.service";
 import { Scenario } from "../../model/wiremock/scenario";
 import { ScenarioResult } from "../../model/wiremock/scenario-result";
 import { ProxyConfig } from "../../model/wiremock/proxy-config";
+import { NgbModal } from "@ng-bootstrap/ng-bootstrap";
+import { ConfirmDialogComponent } from "../../dialogs/confirm-dialog/confirm-dialog.component";
 
 @Component({
   selector: "wm-state",
@@ -32,7 +34,8 @@ export class StateComponent implements OnInit, OnDestroy {
     private wiremockService: WiremockService,
     private webSocketService: WebSocketService,
     private messageService: MessageService,
-    private autoRefreshService: AutoRefreshService
+    private autoRefreshService: AutoRefreshService,
+    private modalService: NgbModal
   ) {}
 
   ngOnInit() {
@@ -91,15 +94,21 @@ export class StateComponent implements OnInit, OnDestroy {
   }
 
   resetAllScenarios() {
-    this.wiremockService.resetScenarios().subscribe({
-      next: () => {
-        this.messageService.setMessage(new Message("Reset of all scenarios successful", MessageType.INFO));
-        this.loadScenarios();
-      },
-      error: err => {
-        UtilService.showErrorMessage(this.messageService, err);
-      },
-    });
+    ConfirmDialogComponent.open(this.modalService, {
+      title: "Reset scenarios",
+      message: "Reset all scenarios to their initial state?",
+      confirmLabel: "Reset scenarios",
+    })
+      .pipe(switchMap(() => this.wiremockService.resetScenarios()))
+      .subscribe({
+        next: () => {
+          this.messageService.setMessage(new Message("Reset of all scenarios successful", MessageType.INFO));
+          this.loadScenarios();
+        },
+        error: err => {
+          UtilService.showErrorMessage(this.messageService, err);
+        },
+      });
   }
 
   setScenarioState(scenario: Scenario, state: string) {
