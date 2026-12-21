@@ -24,8 +24,11 @@ import com.github.tomakehurst.wiremock.common.filemaker.FilenameMaker;
 import com.github.tomakehurst.wiremock.stubbing.StubMapping;
 import com.github.tomakehurst.wiremock.stubbing.StubMappingCollection;
 import com.github.tomakehurst.wiremock.stubbing.StubMappings;
-
+import java.io.File;
 import java.io.IOException;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -33,6 +36,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.StreamSupport;
 
 public class JsonFileMappingsSource implements MappingsSource {
 
@@ -60,34 +64,87 @@ public class JsonFileMappingsSource implements MappingsSource {
 
   @Override
   public void save(StubMapping stubMapping) {
-    StubMappingFileMetadata fileMetadata = fileNameMap.get(stubMapping.getId());
-    if (fileMetadata == null) {
-      // we use gui folder definition to change path as sub directory from root.
-      // Only when not saved yet.
-      // TODO: This allows async between folder definition and actual file. Not sure if good or bad
-      // yet.
-      final String folderDefinition = getFolderDefinition(stubMapping);
-      if (folderDefinition != null) {
-        fileMetadata =
-            new StubMappingFileMetadata(
-                folderDefinition.replaceFirst("/", "")
-                    + "/"
-                    + filenameMaker.filenameFor(stubMapping),
-                false);
-      } else {
-        fileMetadata = new StubMappingFileMetadata(filenameMaker.filenameFor(stubMapping), false);
-      }
-    }
-
-    if (fileMetadata.multi) {
+    // The gui folder definition is used as sub directory of the root. The file name is only
+    // generated on the first save, afterwards the file keeps its name and is moved whenever the
+    // folder definition changes.
+    final String folder = normalizeFolder(getFolderDefinition(stubMapping));
+    final StubMappingFileMetadata existingFileMetadata = fileNameMap.get(stubMapping.getId());
+    final StubMappingFileMetadata fileMetadata;
+    if (existingFileMetadata == null) {
+      fileMetadata =
+          new StubMappingFileMetadata(
+              pathInFolder(folder, filenameMaker.filenameFor(stubMapping)), false);
+    } else if (existingFileMetadata.multi) {
       throw new NotWritableException(
           "Stubs loaded from multi-mapping files are read-only, and therefore cannot be saved");
+    } else if (folder.equals(folderOf(existingFileMetadata.path))) {
+      fileMetadata = existingFileMetadata;
+    } else {
+      fileMetadata =
+          new StubMappingFileMetadata(
+              pathInFolder(
+                  folder, absolutePathOf(existingFileMetadata.path).getFileName().toString()),
+              false);
     }
 
     mappingsFileSource.writeTextFile(fileMetadata.path, writePrivate(stubMapping));
+    final boolean moved = existingFileMetadata != null && fileMetadata != existingFileMetadata;
+    if (moved) {
+      deleteMovedFile(existingFileMetadata.path);
+    }
 
     fileNameMap.put(stubMapping.getId(), fileMetadata);
     stubMapping.setDirty(false);
+  }
+
+  private static String normalizeFolder(String folderDefinition) {
+    if (folderDefinition == null) {
+      return "";
+    }
+    return Arrays.stream(folderDefinition.split("[/\\\\]+"))
+        .filter(segment -> !segment.isEmpty())
+        .collect(Collectors.joining("/"));
+  }
+
+  private static String pathInFolder(String folder, String fileName) {
+    return folder.isEmpty() ? fileName : folder + "/" + fileName;
+  }
+
+  private Path rootPath() {
+    return Paths.get(mappingsFileSource.getPath()).toAbsolutePath().normalize();
+  }
+
+  private Path absolutePathOf(String path) {
+    return rootPath().resolve(path).normalize();
+  }
+
+  /** The folder of a mapping file relative to the root, segments separated by '/'. */
+  private String folderOf(String path) {
+    final Path parent = absolutePathOf(path).getParent();
+    if (parent == null || !parent.startsWith(rootPath())) {
+      return null;
+    }
+    return StreamSupport.stream(rootPath().relativize(parent).spliterator(), false)
+        .map(Path::toString)
+        .filter(segment -> !segment.isEmpty())
+        .collect(Collectors.joining("/"));
+  }
+
+  private void deleteMovedFile(String oldPath) {
+    mappingsFileSource.deleteFile(oldPath);
+    deleteEmptyParentDirectories(absolutePathOf(oldPath));
+  }
+
+  private void deleteEmptyParentDirectories(Path file) {
+    final Path root = rootPath();
+    Path dir = file.getParent();
+    while (dir != null && dir.startsWith(root) && !dir.equals(root)) {
+      final File[] content = dir.toFile().listFiles();
+      if (content == null || content.length > 0 || !dir.toFile().delete()) {
+        return;
+      }
+      dir = dir.getParent();
+    }
   }
 
   @Override
