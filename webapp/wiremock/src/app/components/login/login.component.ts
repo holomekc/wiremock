@@ -1,7 +1,8 @@
 import { Component, inject, ChangeDetectionStrategy, OnInit } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { Router } from "@angular/router";
-import { AuthState, LoginService } from "../../services/login.service";
+import { HttpErrorResponse } from "@angular/common/http";
+import { AuthState, isMfaChallenge, LoginService, SecondFactor } from "../../services/login.service";
 import { authErrorMessage } from "../../services/auth-errors";
 
 @Component({
@@ -17,6 +18,12 @@ export class LoginComponent implements OnInit {
 
   username: string = "";
   password: string = "";
+
+  /** set while the second factor is asked for (user with TOTP) */
+  pendingToken?: string;
+  code = "";
+  recoveryCode = "";
+  useRecoveryCode = false;
 
   state?: AuthState;
   error?: string;
@@ -38,9 +45,13 @@ export class LoginComponent implements OnInit {
     this.error = undefined;
     this.busy = true;
     this.loginService.login(this.username, this.password).subscribe({
-      next: () => {
+      next: result => {
         this.busy = false;
         this.password = "";
+        if (isMfaChallenge(result)) {
+          this.pendingToken = result.pendingToken;
+          return;
+        }
         this.router.navigate(["mappings"]);
       },
       error: err => {
@@ -51,5 +62,56 @@ export class LoginComponent implements OnInit {
         });
       },
     });
+  }
+
+  submitSecondFactor() {
+    const pendingToken = this.pendingToken;
+    if (!pendingToken) {
+      return;
+    }
+    const factor: SecondFactor = this.useRecoveryCode
+      ? { recoveryCode: this.recoveryCode.trim() }
+      : { code: this.code.replace(/\s/g, "") };
+    this.error = undefined;
+    this.busy = true;
+    this.loginService.loginSecondFactor(pendingToken, factor).subscribe({
+      next: () => {
+        this.busy = false;
+        this.resetSecondFactor();
+        this.router.navigate(["mappings"]);
+      },
+      error: err => {
+        this.busy = false;
+        this.code = "";
+        this.recoveryCode = "";
+        this.error = authErrorMessage(err, { 429: "Too many failed attempts. Please try again later." });
+        if (LoginComponent.isExpired(err)) {
+          this.resetSecondFactor();
+        }
+      },
+    });
+  }
+
+  toggleRecoveryCode() {
+    this.useRecoveryCode = !this.useRecoveryCode;
+    this.error = undefined;
+  }
+
+  cancelSecondFactor() {
+    this.error = undefined;
+    this.resetSecondFactor();
+  }
+
+  private resetSecondFactor() {
+    this.pendingToken = undefined;
+    this.code = "";
+    this.recoveryCode = "";
+    this.useRecoveryCode = false;
+  }
+
+  /** The pending login is gone (expired, out of attempts): the password has to be entered again. */
+  private static isExpired(err: unknown): boolean {
+    const title = err instanceof HttpErrorResponse ? err.error?.errors?.[0]?.title : undefined;
+    return err instanceof HttpErrorResponse && err.status === 401 && /expired/i.test(title ?? "");
   }
 }

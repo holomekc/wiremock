@@ -48,6 +48,14 @@ describe("AuthAdminService", () => {
       .flush(null, { status: 204, statusText: "No Content" });
   });
 
+  it("resets the two-factor login of a user", () => {
+    service.resetTotp("bob@example.org").subscribe();
+
+    http
+      .expectOne(r => r.method === "DELETE" && r.url === AUTH + "users/bob%40example.org/totp")
+      .flush(null, { status: 204, statusText: "No Content" });
+  });
+
   it("lists, creates and revokes tokens", () => {
     const tokens = jasmine.createSpy("tokens");
     const created = jasmine.createSpy("created");

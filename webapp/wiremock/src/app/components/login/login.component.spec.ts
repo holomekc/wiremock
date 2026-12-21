@@ -95,6 +95,90 @@ describe("LoginComponent", () => {
     expect(text()).toContain("Too many");
   });
 
+  describe("two-factor login", () => {
+    const LOGIN_TOTP = environment.url + "auth/login/totp";
+
+    beforeEach(() => {
+      http.expectOne(ME).flush(me());
+      component.username = "alice";
+      component.password = "a-long-password";
+      component.login();
+      http
+        .expectOne(environment.url + "auth/login")
+        .flush({ mode: "session", authenticated: false, setupRequired: false, mfaRequired: true, pendingToken: "p-1" });
+      fixture.detectChanges();
+    });
+
+    const el = (selector: string): HTMLInputElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector(selector);
+
+    it("asks for the code after the password and then logs in", () => {
+      expect(router.navigate).not.toHaveBeenCalled();
+      expect(el("#password")).toBeNull();
+      expect(el("#totpCode")).not.toBeNull();
+      expect(component.password).toBe("");
+
+      component.code = "123 456";
+      component.submitSecondFactor();
+      const req = http.expectOne(LOGIN_TOTP);
+      expect(req.request.body).toEqual({ pendingToken: "p-1", code: "123456" });
+      req.flush(me({ authenticated: true, user: "alice", role: "ADMIN", totpEnabled: true }));
+
+      expect(router.navigate).toHaveBeenCalledWith(["mappings"]);
+    });
+
+    it("accepts a recovery code instead", () => {
+      component.toggleRecoveryCode();
+      fixture.detectChanges();
+      expect(el("#totpCode")).toBeNull();
+      expect(el("#recoveryCode")).not.toBeNull();
+
+      component.recoveryCode = "abcd-efgh-ijkl";
+      component.submitSecondFactor();
+      const req = http.expectOne(LOGIN_TOTP);
+      expect(req.request.body).toEqual({ pendingToken: "p-1", recoveryCode: "abcd-efgh-ijkl" });
+      req.flush(me({ authenticated: true, user: "alice", role: "ADMIN" }));
+
+      expect(router.navigate).toHaveBeenCalledWith(["mappings"]);
+    });
+
+    it("stays on the second step after a wrong code", () => {
+      component.code = "000000";
+      component.submitSecondFactor();
+      http
+        .expectOne(LOGIN_TOTP)
+        .flush({ errors: [{ code: 401, title: "Invalid code" }] }, { status: 401, statusText: "Unauthorized" });
+      fixture.detectChanges();
+
+      expect(text()).toContain("Invalid code");
+      expect(el("#totpCode")).not.toBeNull();
+      expect(component.code).toBe("");
+    });
+
+    it("starts over when the pending login expired", () => {
+      component.code = "000000";
+      component.submitSecondFactor();
+      http
+        .expectOne(LOGIN_TOTP)
+        .flush(
+          { errors: [{ code: 401, title: "Login expired, please log in again" }] },
+          { status: 401, statusText: "Unauthorized" }
+        );
+      fixture.detectChanges();
+
+      expect(el("#password")).not.toBeNull();
+      expect(text()).toContain("Login expired");
+    });
+
+    it("goes back to the password", () => {
+      component.cancelSecondFactor();
+      fixture.detectChanges();
+
+      expect(el("#password")).not.toBeNull();
+      expect(el("#totpCode")).toBeNull();
+    });
+  });
+
   it("points to the setup link when no user exists yet", () => {
     http.expectOne(ME).flush(me({ setupRequired: true }));
     fixture.detectChanges();
