@@ -9,7 +9,9 @@ import { Proxy } from "./proxy";
 export class ServeEvent extends Proxy implements Item {
   id!: string;
   request!: LoggedRequest;
-  stubMapping!: StubMapping;
+  // Undefined when the request was passed through to its original destination by the browser proxy
+  // (--enable-browser-proxying): WireMock then journals it as matched, but without a stub mapping.
+  stubMapping?: StubMapping;
   responseDefinition!: ResponseDefinition;
   response!: LoggedResponse;
   wasMatched!: boolean;
@@ -19,16 +21,18 @@ export class ServeEvent extends Proxy implements Item {
   }
 
   getTitle(): string {
-    return this.stubMapping.name || this.request.url;
+    return this.stubMapping?.name || this.request.url;
   }
 
   getSubtitle(): string {
-    let url = "";
-    if (this.stubMapping.name) {
-      url = `, url=${this.request.url}`;
+    let suffix = "";
+    if (this.isPassThrough()) {
+      suffix = ", passed through";
+    } else if (this.stubMapping?.name) {
+      suffix = `, url=${this.request.url}`;
     }
 
-    return `${this.request.getSubtitle()}, status=${this.response.status}${url}`;
+    return `${this.request.getSubtitle()}, status=${this.response.status}${suffix}`;
   }
 
   getId(): string {
@@ -50,7 +54,7 @@ export class ServeEvent extends Proxy implements Item {
   deserialize(unchecked: ServeEvent): ServeEvent {
     this.id = unchecked.id;
     this.request = new LoggedRequest().deserialize(unchecked.request);
-    this.stubMapping = new StubMapping().deserialize(unchecked.stubMapping);
+    this.stubMapping = unchecked.stubMapping ? new StubMapping().deserialize(unchecked.stubMapping) : undefined;
     this.responseDefinition = unchecked.responseDefinition;
     this.response = unchecked.response;
     this.wasMatched = unchecked.wasMatched;
@@ -72,13 +76,19 @@ export class ServeEvent extends Proxy implements Item {
   }
 
   isPersistent(): boolean {
-    return this.stubMapping.persistent;
+    return this.stubMapping?.persistent === true;
   }
 
   isHighPrio(): boolean {
-    return this.stubMapping.priority !== undefined && this.stubMapping.priority < 5;
+    return this.stubMapping?.priority !== undefined && this.stubMapping.priority < 5;
   }
+
   isLowPrio(): boolean {
-    return this.stubMapping.priority !== undefined && this.stubMapping.priority > 5;
+    return this.stubMapping?.priority !== undefined && this.stubMapping.priority > 5;
+  }
+
+  /** The request matched no stub and was forwarded to its original destination by the browser proxy. */
+  isPassThrough(): boolean {
+    return this.stubMapping === undefined;
   }
 }
