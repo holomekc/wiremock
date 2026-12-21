@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2011-2025 Thomas Akehurst
+ * Copyright (C) 2011-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -695,6 +695,29 @@ public class CommandLineOptionsTest {
   }
 
   @Test
+  void toStringMasksCredentialsInProxyAllUrl() {
+    String dump =
+        new CommandLineOptions("--proxy-all", "https://proxyuser:s3cr3t@upstream.example.com:8443")
+            .toString();
+
+    assertThat(
+        dump,
+        matchesMultiLine(
+            ".*proxy-all: *https://upstream\\.example\\.com:8443 \\(with credentials\\).*"));
+    assertThat(dump, not(containsString("s3cr3t")));
+    assertThat(dump, not(containsString("proxyuser")));
+  }
+
+  @Test
+  void toStringShowsProxyAllUrlWithoutCredentialsUnchanged() {
+    String dump =
+        new CommandLineOptions("--proxy-all", "https://upstream.example.com:8443").toString();
+
+    assertThat(dump, matchesMultiLine(".*proxy-all: *https://upstream\\.example\\.com:8443\\s.*"));
+    assertThat(dump, not(containsString("with credentials")));
+  }
+
+  @Test
   public void toStringWithTrustAllProxyTargetsWorks() {
     String options =
         new CommandLineOptions("--enable-browser-proxying", "--trust-all-proxy-targets").toString();
@@ -790,6 +813,23 @@ public class CommandLineOptionsTest {
 
     assertThat(proxyTargetRules.isAllowed("10.3.2.1"), is(false));
     assertThat(proxyTargetRules.isAllowed("localhost"), is(false));
+  }
+
+  @Test
+  void proxyTargetRulesIgnoreWhitespaceAroundListEntries() {
+    CommandLineOptions options =
+        new CommandLineOptions(
+            "--allow-proxy-targets", " 192.168.1.1 , 10.1.1.1-10.2.2.2",
+            "--deny-proxy-targets", "192.168.56.1, 10.1.9.9 ,\t*host");
+
+    NetworkAddressRules proxyTargetRules = options.getProxyTargetRules();
+
+    assertThat(
+        "192.168.1.1 should be allowed", proxyTargetRules.isAllowed("192.168.1.1"), is(true));
+    assertThat("10.1.2.3 should be allowed", proxyTargetRules.isAllowed("10.1.2.3"), is(true));
+
+    assertThat("10.1.9.9 should be denied", proxyTargetRules.isAllowed("10.1.9.9"), is(false));
+    assertThat("localhost should be denied", proxyTargetRules.isAllowed("localhost"), is(false));
   }
 
   @Test
