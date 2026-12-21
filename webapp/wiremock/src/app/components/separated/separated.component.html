@@ -1,5 +1,8 @@
 @if (activeItem) {
   <div class="p-1">
+    @if (asStubMapping(activeItem); as mapping) {
+      <wm-mapping-comment [mapping]="mapping"></wm-mapping-comment>
+    }
     <div class="card bg-success mb-3">
       <div class="card-header text-black">General</div>
       <div class="card-body">

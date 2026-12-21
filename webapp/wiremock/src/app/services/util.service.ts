@@ -10,6 +10,8 @@ import { CodeEditorOptions, editorOptions } from "../components/code-editor/code
 export class UtilService {
   public static WIREMOCK_GUI_KEY = "wiremock-gui";
   public static DIR_KEY = "folder";
+  /** Free text comment of a mapping, next to the folder in metadata[WIREMOCK_GUI_KEY]. */
+  public static COMMENT_KEY = "comment";
 
   public static copyToClipboard(text: string): boolean {
     // https://stackoverflow.com/questions/400212/how-do-i-copy-to-the-clipboard-in-javascript
@@ -106,6 +108,18 @@ export class UtilService {
       UtilService.isGuiDefined(value) &&
       UtilService.isDefined(value.metadata[UtilService.WIREMOCK_GUI_KEY][UtilService.DIR_KEY])
     );
+  }
+
+  /** First non-empty line of a text, with " …" when more lines follow. Undefined without text. */
+  public static firstLine(text?: string): string | undefined {
+    if (UtilService.isUndefined(text)) {
+      return undefined;
+    }
+    const lines = (text as string).split(/\r?\n/).filter(line => line.trim().length > 0);
+    if (lines.length === 0) {
+      return undefined;
+    }
+    return lines.length > 1 ? lines[0] + " …" : lines[0];
   }
 
   public static isUndefined(value: any): boolean {

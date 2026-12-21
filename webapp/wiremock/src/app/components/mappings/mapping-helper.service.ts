@@ -21,6 +21,48 @@ export class MappingHelperService {
     return mapping;
   }
 
+  static helperAddComment(mapping?: StubMapping): StubMapping | undefined {
+    if (mapping) {
+      const gui = MappingHelperService.guiMetadata(mapping);
+      if (UtilService.isUndefined(gui[UtilService.COMMENT_KEY])) {
+        gui[UtilService.COMMENT_KEY] = "Describe this mapping";
+      }
+    }
+    return mapping;
+  }
+
+  /** Sets the comment of the mapping. A blank comment removes it, and with it metadata that became empty. */
+  static helperSetComment(mapping: StubMapping | undefined, comment: string): StubMapping | undefined {
+    if (!mapping) {
+      return undefined;
+    }
+    if (comment.trim().length > 0) {
+      MappingHelperService.guiMetadata(mapping)[UtilService.COMMENT_KEY] = comment;
+      return mapping;
+    }
+    const gui = mapping.metadata?.[UtilService.WIREMOCK_GUI_KEY];
+    if (gui) {
+      delete gui[UtilService.COMMENT_KEY];
+      if (Object.keys(gui).length === 0) {
+        delete mapping.metadata[UtilService.WIREMOCK_GUI_KEY];
+      }
+      if (Object.keys(mapping.metadata).length === 0) {
+        delete mapping.metadata;
+      }
+    }
+    return mapping;
+  }
+
+  private static guiMetadata(mapping: StubMapping): any {
+    if (UtilService.isUndefined(mapping.metadata)) {
+      mapping.metadata = {};
+    }
+    if (UtilService.isUndefined(mapping.metadata[UtilService.WIREMOCK_GUI_KEY])) {
+      mapping.metadata[UtilService.WIREMOCK_GUI_KEY] = {};
+    }
+    return mapping.metadata[UtilService.WIREMOCK_GUI_KEY];
+  }
+
   static helperAddDelay(mapping?: StubMapping): StubMapping | undefined {
     if (mapping && mapping.response && !mapping.response.fixedDelayMilliseconds) {
       mapping.response.fixedDelayMilliseconds = 2000;
