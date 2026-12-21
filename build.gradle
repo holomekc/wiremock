@@ -437,8 +437,18 @@ task npmInstallWebapp(type: NpmTask) {
   args = ['install', "--verbose"]
 }
 
+// The webapp's Monaco editor uses the stub mapping JSON schema for completion, hover docs and validation.
+task copyStubMappingSchemaToWebapp(type: Copy) {
+  from(tasks.named('buildStubMappingSchema')) {
+    include 'schemas/wiremock-stub-mapping.json'
+    eachFile { path = name }
+  }
+  includeEmptyDirs = false
+  into 'webapp/wiremock/src/assets/schemas'
+}
+
 task generateWebapp(type: NpmTask) {
-  dependsOn npmInstallWebapp
+  dependsOn npmInstallWebapp, copyStubMappingSchemaToWebapp
   args = ['run', 'prod']
 }
 
