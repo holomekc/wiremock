@@ -90,6 +90,7 @@ import { TreeViewComponent } from "./components/tree-view/tree-view.component";
 import { HIGHLIGHT_OPTIONS, HighlightModule } from "ngx-highlightjs";
 import { FilesComponent } from "./components/files/files.component";
 import { FileNameComponent } from "./dialogs/file-name/file-name.component";
+import { MappingCommentComponent } from "./components/mapping-comment/mapping-comment.component";
 import { ConfirmDialogComponent } from "./dialogs/confirm-dialog/confirm-dialog.component";
 import { AuthInterceptor } from "./interceptors/auth-interceptor";
 
@@ -125,6 +126,7 @@ import { AuthInterceptor } from "./interceptors/auth-interceptor";
     TreeViewComponent,
     FileNameComponent,
     ConfirmDialogComponent,
+    MappingCommentComponent,
     FilesComponent,
   ],
   imports: [

@@ -1,0 +1,30 @@
+<div class="card mb-3 wmMappingComment">
+  <div class="card-header d-flex align-items-center">
+    <fa-icon icon="comment" class="me-2"></fa-icon>
+    <label for="wmMappingCommentText" class="me-auto mb-0">Comment</label>
+    <div class="btn-group btn-group-sm" role="group">
+      <button
+        type="button"
+        class="btn btn-secondary wmCommentSave"
+        (click)="save()"
+        [disabled]="!dirty || saving || readOnly">
+        <fa-icon icon="save"></fa-icon>
+        Save
+      </button>
+      <button type="button" class="btn btn-outline-secondary wmCommentRevert" (click)="revert()" [disabled]="!dirty">
+        <fa-icon icon="times"></fa-icon>
+        Revert
+      </button>
+    </div>
+  </div>
+  <div class="card-body p-1">
+    <textarea
+      id="wmMappingCommentText"
+      class="form-control form-control-sm"
+      rows="3"
+      placeholder="Describe what this mapping is for"
+      [readOnly]="readOnly"
+      [(ngModel)]="draft"
+      (keydown.control.s)="save(); $event.preventDefault(); $event.stopPropagation()"></textarea>
+  </div>
+</div>

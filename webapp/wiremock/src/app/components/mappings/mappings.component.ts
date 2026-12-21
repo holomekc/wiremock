@@ -332,6 +332,10 @@ export class MappingsComponent implements OnInit, OnDestroy, WebSocketListener {
     this.setMappingForHelper(MappingHelperService.helperAddFolder(this.getMappingForHelper()));
   }
 
+  helpersAddComment(): void {
+    this.setMappingForHelper(MappingHelperService.helperAddComment(this.getMappingForHelper()));
+  }
+
   helpersAddDelay(): void {
     this.setMappingForHelper(MappingHelperService.helperAddDelay(this.getMappingForHelper()));
   }
