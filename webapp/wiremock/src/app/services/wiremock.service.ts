@@ -19,6 +19,7 @@ import { fromPromise } from "rxjs/internal/observable/innerFrom";
 import { FileList } from "../model/wiremock/file-list";
 import { File as WmFile } from "../model/wiremock/file";
 import { Version } from "../model/wiremock/version";
+import { StubImport } from "../model/wiremock/mapping-transfer";
 
 @Injectable()
 export class WiremockService {
@@ -74,6 +75,11 @@ export class WiremockService {
     return this.defaultPipe(
       this.http.post<StubMapping>(WiremockService.getUrl("mappings"), WiremockService.mapBody(mapping))
     ).pipe(map(newMapping => new StubMapping().deserialize(newMapping)));
+  }
+
+  /** POST /__admin/mappings/import. No retry: an import with deleteAllNotInImport must not run twice. */
+  importMappings(body: StubImport): Observable<void> {
+    return this.http.post<void>(WiremockService.getUrl("mappings/import"), WiremockService.mapBody(body));
   }
 
   deleteMapping(id: string): Observable<ResponseDefinition> {
