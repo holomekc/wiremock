@@ -4,13 +4,12 @@ import { File as WmFile } from "../../model/wiremock/file";
 import { WiremockService } from "../../services/wiremock.service";
 import { UtilService } from "../../services/util.service";
 import { Message, MessageService, MessageType } from "../message/message.service";
-import { debounceTime, filter, map, switchMap, takeUntil } from "rxjs/operators";
+import { debounceTime, filter, map, switchMap, takeUntil, tap } from "rxjs/operators";
 import { WebSocketService } from "../../services/web-socket.service";
 import { AutoRefreshService } from "../../services/auto-refresh.service";
 import { Subject } from "rxjs/internal/Subject";
 import { FileNameComponent } from "../../dialogs/file-name/file-name.component";
 import { ConfirmDialogComponent } from "../../dialogs/confirm-dialog/confirm-dialog.component";
-import { fromPromise } from "rxjs/internal/observable/innerFrom";
 import { NgbModal } from "@ng-bootstrap/ng-bootstrap";
 import { of } from "rxjs";
 
@@ -130,7 +129,6 @@ export class FilesComponent implements OnInit, OnDestroy {
 
   saveNewFile() {
     this.saveNewOrEditedFile();
-    this.state = State.NORMAL;
   }
 
   editFile(activeItem: WmFile) {
@@ -142,7 +140,6 @@ export class FilesComponent implements OnInit, OnDestroy {
 
   saveEditFile(activeItem: WmFile) {
     this.saveNewOrEditedFile(activeItem);
-    this.state = State.NORMAL;
   }
 
   cancelEditing(activeItem?: WmFile) {
@@ -150,12 +147,11 @@ export class FilesComponent implements OnInit, OnDestroy {
     this.state = State.NORMAL;
   }
 
+  /** Editing ends only once a name is chosen: cancelling the name dialog keeps the editor and its changes. */
   private saveNewOrEditedFile(activeItem?: WmFile) {
-    const dialog = this.modalService.open(FileNameComponent);
-    dialog.componentInstance.fileName = activeItem?.getId();
-
-    fromPromise(dialog.result)
+    FileNameComponent.open(this.modalService, activeItem?.getId())
       .pipe(
+        tap(() => (this.state = State.NORMAL)),
         switchMap(fileName =>
           this.wiremockService.uploadFileByData(this.editorContent, fileName).pipe(
             switchMap(() => {
@@ -200,10 +196,7 @@ export class FilesComponent implements OnInit, OnDestroy {
     if (fileList && fileList.length > 0) {
       const file = fileList[0];
 
-      const dialog = this.modalService.open(FileNameComponent);
-      dialog.componentInstance.fileName = file.name;
-
-      fromPromise(dialog.result)
+      FileNameComponent.open(this.modalService, file.name)
         .pipe(switchMap(fileName => this.wiremockService.uploadFile(file, fileName).pipe(map(() => fileName))))
         .subscribe({
           next: fileName => {
