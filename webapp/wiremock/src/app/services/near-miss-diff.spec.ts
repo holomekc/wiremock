@@ -178,6 +178,15 @@ describe("NearMissDiff", () => {
       });
     });
 
+    it("takes a body that is no JSON as mismatch for equalToJson", () => {
+      const sections = NearMissDiff.of(
+        { request: { method: "ANY", bodyPatterns: [{ equalToJson: { a: 1 }, ignoreExtraElements: true }] } },
+        request({ body: "hello" })
+      );
+
+      expect(sections[1].status).toBe("mismatch");
+    });
+
     it("does not guess when JSON comparison is relaxed or uses placeholders", () => {
       const relaxed = NearMissDiff.of(
         { request: { method: "ANY", bodyPatterns: [{ equalToJson: { a: 1 }, ignoreExtraElements: true }] } },

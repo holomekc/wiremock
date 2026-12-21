@@ -179,18 +179,30 @@ export class NearMissDiff {
       typeof valuePattern.equalToJson === "string"
         ? valuePattern.equalToJson
         : JSON.stringify(valuePattern.equalToJson);
-    let equal: boolean;
-    try {
-      equal = NearMissDiff.deepEqual(JSON.parse(expectedText), JSON.parse(value));
-    } catch {
+    const expected = NearMissDiff.parseJson(expectedText);
+    const actual = NearMissDiff.parseJson(value);
+    if (expected === undefined) {
       return "unknown";
     }
+    if (actual === undefined) {
+      // WireMock never matches a body that is no JSON
+      return "mismatch";
+    }
+    const equal = NearMissDiff.deepEqual(expected.json, actual.json);
     if (equal) {
       return "match";
     }
     const relaxed =
       valuePattern.ignoreArrayOrder || valuePattern.ignoreExtraElements || expectedText.includes("${json-unit.");
     return relaxed ? "unknown" : "mismatch";
+  }
+
+  private static parseJson(text: string): { json: any } | undefined {
+    try {
+      return { json: JSON.parse(text) };
+    } catch {
+      return undefined;
+    }
   }
 
   private static deepEqual(a: any, b: any): boolean {
