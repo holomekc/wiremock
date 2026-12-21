@@ -38,6 +38,7 @@ import { CurlPreviewComponent } from "../components/curl-preview/curl-preview.co
 import { MappingTestComponent } from "../components/mapping-test/mapping-test.component";
 import { TreeViewComponent } from "../components/tree-view/tree-view.component";
 import { FileNameComponent } from "../dialogs/file-name/file-name.component";
+import { ConfirmDialogComponent } from "../dialogs/confirm-dialog/confirm-dialog.component";
 import { FilesComponent } from "../components/files/files.component";
 import { WebSocketService } from "../services/web-socket.service";
 import { WiremockService } from "../services/wiremock.service";
@@ -74,6 +75,7 @@ const DECLARATIONS = [
   MappingTestComponent,
   TreeViewComponent,
   FileNameComponent,
+  ConfirmDialogComponent,
   FilesComponent,
 ];
 
