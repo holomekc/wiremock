@@ -7,6 +7,7 @@
           class="btn btn-secondary"
           [disabled]="!activeItem"
           title="Create a stub mapping that matches this request and open it"
+          wmWriteAction
           (click)="createStub(activeItem)">
           <fa-icon icon="plus"></fa-icon>
           Create Stub
@@ -16,6 +17,7 @@
           class="btn btn-secondary dropdown-toggle-split"
           ngbDropdownToggle
           aria-label="Create Stub options"
+          wmWriteAction
           [disabled]="!activeItem"></button>
         <div ngbDropdownMenu class="dropdown-menu px-3">
           <div class="form-check text-nowrap">
