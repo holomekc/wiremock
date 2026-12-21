@@ -19,6 +19,9 @@ export interface Item {
 
   getBodyFileName(): string | undefined;
 
+  /** Free text comment. Only items that support comments implement it. */
+  getComment?(): string | undefined;
+
   isPersistent(): boolean;
 
   isHighPrio(): boolean;

@@ -143,6 +143,17 @@ export class StubMapping extends Proxy implements Item {
     return undefined;
   }
 
+  /** Free text comment from the gui metadata. Undefined if missing or blank. */
+  getComment(): string | undefined {
+    if (UtilService.isGuiDefined(this)) {
+      const comment = this.metadata[UtilService.WIREMOCK_GUI_KEY][UtilService.COMMENT_KEY];
+      if (typeof comment === "string" && comment.trim().length > 0) {
+        return comment;
+      }
+    }
+    return undefined;
+  }
+
   getBodyFileName(): string | undefined {
     return this.response.bodyFileName;
   }
