@@ -1,4 +1,4 @@
-import { Component, ElementRef, OnDestroy, OnInit, ViewChild } from "@angular/core";
+import { Component, ElementRef, OnDestroy, OnInit, ViewChild, ChangeDetectionStrategy } from "@angular/core";
 
 import { debounceTime, filter, switchMap, takeUntil } from "rxjs/operators";
 import { Subject } from "rxjs";
@@ -17,6 +17,7 @@ import { ConfirmDialogComponent } from "../../dialogs/confirm-dialog/confirm-dia
   selector: "wm-state",
   templateUrl: "./state.component.html",
   styleUrls: ["./state.component.scss"],
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class StateComponent implements OnInit, OnDestroy {

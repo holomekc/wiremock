@@ -1,25 +1,30 @@
 <div class="toast-container top-0 end-0 p-3">
-  <ngb-toast
-    *ngFor="let message of messages"
-    [autohide]="true"
-    [delay]="message.duration || 5000"
-    [class]="
-      message.type === type.INFO
-        ? 'bg-info-subtle'
-        : message.type === type.WARN
-          ? 'bg-warning-subtle'
-          : message.type === type.ERROR
-            ? 'bg-danger-subtle'
-            : ''
-    "
-    (hidden)="remove(message)">
-    <ng-template ngbToastHeader>
-      <div class="wmMessageHeader me-auto">
-        <img alt="WireMock" [src]="'assets/img/wiremock-concept-icon-01.png'" />
-        <strong>WireMock</strong>
-      </div>
-    </ng-template>
-    <span *ngIf="!message.html" class="wmAlertText">{{ message.message }}</span>
-    <span *ngIf="message.html" class="wmAlertText" [innerHtml]="message.html"></span>
-  </ngb-toast>
+  @for (message of messages; track message) {
+    <ngb-toast
+      [autohide]="true"
+      [delay]="message.duration || 5000"
+      [class]="
+        message.type === type.INFO
+          ? 'bg-info-subtle'
+          : message.type === type.WARN
+            ? 'bg-warning-subtle'
+            : message.type === type.ERROR
+              ? 'bg-danger-subtle'
+              : ''
+      "
+      (hidden)="remove(message)">
+      <ng-template ngbToastHeader>
+        <div class="wmMessageHeader me-auto">
+          <img alt="WireMock" [src]="'assets/img/wiremock-concept-icon-01.png'" />
+          <strong>WireMock</strong>
+        </div>
+      </ng-template>
+      @if (!message.html) {
+        <span class="wmAlertText">{{ message.message }}</span>
+      }
+      @if (message.html) {
+        <span class="wmAlertText" [innerHtml]="message.html"></span>
+      }
+    </ngb-toast>
+  }
 </div>

@@ -1,4 +1,4 @@
-import { Component, inject } from "@angular/core";
+import { Component, inject, ChangeDetectionStrategy } from "@angular/core";
 import { NgbActiveModal, NgbModal } from "@ng-bootstrap/ng-bootstrap";
 import { from, Observable } from "rxjs";
 import { filter, map } from "rxjs/operators";
@@ -12,6 +12,7 @@ export interface ConfirmDialogOptions {
 @Component({
   selector: "wm-confirm-dialog",
   templateUrl: "./confirm-dialog.component.html",
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class ConfirmDialogComponent {

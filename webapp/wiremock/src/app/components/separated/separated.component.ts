@@ -1,4 +1,4 @@
-import { Component, HostBinding, Input, OnChanges } from "@angular/core";
+import { Component, HostBinding, Input, OnChanges, ChangeDetectionStrategy } from "@angular/core";
 import { Item } from "../../model/wiremock/item";
 import { ServeEvent } from "../../model/wiremock/serve-event";
 import { StubMapping } from "../../model/wiremock/stub-mapping";
@@ -12,6 +12,7 @@ import queryString from "query-string";
   selector: "wm-separated",
   templateUrl: "./separated.component.html",
   styleUrls: ["./separated.component.scss"],
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class SeparatedComponent implements OnChanges {

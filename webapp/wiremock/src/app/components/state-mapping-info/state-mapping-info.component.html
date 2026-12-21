@@ -9,6 +9,8 @@
 </div>
 <div class="modal-body">
   <wm-raw-separated-separated>
-    <wm-separated *ngIf="mapping" [activeItem]="mapping"></wm-separated>
+    @if (mapping) {
+      <wm-separated [activeItem]="mapping"></wm-separated>
+    }
   </wm-raw-separated-separated>
 </div>

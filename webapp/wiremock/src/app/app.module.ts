@@ -59,7 +59,7 @@ import { ListViewComponent } from "./components/list-view/list-view.component";
 import { MatchedComponent } from "./components/matched/matched.component";
 import { UnmatchedComponent } from "./components/unmatched/unmatched.component";
 import { LayoutComponent } from "./components/layout/layout.component";
-import { HTTP_INTERCEPTORS, provideHttpClient, withInterceptorsFromDi } from "@angular/common/http";
+import { HTTP_INTERCEPTORS, provideHttpClient, withInterceptorsFromDi, withXhr } from "@angular/common/http";
 import { WiremockService } from "./services/wiremock.service";
 import { CodeEntryComponent } from "./components/code-entry/code-entry.component";
 import { FormsModule, ReactiveFormsModule } from "@angular/forms";
@@ -164,7 +164,7 @@ import { AuthInterceptor } from "./interceptors/auth-interceptor";
         themePath: "assets/highlightjs/styles/github.css",
       },
     },
-    provideHttpClient(withInterceptorsFromDi()),
+    provideHttpClient(withXhr(), withInterceptorsFromDi()),
     {
       provide: HTTP_INTERCEPTORS,
       useClass: AuthInterceptor,

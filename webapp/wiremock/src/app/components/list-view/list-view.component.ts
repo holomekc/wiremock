@@ -11,6 +11,7 @@ import {
   SimpleChanges,
   ViewChild,
   ViewChildren,
+  ChangeDetectionStrategy,
 } from "@angular/core";
 import { Item } from "../../model/wiremock/item";
 import { UtilService } from "../../services/util.service";
@@ -21,6 +22,7 @@ import { MessageService } from "../message/message.service";
   selector: "wm-list-view",
   templateUrl: "./list-view.component.html",
   styleUrls: ["./list-view.component.scss"],
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class ListViewComponent implements OnChanges, AfterViewChecked {

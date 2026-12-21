@@ -1,99 +1,116 @@
-<div class="p-1" *ngIf="activeItem">
-  <div class="card bg-success mb-3">
-    <div class="card-header text-black">General</div>
-    <div class="card-body">
-      <table class="table table-sm mb-0">
-        <tbody>
-          <tr *ngIf="isServeEvent(activeItem)">
-            <td class="wmTableColumnKey">stubMapping</td>
-            <td id="wmSeparatedStubMapping">
-              <a
-                *ngIf="asServeEvent(activeItem).stubMapping as stubMapping; else passedThrough"
-                [routerLink]="['/mappings']"
-                [queryParams]="{
-                  active: stubMapping.uuid,
-                }"
-                class="wmStubMappingLink"
-                >{{ stubMapping.uuid }}</a
-              >
-              <ng-template #passedThrough>
-                <span class="wmPassedThrough">none (passed through by the browser proxy)</span>
-              </ng-template>
-            </td>
-          </tr>
-          <ng-container *ngFor="let property of activeItem | keys | isNoObject">
-            <tr *ngIf="!isObject(property.value)">
-              <td class="wmTableColumnKey">{{ property.key }}</td>
-              <td class="wmTableColumnValue">
-                <wm-code-entry [code]="property.value"></wm-code-entry>
-              </td>
-            </tr>
-          </ng-container>
-        </tbody>
-      </table>
+@if (activeItem) {
+  <div class="p-1">
+    <div class="card bg-success mb-3">
+      <div class="card-header text-black">General</div>
+      <div class="card-body">
+        <table class="table table-sm mb-0">
+          <tbody>
+            @if (isServeEvent(activeItem)) {
+              <tr>
+                <td class="wmTableColumnKey">stubMapping</td>
+                <td id="wmSeparatedStubMapping">
+                  @if (asServeEvent(activeItem).stubMapping; as stubMapping) {
+                    <a
+                      [routerLink]="['/mappings']"
+                      [queryParams]="{
+                        active: stubMapping.uuid,
+                      }"
+                      class="wmStubMappingLink"
+                      >{{ stubMapping.uuid }}</a
+                    >
+                  } @else {
+                    <span class="wmPassedThrough">none (passed through by the browser proxy)</span>
+                  }
+                </td>
+              </tr>
+            }
+            @for (property of activeItem | keys | isNoObject; track property) {
+              @if (!isObject(property.value)) {
+                <tr>
+                  <td class="wmTableColumnKey">{{ property.key }}</td>
+                  <td class="wmTableColumnValue">
+                    <wm-code-entry [code]="property.value"></wm-code-entry>
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
     </div>
+    @for (property of activeItem | keys | isObject; track property; let i = $index) {
+      @if (isObject(property.value)) {
+        <div class="card {{ color[i] }} mb-3">
+          <div class="card-header text-black">
+            {{ property.key | capitalizeFirst }}
+          </div>
+          <div class="card-body">
+            <table class="table table-sm mb-0">
+              <tbody>
+                @for (subProperty of property.value | keys; track subProperty) {
+                  @if (!isObject(subProperty.value)) {
+                    <tr>
+                      <td class="wmTableColumnKey">{{ subProperty.key }}</td>
+                      @if (subProperty.key !== "bodyFileName") {
+                        <td class="wmTableColumnValue">
+                          <wm-code-entry [code]="subProperty.value + ''"></wm-code-entry>
+                        </td>
+                      }
+                      @if (subProperty.key === "bodyFileName") {
+                        <td class="wmTableColumnValue wmBodyFileName">
+                          <wm-code-entry [code]="subProperty.value"></wm-code-entry>
+                          @if (bodyFileName) {
+                            <button
+                              type="button"
+                              class="btn btn-secondary"
+                              (click)="downloadFile()"
+                              ngbTooltip="Download file content">
+                              <fa-icon icon="download"></fa-icon>
+                            </button>
+                          }
+                        </td>
+                      }
+                    </tr>
+                  }
+                  @if (isObject(subProperty.value)) {
+                    <tr>
+                      <td class="wmTableColumnKey">{{ subProperty.key }}</td>
+                      <td class="wmTableColumnValue">
+                        <wm-code-entry [code]="subProperty.value" [language]="'json'"></wm-code-entry>
+                      </td>
+                    </tr>
+                  }
+                }
+                @if (bodyGroupKey === property.key) {
+                  <tr>
+                    <td class="wmTableColumnKey">bodyFileContent</td>
+                    <td class="wmTableColumnValue">
+                      <wm-code-entry [code]="bodyFileData"></wm-code-entry>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      }
+    }
+    @if (xWwwFormUrlEncodedParams) {
+      <div class="card mb-3">
+        <div class="card-header text-black">x-www-form-urlencoded</div>
+        <div class="card-body">
+          <table class="table table-sm mb-0">
+            <tbody>
+              <tr>
+                <td class="wmTableColumnKey">body</td>
+                <td>
+                  <wm-code-entry [code]="xWwwFormUrlEncodedParams"></wm-code-entry>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    }
   </div>
-
-  <ng-container *ngFor="let property of activeItem | keys | isObject; let i = index">
-    <div *ngIf="isObject(property.value)" class="card {{ color[i] }} mb-3">
-      <div class="card-header text-black">
-        {{ property.key | capitalizeFirst }}
-      </div>
-      <div class="card-body">
-        <table class="table table-sm mb-0">
-          <tbody>
-            <ng-container *ngFor="let subProperty of property.value | keys">
-              <tr *ngIf="!isObject(subProperty.value)">
-                <td class="wmTableColumnKey">{{ subProperty.key }}</td>
-                <td class="wmTableColumnValue" *ngIf="subProperty.key !== 'bodyFileName'">
-                  <wm-code-entry [code]="subProperty.value + ''"></wm-code-entry>
-                </td>
-                <td class="wmTableColumnValue wmBodyFileName" *ngIf="subProperty.key === 'bodyFileName'">
-                  <wm-code-entry [code]="subProperty.value"></wm-code-entry>
-                  <button
-                    type="button"
-                    class="btn btn-secondary"
-                    *ngIf="bodyFileName"
-                    (click)="downloadFile()"
-                    ngbTooltip="Download file content">
-                    <fa-icon icon="download"></fa-icon>
-                  </button>
-                </td>
-              </tr>
-              <tr *ngIf="isObject(subProperty.value)">
-                <td class="wmTableColumnKey">{{ subProperty.key }}</td>
-                <td class="wmTableColumnValue">
-                  <wm-code-entry [code]="subProperty.value" [language]="'json'"></wm-code-entry>
-                </td>
-              </tr>
-            </ng-container>
-            <tr *ngIf="bodyGroupKey === property.key">
-              <td class="wmTableColumnKey">bodyFileContent</td>
-              <td class="wmTableColumnValue">
-                <wm-code-entry [code]="bodyFileData"></wm-code-entry>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </ng-container>
-
-  <ng-container *ngIf="xWwwFormUrlEncodedParams">
-    <div class="card mb-3">
-      <div class="card-header text-black">x-www-form-urlencoded</div>
-      <div class="card-body">
-        <table class="table table-sm mb-0">
-          <tbody>
-            <tr>
-              <td class="wmTableColumnKey">body</td>
-              <td>
-                <wm-code-entry [code]="xWwwFormUrlEncodedParams"></wm-code-entry>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </ng-container>
-</div>
+}

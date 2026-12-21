@@ -9,6 +9,7 @@ import {
   OnInit,
   Output,
   ViewEncapsulation,
+  ChangeDetectionStrategy,
 } from "@angular/core";
 import { takeUntil } from "rxjs/operators";
 import { UtilService } from "../../services/util.service";
@@ -20,6 +21,7 @@ import { Subject } from "rxjs/internal/Subject";
   templateUrl: "./raw-separated.component.html",
   styleUrls: ["./raw-separated.component.scss"],
   encapsulation: ViewEncapsulation.None,
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class RawSeparatedComponent implements OnInit, OnDestroy {

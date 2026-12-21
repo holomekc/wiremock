@@ -1,7 +1,7 @@
 import { NgModule } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule, ReactiveFormsModule } from "@angular/forms";
-import { provideHttpClient } from "@angular/common/http";
+import { provideHttpClient, withXhr } from "@angular/common/http";
 import { provideHttpClientTesting } from "@angular/common/http/testing";
 import { provideRouter, RouterModule } from "@angular/router";
 import { NgbActiveModal, NgbModule } from "@ng-bootstrap/ng-bootstrap";
@@ -99,7 +99,7 @@ const MODULES = [
   imports: MODULES,
   exports: [...DECLARATIONS, ...MODULES],
   providers: [
-    provideHttpClient(),
+    provideHttpClient(withXhr()),
     provideHttpClientTesting(),
     provideRouter([]),
     provideHighlightOptions({

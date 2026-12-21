@@ -1,10 +1,11 @@
-import { Component, HostBinding, Input } from "@angular/core";
+import { Component, HostBinding, Input, ChangeDetectionStrategy } from "@angular/core";
 import { UtilService } from "../../services/util.service";
 
 @Component({
   selector: "wm-code-entry",
   templateUrl: "./code-entry.component.html",
   styleUrls: ["./code-entry.component.scss"],
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class CodeEntryComponent {

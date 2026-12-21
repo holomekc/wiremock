@@ -1,68 +1,77 @@
-<ngb-pagination
-  *ngIf="filteredItems?.length || 0 > 0"
-  [collectionSize]="items?.length || 0"
-  [pageSize]="pageSize"
-  [size]="'sm'"
-  [page]="page"
-  (pageChange)="onPageChange($event)"></ngb-pagination>
-<div #childrenContainer *ngIf="filteredItems?.length || 0 > 0" class="wmHolyGrailScroll wmListView">
-  <div class="wmListScrollWrapper">
-    <ul class="list-group wmListGroup">
-      <li
-        #listChildren
-        [id]="item.getId()"
-        class="list-group-item wmListItem"
-        *ngFor="let item of filteredItems"
-        [class.active]="item === activeItem"
-        (click)="selectActiveItem(item)">
-        <div class="wmListItemTextContainer">
-          <div class="wmListItemTitle">{{ item.getTitle() }}</div>
-          <div class="wmListItemSubtitle">{{ item.getSubtitle() }}</div>
-        </div>
-        <form *ngIf="item.isProxy()" class="wmProxyContainer">
-          <div class="btn-group wmProxyGroup" role="group">
-            <input
-              type="radio"
-              class="btn-check"
-              name="wmProxy"
-              [id]="item.getId() + '-wmProxyEnable'"
-              autocomplete="off"
-              [checked]="item.isProxyEnabled()"
-              (click)="enableProxy(item)" />
-            <label
-              class="btn btn-outline-info wmProxyEnable"
-              [for]="item.getId() + '-wmProxyEnable'"
-              popoverTitle="Proxying"
-              ngbPopover="Restore proxying and forward requests to specified url"
-              triggers="mouseenter:mouseleave"
-              placement="bottom-right"
-              >I</label
-            >
-
-            <input
-              type="radio"
-              class="btn-check"
-              name="wmProxy"
-              [id]="item.getId() + '-wmProxyDisable'"
-              autocomplete="off"
-              [checked]="!item.isProxyEnabled()"
-              (click)="disableProxy(item)" />
-            <label
-              class="btn btn-outline-info wmProxyDisable"
-              [for]="item.getId() + '-wmProxyDisable'"
-              popoverTitle="Proxying"
-              ngbPopover="Disable proxying and use mapping response"
-              triggers="mouseenter:mouseleave"
-              placement="bottom-right"
-              >0</label
-            >
-          </div>
-        </form>
-        <div class="wmIndicatorContainer">
-          <fa-icon icon="paperclip" *ngIf="item.hasFile()" ngbTooltip="File body"></fa-icon>
-          <fa-icon icon="save" *ngIf="item.isPersistent()" ngbTooltip="Persistent"></fa-icon>
-        </div>
-      </li>
-    </ul>
+@if (filteredItems?.length || 0 > 0) {
+  <ngb-pagination
+    [collectionSize]="items?.length || 0"
+    [pageSize]="pageSize"
+    [size]="'sm'"
+    [page]="page"
+    (pageChange)="onPageChange($event)"></ngb-pagination>
+}
+@if (filteredItems?.length || 0 > 0) {
+  <div #childrenContainer class="wmHolyGrailScroll wmListView">
+    <div class="wmListScrollWrapper">
+      <ul class="list-group wmListGroup">
+        @for (item of filteredItems; track item) {
+          <li
+            #listChildren
+            [id]="item.getId()"
+            class="list-group-item wmListItem"
+            [class.active]="item === activeItem"
+            (click)="selectActiveItem(item)">
+            <div class="wmListItemTextContainer">
+              <div class="wmListItemTitle">{{ item.getTitle() }}</div>
+              <div class="wmListItemSubtitle">{{ item.getSubtitle() }}</div>
+            </div>
+            @if (item.isProxy()) {
+              <form class="wmProxyContainer">
+                <div class="btn-group wmProxyGroup" role="group">
+                  <input
+                    type="radio"
+                    class="btn-check"
+                    name="wmProxy"
+                    [id]="item.getId() + '-wmProxyEnable'"
+                    autocomplete="off"
+                    [checked]="item.isProxyEnabled()"
+                    (click)="enableProxy(item)" />
+                  <label
+                    class="btn btn-outline-info wmProxyEnable"
+                    [for]="item.getId() + '-wmProxyEnable'"
+                    popoverTitle="Proxying"
+                    ngbPopover="Restore proxying and forward requests to specified url"
+                    triggers="mouseenter:mouseleave"
+                    placement="bottom-right"
+                    >I</label
+                  >
+                  <input
+                    type="radio"
+                    class="btn-check"
+                    name="wmProxy"
+                    [id]="item.getId() + '-wmProxyDisable'"
+                    autocomplete="off"
+                    [checked]="!item.isProxyEnabled()"
+                    (click)="disableProxy(item)" />
+                  <label
+                    class="btn btn-outline-info wmProxyDisable"
+                    [for]="item.getId() + '-wmProxyDisable'"
+                    popoverTitle="Proxying"
+                    ngbPopover="Disable proxying and use mapping response"
+                    triggers="mouseenter:mouseleave"
+                    placement="bottom-right"
+                    >0</label
+                  >
+                </div>
+              </form>
+            }
+            <div class="wmIndicatorContainer">
+              @if (item.hasFile()) {
+                <fa-icon icon="paperclip" ngbTooltip="File body"></fa-icon>
+              }
+              @if (item.isPersistent()) {
+                <fa-icon icon="save" ngbTooltip="Persistent"></fa-icon>
+              }
+            </div>
+          </li>
+        }
+      </ul>
+    </div>
   </div>
-</div>
+}

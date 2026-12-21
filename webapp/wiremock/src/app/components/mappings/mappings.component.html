@@ -5,19 +5,19 @@
   [supportsTreeView]="true">
   <ng-template #actions let-activeItem>
     <div class="btn-group" role="group">
-      <ng-container *ngIf="editMode === State.NEW">
+      @if (editMode === State.NEW) {
         <button type="button" class="btn btn-secondary" (click)="saveNewMapping()">
           <fa-icon icon="save"></fa-icon>
           Save
         </button>
-      </ng-container>
-      <ng-container *ngIf="editMode === State.EDIT">
+      }
+      @if (editMode === State.EDIT) {
         <button type="button" class="btn btn-secondary" (click)="saveEditMapping(activeItem)">
           <fa-icon icon="save"></fa-icon>
           Save
         </button>
-      </ng-container>
-      <ng-container *ngIf="editMode === State.EDIT || editMode === State.NEW">
+      }
+      @if (editMode === State.EDIT || editMode === State.NEW) {
         <div ngbDropdown class="btn-group" role="group">
           <button id="wmGeneralDrop" type="button" class="btn btn-secondary dropdown-toggle" ngbDropdownToggle>
             General functions
@@ -100,7 +100,6 @@
             </button>
           </div>
         </div>
-
         <div ngbDropdown class="btn-group" role="group">
           <button id="wmWebhooksDrop" type="button" class="btn btn-secondary dropdown-toggle" ngbDropdownToggle>
             Webhooks
@@ -112,7 +111,6 @@
             </button>
           </div>
         </div>
-
         <div ngbDropdown class="btn-group" role="group">
           <button id="wmFileEditDrop" type="button" class="btn btn-secondary dropdown-toggle" ngbDropdownToggle>
             File
@@ -133,14 +131,13 @@
             </button>
           </div>
         </div>
-
         <button type="button" class="btn btn-secondary" (click)="cancelEditing()">
           <fa-icon icon="times"></fa-icon>
           Cancel
         </button>
-      </ng-container>
+      }
 
-      <ng-container *ngIf="editMode === State.NORMAL">
+      @if (editMode === State.NORMAL) {
         <button type="button" class="btn btn-secondary" (click)="newMapping()">
           <fa-icon icon="plus"></fa-icon>
           New
@@ -199,7 +196,7 @@
             </button>
           </div>
         </div>
-      </ng-container>
+      }
     </div>
   </ng-template>
 
@@ -221,10 +218,14 @@
           (window:keydown.esc)="abortViaKeyboard($event)"></wm-code-editor>
       </wm-raw-separated-raw>
       <wm-raw-separated-separated>
-        <wm-separated *ngIf="activeItem" [activeItem]="activeItem"></wm-separated>
+        @if (activeItem) {
+          <wm-separated [activeItem]="activeItem"></wm-separated>
+        }
       </wm-raw-separated-separated>
       <wm-raw-separated-test>
-        <wm-mapping-test *ngIf="activeItem" [mapping]="activeItem"></wm-mapping-test>
+        @if (activeItem) {
+          <wm-mapping-test [mapping]="activeItem"></wm-mapping-test>
+        }
       </wm-raw-separated-test>
     </wm-raw-separated>
   </ng-template>

@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, ElementRef, ViewChild } from "@angular/core";
+import { AfterViewInit, Component, ElementRef, ViewChild, ChangeDetectionStrategy } from "@angular/core";
 import { Curl } from "../../services/curl-extractor";
 import { CodeEditorComponent } from "../code-editor/code-editor.component";
 import { UtilService } from "../../services/util.service";
@@ -9,6 +9,7 @@ import { NgbActiveModal } from "@ng-bootstrap/ng-bootstrap";
   selector: "wm-curl-preview",
   templateUrl: "./curl-preview.component.html",
   styleUrls: ["./curl-preview.component.scss"],
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class CurlPreviewComponent implements AfterViewInit {

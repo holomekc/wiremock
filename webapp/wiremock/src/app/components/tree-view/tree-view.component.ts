@@ -11,6 +11,7 @@ import {
   SimpleChanges,
   ViewChild,
   ViewChildren,
+  ChangeDetectionStrategy,
 } from "@angular/core";
 import { Item } from "../../model/wiremock/item";
 import { UtilService } from "../../services/util.service";
@@ -26,6 +27,7 @@ import { TreeHelper } from "./tree-helper";
   selector: "wm-tree-view",
   templateUrl: "./tree-view.component.html",
   styleUrls: ["./tree-view.component.scss"],
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class TreeViewComponent implements OnChanges, AfterViewChecked {

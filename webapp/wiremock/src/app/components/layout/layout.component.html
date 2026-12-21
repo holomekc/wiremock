@@ -1,43 +1,47 @@
 <div id="wmListView" class="wmHolyGrailBody">
-  <div *ngIf="supportsTreeView && supportsListView" class="wmHolyGrailBody column mt-1">
-    <ul ngbNav #nav="ngbNav" [(activeId)]="activeTab" class="nav-tabs" [animation]="false">
-      <li [ngbNavItem]="0">
-        <a ngbNavLink class="wmNavLink">
-          <fa-icon icon="folder"></fa-icon>
-          Folder</a
-        >
-        <ng-template ngbNavContent>
-          <wm-tree-view
-            [items]="filteredItems"
-            [activeItem]="activeItem"
-            (activeItemChange)="onActiveItemChange($event)"></wm-tree-view>
-        </ng-template>
-      </li>
-      <li [ngbNavItem]="1">
-        <a ngbNavLink class="wmNavLink">
-          <fa-icon icon="list"></fa-icon>
-          List</a
-        >
-        <ng-template ngbNavContent>
-          <wm-list-view
-            [items]="filteredItems"
-            [activeItem]="activeItem"
-            (activeItemChange)="onActiveItemChange($event)"></wm-list-view>
-        </ng-template>
-      </li>
-    </ul>
-    <div id="wmTabContent" [ngbNavOutlet]="nav"></div>
-  </div>
-  <wm-tree-view
-    *ngIf="!supportsListView"
-    [items]="filteredItems"
-    [activeItem]="activeItem"
-    (activeItemChange)="onActiveItemChange($event)"></wm-tree-view>
-  <wm-list-view
-    *ngIf="!supportsTreeView"
-    [items]="filteredItems"
-    [activeItem]="activeItem"
-    (activeItemChange)="onActiveItemChange($event)"></wm-list-view>
+  @if (supportsTreeView && supportsListView) {
+    <div class="wmHolyGrailBody column mt-1">
+      <ul ngbNav #nav="ngbNav" [(activeId)]="activeTab" class="nav-tabs" [animation]="false">
+        <li [ngbNavItem]="0">
+          <a ngbNavLink class="wmNavLink">
+            <fa-icon icon="folder"></fa-icon>
+            Folder</a
+          >
+          <ng-template ngbNavContent>
+            <wm-tree-view
+              [items]="filteredItems"
+              [activeItem]="activeItem"
+              (activeItemChange)="onActiveItemChange($event)"></wm-tree-view>
+          </ng-template>
+        </li>
+        <li [ngbNavItem]="1">
+          <a ngbNavLink class="wmNavLink">
+            <fa-icon icon="list"></fa-icon>
+            List</a
+          >
+          <ng-template ngbNavContent>
+            <wm-list-view
+              [items]="filteredItems"
+              [activeItem]="activeItem"
+              (activeItemChange)="onActiveItemChange($event)"></wm-list-view>
+          </ng-template>
+        </li>
+      </ul>
+      <div id="wmTabContent" [ngbNavOutlet]="nav"></div>
+    </div>
+  }
+  @if (!supportsListView) {
+    <wm-tree-view
+      [items]="filteredItems"
+      [activeItem]="activeItem"
+      (activeItemChange)="onActiveItemChange($event)"></wm-tree-view>
+  }
+  @if (!supportsTreeView) {
+    <wm-list-view
+      [items]="filteredItems"
+      [activeItem]="activeItem"
+      (activeItemChange)="onActiveItemChange($event)"></wm-list-view>
+  }
 </div>
 
 <div id="wmLayoutContainer">

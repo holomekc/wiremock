@@ -14,13 +14,11 @@
                 {{ method }}
               </button>
               <div ngbDropdownMenu class="dropdown-menu">
-                <button
-                  *ngFor="let m of supportedMethods"
-                  type="button"
-                  class="dropdown-item"
-                  (click)="setMethod($event)">
-                  {{ m }}
-                </button>
+                @for (m of supportedMethods; track m) {
+                  <button type="button" class="dropdown-item" (click)="setMethod($event)">
+                    {{ m }}
+                  </button>
+                }
               </div>
             </div>
           </span>
@@ -51,42 +49,45 @@
       </form>
     </div>
   </div>
-  <div class="card mb-1" *ngIf="response">
-    <div class="card-header bg-primary text-black">Response</div>
-    <div class="card-body">
-      <form class="wmHolyGrailBody column">
-        <div class="wmMatchContainer">
-          <h4>
-            <span class="badge" [class.bg-success]="responseIsMapping" [class.bg-danger]="!responseIsMapping"
-              >{{ responseIsMapping ? "Matches" : "No Match" }}
-              <fa-icon class="wmMatches" [icon]="responseIsMapping ? 'check' : 'times'"></fa-icon
-            ></span>
-          </h4>
-          <h4 *ngIf="!responseIsMapping && responseMappingId">
-            <a
-              [routerLink]="['/mappings']"
-              [queryParams]="{ active: responseMappingId }"
-              class="wmMappingId wmStubMappingLink"
-              >{{ responseMappingId }}</a
-            >
-          </h4>
-        </div>
-        <div class="form-group mb-2">
-          <div class="wmEditorContainer wmEditorResponseContainer">
-            <wm-code-editor [code]="response" [language]="'json'" [options]="codeReadOnlyOptions"></wm-code-editor>
+  @if (response) {
+    <div class="card mb-1">
+      <div class="card-header bg-primary text-black">Response</div>
+      <div class="card-body">
+        <form class="wmHolyGrailBody column">
+          <div class="wmMatchContainer">
+            <h4>
+              <span class="badge" [class.bg-success]="responseIsMapping" [class.bg-danger]="!responseIsMapping"
+                >{{ responseIsMapping ? "Matches" : "No Match" }}
+                <fa-icon class="wmMatches" [icon]="responseIsMapping ? 'check' : 'times'"></fa-icon
+              ></span>
+            </h4>
+            @if (!responseIsMapping && responseMappingId) {
+              <h4>
+                <a
+                  [routerLink]="['/mappings']"
+                  [queryParams]="{ active: responseMappingId }"
+                  class="wmMappingId wmStubMappingLink"
+                  >{{ responseMappingId }}</a
+                >
+              </h4>
+            }
           </div>
-        </div>
-
-        <div class="form-group">
-          <label>Body</label>
-          <div class="wmEditorContainer wmEditorResponseContainer">
-            <wm-code-editor
-              [code]="responseBody"
-              [language]="responseLanguage"
-              [options]="codeReadOnlyOptions"></wm-code-editor>
+          <div class="form-group mb-2">
+            <div class="wmEditorContainer wmEditorResponseContainer">
+              <wm-code-editor [code]="response" [language]="'json'" [options]="codeReadOnlyOptions"></wm-code-editor>
+            </div>
           </div>
-        </div>
-      </form>
+          <div class="form-group">
+            <label>Body</label>
+            <div class="wmEditorContainer wmEditorResponseContainer">
+              <wm-code-editor
+                [code]="responseBody"
+                [language]="responseLanguage"
+                [options]="codeReadOnlyOptions"></wm-code-editor>
+            </div>
+          </div>
+        </form>
+      </div>
     </div>
-  </div>
+  }
 </div>

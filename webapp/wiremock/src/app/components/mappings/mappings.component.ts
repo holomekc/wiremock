@@ -1,4 +1,4 @@
-import { Component, HostBinding, OnDestroy, OnInit, ViewChild } from "@angular/core";
+import { Component, HostBinding, OnDestroy, OnInit, ViewChild, ChangeDetectionStrategy } from "@angular/core";
 import { WiremockService } from "../../services/wiremock.service";
 import { ListStubMappingsResult } from "../../model/wiremock/list-stub-mappings-result";
 import { UtilService } from "../../services/util.service";
@@ -22,6 +22,7 @@ import { ConfirmDialogComponent } from "../../dialogs/confirm-dialog/confirm-dia
   selector: "wm-mappings",
   templateUrl: "./mappings.component.html",
   styleUrls: ["./mappings.component.scss"],
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class MappingsComponent implements OnInit, OnDestroy, WebSocketListener {
