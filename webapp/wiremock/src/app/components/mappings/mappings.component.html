@@ -211,6 +211,7 @@
           #editor
           [code]="editorText"
           [language]="'json'"
+          [schema]="'stub-mapping'"
           [options]="editMode === State.NORMAL ? codeReadOnlyOptions : codeOptions"
           (valueChange)="editorValueChange($event)"
           (window:keydown.control.s)="saveViaKeyboard($event, activeItem)"

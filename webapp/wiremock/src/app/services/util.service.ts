@@ -4,8 +4,7 @@ import { Message, MessageService, MessageType } from "../components/message/mess
 import { StubMapping } from "../model/wiremock/stub-mapping";
 import { v4 as uuidv4 } from "uuid";
 import xmlFormat from "xml-formatter";
-import { Ace } from "ace-builds";
-import EditorOptions = Ace.EditorOptions;
+import { CodeEditorOptions, editorOptions } from "../components/code-editor/code-editor-options";
 
 @Injectable()
 export class UtilService {
@@ -367,61 +366,21 @@ export class UtilService {
     link.click();
   }
 
-  public static aceReadOnlyOptions(): Partial<EditorOptions> {
-    return {
-      selectionStyle: "text",
-      highlightActiveLine: true, // readOnly
-      highlightSelectedWord: true,
-      readOnly: true, // readOnly
-      cursorStyle: "ace",
-      mergeUndoDeltas: true,
-      behavioursEnabled: true,
-      wrapBehavioursEnabled: true,
-      copyWithEmptySelection: true,
-      autoScrollEditorIntoView: true, // we need that
-      useSoftTabs: true,
-      // ...
-      highlightGutterLine: false,
-      showPrintMargin: false,
-      printMarginColumn: 0,
-      printMargin: false,
-      showGutter: true,
-      displayIndentGuides: true,
-      fontSize: 14,
-      fontFamily: 'SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
-      showLineNumbers: true,
-      // ..
-      wrap: true,
-      enableMultiselect: true,
-    };
+  public static editorReadOnlyOptions(): CodeEditorOptions {
+    return editorOptions(true);
   }
 
-  public static aceWriteOptions(): Partial<EditorOptions> {
-    return {
-      selectionStyle: "text",
-      highlightActiveLine: true,
-      highlightSelectedWord: true,
-      readOnly: false,
-      cursorStyle: "ace",
-      mergeUndoDeltas: true,
-      behavioursEnabled: true,
-      wrapBehavioursEnabled: true,
-      copyWithEmptySelection: true,
-      autoScrollEditorIntoView: true, // we need that
-      useSoftTabs: true,
-      // ...
-      highlightGutterLine: false,
-      showPrintMargin: false,
-      printMarginColumn: 0,
-      printMargin: false,
-      showGutter: true,
-      displayIndentGuides: true,
-      fontSize: 14,
-      fontFamily: 'SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
-      showLineNumbers: true,
-      // ..
-      wrap: true,
-      enableMultiselect: true,
-    };
+  public static editorWriteOptions(): CodeEditorOptions {
+    return editorOptions(false);
+  }
+
+  /** @deprecated use {@link editorReadOnlyOptions}; kept until mappings.component.ts switches over. */
+  public static aceReadOnlyOptions(): CodeEditorOptions {
+    return UtilService.editorReadOnlyOptions();
+  }
+
+  /** @deprecated use {@link editorWriteOptions}; kept until mappings.component.ts switches over. */
+  public static aceWriteOptions(): CodeEditorOptions {
+    return UtilService.editorWriteOptions();
   }
 }
