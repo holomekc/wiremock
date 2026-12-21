@@ -14,10 +14,24 @@ LABEL org.label-schema.docker.cmd="docker run -it --rm -p 8080:8080 -v $PWD/stub
 LABEL org.label-schema.docker.cmd.debug="docker run -it --rm -p 8080:8080 -v $PWD/stubs:/home/wiremock holomekc/wiremock-gui:latest --verbose"
 LABEL org.label-schema.docker.cmd.help="docker run -it --rm -p 8080:8080 -v $PWD/stubs:/home/wiremock holomekc/wiremock-gui:latest --help"
 
-# Update again in case we need to update before wiremock image is updated.
-# /usr/bin/pebble comes with the Ubuntu rock base image, is not a deb package (apt cannot update it) and is not used:
-# WireMock starts via /docker-entrypoint.sh. Its outdated Go runtime made the nightly image scan rebuild every night.
-RUN apt-get update && apt-get upgrade -y && rm -f /usr/bin/pebble
+# Update again in case we need to update before wiremock image is updated
+RUN apt-get update && apt-get upgrade -y
+
+# /usr/bin/pebble comes with the Ubuntu base image but is no deb package, so apt does not update it.
+# Replace it with the current release; bump version and checksums when the image scan reports pebble.
+ARG PEBBLE_VERSION=v1.33.5
+RUN set -eux; \
+    arch="$(dpkg --print-architecture)"; \
+    case "$arch" in \
+      amd64) asset=amd64; sha=8cfb6d9cb44f63f30af5bbe662e0d5362f1c7911085e2e351c868fac11ca96f3 ;; \
+      arm64) asset=arm64; sha=2154f42de8dc8932ec483f53d9cdfb1365dff94d0be0447b419e6a275cb7a5b6 ;; \
+      armhf) asset=arm; sha=ee8f72e634c7cab3c2bca745b28189add4d68f153d33b03d0af7b3aaa06b401c ;; \
+      *) echo "no pebble release for $arch" >&2; exit 1 ;; \
+    esac; \
+    curl -fsSL -o /tmp/pebble.tar.gz "https://github.com/canonical/pebble/releases/download/${PEBBLE_VERSION}/pebble_${PEBBLE_VERSION}_linux_${asset}.tar.gz"; \
+    echo "$sha  /tmp/pebble.tar.gz" | sha256sum -c -; \
+    tar -xzf /tmp/pebble.tar.gz --no-same-owner -C /usr/bin pebble; \
+    rm /tmp/pebble.tar.gz
 
 ARG WIREMOCK_VERSION
 
