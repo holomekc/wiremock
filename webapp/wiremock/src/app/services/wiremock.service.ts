@@ -1,6 +1,6 @@
 import { Injectable } from "@angular/core";
 import { environment } from "../../environments/environment";
-import { HttpClient, HttpEvent, HttpHeaders, HttpRequest } from "@angular/common/http";
+import { HttpClient, HttpEvent, HttpHeaders, HttpParams, HttpRequest } from "@angular/common/http";
 import { RecordSpec } from "../model/wiremock/record-spec";
 import { Observable } from "rxjs/internal/Observable";
 import { map, retry, switchMap, tap } from "rxjs/operators";
@@ -22,6 +22,10 @@ import { Version } from "../model/wiremock/version";
 
 @Injectable()
 export class WiremockService {
+  /** The journal can be huge: the request views load only the newest requests by default. */
+  static readonly DEFAULT_REQUEST_LIMIT = 200;
+  static readonly REQUEST_LIMITS = [200, 1000, 5000];
+
   private static getUrl(path: string): string {
     return environment.url + path;
   }
@@ -41,6 +45,11 @@ export class WiremockService {
 
   getMappings(): Observable<ListStubMappingsResult> {
     return this.defaultPipe(this.http.get<ListStubMappingsResult>(WiremockService.getUrl("mappings")));
+  }
+
+  /** Raw single mapping. No retry: a missing mapping is an answer, not a hiccup. */
+  getMapping(id: string): Observable<StubMapping> {
+    return this.http.get<StubMapping>(WiremockService.getUrl("mappings/" + id));
   }
 
   saveMappings(): Observable<ResponseDefinition> {
@@ -92,12 +101,35 @@ export class WiremockService {
     );
   }
 
-  getRequests(): Observable<GetServeEventsResult> {
-    return this.defaultPipe(this.http.get<GetServeEventsResult>(WiremockService.getUrl("requests")));
+  /** Newest serve events first, at most limit of them. Without limit the whole journal. */
+  getRequests(limit?: number): Observable<GetServeEventsResult> {
+    return this.defaultPipe(
+      this.http.get<GetServeEventsResult>(WiremockService.getUrl("requests"), {
+        params: WiremockService.limitParams(limit),
+      })
+    );
   }
 
-  getUnmatched(): Observable<FindRequestResult> {
-    return this.defaultPipe(this.http.get<FindRequestResult>(WiremockService.getUrl("requests/unmatched")));
+  /** Newest unmatched requests first, at most limit of them. Without limit all of them. */
+  getUnmatched(limit?: number): Observable<FindRequestResult> {
+    return this.defaultPipe(
+      this.http.get<GetServeEventsResult>(WiremockService.getUrl("requests"), {
+        params: WiremockService.limitParams(limit).set("unmatched", "true"),
+      })
+    ).pipe(
+      map(
+        result =>
+          <FindRequestResult>{
+            requests: result.requests.map(event => event.request),
+            requestJournalDisabled: result.requestJournalDisabled,
+          }
+      )
+    );
+  }
+
+  private static limitParams(limit?: number): HttpParams {
+    const params = new HttpParams();
+    return limit === undefined ? params : params.set("limit", limit);
   }
 
   startRecording(recordSpec: RecordSpec): Observable<ResponseDefinition> {

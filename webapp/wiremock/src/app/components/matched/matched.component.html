@@ -20,6 +20,17 @@
         <fa-icon icon="trash"></fa-icon>
         Reset Journal
       </button>
+      <select
+        class="form-select wmRequestLimit"
+        aria-label="Number of requests to show"
+        title="Number of newest requests to load"
+        [ngModel]="limit"
+        (ngModelChange)="changeLimit($event)">
+        @for (option of limits; track option) {
+          <option [ngValue]="option">Last {{ option }}</option>
+        }
+        <option [ngValue]="undefined">All</option>
+      </select>
     </div>
   </ng-template>
 

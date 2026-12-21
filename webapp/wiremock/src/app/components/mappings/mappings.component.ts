@@ -5,7 +5,20 @@ import { UtilService } from "../../services/util.service";
 import { StubMapping } from "../../model/wiremock/stub-mapping";
 import { WebSocketService } from "../../services/web-socket.service";
 import { WebSocketListener } from "../../interfaces/web-socket-listener";
-import { debounceTime, filter, map, switchMap, takeUntil, tap } from "rxjs/operators";
+import {
+  buffer,
+  catchError,
+  concatMap,
+  debounceTime,
+  filter,
+  map,
+  share,
+  switchMap,
+  takeUntil,
+  tap,
+} from "rxjs/operators";
+import { EMPTY, forkJoin, merge, Observable, of } from "rxjs";
+import { MappingChanges } from "./mapping-changes";
 import { MappingHelperService } from "./mapping-helper.service";
 import { Message, MessageService, MessageType } from "../message/message.service";
 import { Item } from "../../model/wiremock/item";
@@ -34,6 +47,7 @@ export class MappingsComponent implements OnInit, OnDestroy, WebSocketListener {
   @ViewChild("editor") editor!: CodeEditorComponent;
 
   private ngUnsubscribe: Subject<boolean> = new Subject();
+  private refresh$: Subject<MappingChanges> = new Subject();
 
   result?: ListStubMappingsResult;
 
@@ -65,42 +79,78 @@ export class MappingsComponent implements OnInit, OnDestroy, WebSocketListener {
   ) {}
 
   ngOnInit() {
-    this.webSocketService
-      .observe("mappings")
+    const messages$ = this.webSocketService.observeMessages("mappings").pipe(
+      filter(() => this.autoRefreshService.isAutoRefreshEnabled()),
+      share()
+    );
+
+    // One refresh round per burst of events, rounds strictly one after another so that a slow
+    // round never overwrites the result of a later one.
+    merge(messages$.pipe(buffer(messages$.pipe(debounceTime(100))), map(MappingChanges.merge)), this.refresh$)
       .pipe(
-        filter(() => this.autoRefreshService.isAutoRefreshEnabled()),
-        takeUntil(this.ngUnsubscribe),
-        debounceTime(100)
+        concatMap(changes => this.refresh(changes)),
+        takeUntil(this.ngUnsubscribe)
       )
-      .subscribe(() => {
-        this.loadMappings();
-      });
+      .subscribe();
 
     this.editMode = State.NORMAL;
     this.loadMappings();
   }
 
   private loadMappings() {
-    this.wiremockService.getProxyConfig().subscribe({
-      next: proxyData => {
-        this.loadActualMappings(new ProxyConfig().deserialize(proxyData));
-      },
-      error: () => {
-        console.log("Could not load proxy config. Proxy feature deactivated");
-        this.loadActualMappings();
-      },
-    });
+    this.refresh$.next(MappingChanges.full());
   }
 
-  private loadActualMappings(proxyConfig?: ProxyConfig) {
-    this.wiremockService.getMappings().subscribe({
-      next: data => {
-        this.result = new ListStubMappingsResult().deserialize(data, proxyConfig);
-      },
-      error: err => {
+  private refresh(changes: MappingChanges): Observable<unknown> {
+    const current = this.result;
+    if (changes.full || !current) {
+      return this.loadAllMappings();
+    }
+
+    const upserts = [...changes.upserts];
+    const loaded$: Observable<StubMapping[]> =
+      upserts.length === 0
+        ? of([])
+        : this.loadProxyConfig().pipe(
+            switchMap(proxyConfig =>
+              forkJoin(upserts.map(id => this.wiremockService.getMapping(id))).pipe(
+                map(mappings => mappings.map(mapping => new StubMapping().deserialize(mapping, proxyConfig)))
+              )
+            )
+          );
+
+    return loaded$.pipe(
+      tap(loaded => {
+        this.result = current.withMappings(changes.apply(current.mappings, loaded));
+      }),
+      catchError(() => this.loadAllMappings())
+    );
+  }
+
+  private loadAllMappings(): Observable<unknown> {
+    return this.loadProxyConfig().pipe(
+      switchMap(proxyConfig =>
+        this.wiremockService.getMappings().pipe(
+          tap(data => {
+            this.result = new ListStubMappingsResult().deserialize(data, proxyConfig);
+          })
+        )
+      ),
+      catchError(err => {
         UtilService.showErrorMessage(this.messageService, err);
-      },
-    });
+        return EMPTY;
+      })
+    );
+  }
+
+  private loadProxyConfig(): Observable<ProxyConfig | undefined> {
+    return this.wiremockService.getProxyConfig().pipe(
+      map(proxyData => new ProxyConfig().deserialize(proxyData)),
+      catchError(() => {
+        console.log("Could not load proxy config. Proxy feature deactivated");
+        return of(undefined);
+      })
+    );
   }
 
   editorValueChange(value: string) {

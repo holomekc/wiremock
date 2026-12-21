@@ -112,7 +112,7 @@ const MODULES = [
     }),
     WiremockService,
     NgbActiveModal,
-    { provide: WebSocketService, useValue: { observe: () => NEVER } },
+    { provide: WebSocketService, useValue: { observe: () => NEVER, observeMessages: () => NEVER } },
   ],
 })
 export class WiremockTestingModule {

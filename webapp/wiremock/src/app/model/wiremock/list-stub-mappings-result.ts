@@ -19,4 +19,12 @@ export class ListStubMappingsResult {
 
     return this;
   }
+
+  /** A new result with these mappings, so that views bound to the list see the change. */
+  withMappings(mappings: StubMapping[]): ListStubMappingsResult {
+    const result = new ListStubMappingsResult();
+    result.meta = { ...this.meta, total: mappings.length };
+    result.mappings = mappings;
+    return result;
+  }
 }

@@ -3,7 +3,17 @@ import { environment } from "../../environments/environment";
 import { UtilService } from "./util.service";
 import { Observable } from "rxjs/internal/Observable";
 import { Subject } from "rxjs/internal/Subject";
-import { filter } from "rxjs/operators";
+import { filter, map } from "rxjs/operators";
+
+/**
+ * A server event. Old servers send the plain event name ("mappings"), newer ones send JSON like
+ * {"type":"mappings","action":"edit","ids":["..."]}.
+ */
+export interface WebSocketMessage {
+  type: string;
+  action?: string;
+  ids?: string[];
+}
 
 @Injectable({
   providedIn: "root",
@@ -16,11 +26,28 @@ export class WebSocketService {
     this.socket.socketReconnect();
   }
 
+  public static parse(data: string): WebSocketMessage {
+    if (typeof data === "string" && data.startsWith("{")) {
+      try {
+        const json = JSON.parse(data);
+        if (typeof json?.type === "string") {
+          return json as WebSocketMessage;
+        }
+      } catch {
+        // not json, use it as the event name
+      }
+    }
+    return { type: data };
+  }
+
   public observe(key: string): Observable<MessageEvent> {
+    return this.socket.subject.pipe(filter(next => WebSocketService.parse(next.data).type === key));
+  }
+
+  public observeMessages(key: string): Observable<WebSocketMessage> {
     return this.socket.subject.pipe(
-      filter(next => {
-        return next.data === key;
-      })
+      map(next => WebSocketService.parse(next.data)),
+      filter(message => message.type === key)
     );
   }
 }

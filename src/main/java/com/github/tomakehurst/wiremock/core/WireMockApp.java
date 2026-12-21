@@ -30,6 +30,8 @@ import com.github.tomakehurst.wiremock.global.GlobalSettings;
 import com.github.tomakehurst.wiremock.gui.GuiServeEventListener;
 import com.github.tomakehurst.wiremock.http.*;
 import com.github.tomakehurst.wiremock.http.client.HttpClient;
+import com.github.tomakehurst.wiremock.jetty.websockets.MappingsMessage;
+import com.github.tomakehurst.wiremock.jetty.websockets.MappingsMessage.Action;
 import com.github.tomakehurst.wiremock.jetty.websockets.Message;
 import com.github.tomakehurst.wiremock.jetty.websockets.WebSocketEndpoint;
 import com.github.tomakehurst.wiremock.matching.RequestMatcherExtension;
@@ -317,6 +319,11 @@ public class WireMockApp implements StubServer, Admin {
 
   @Override
   public void addStubMapping(StubMapping stubMapping) {
+    doAddStubMapping(stubMapping);
+    WebSocketEndpoint.broadcast(MappingsMessage.of(Action.ADD, stubMapping.getId()));
+  }
+
+  private void doAddStubMapping(StubMapping stubMapping) {
     if (stubMapping.getId() == null) {
       stubMapping.setId(UUID.randomUUID());
     }
@@ -325,12 +332,15 @@ public class WireMockApp implements StubServer, Admin {
     if (stubMapping.shouldBePersisted()) {
       mappingsSaver.save(stubMapping);
     }
-
-    WebSocketEndpoint.broadcast(Message.MAPPINGS);
   }
 
   @Override
   public void removeStubMapping(StubMapping stubMapping) {
+    doRemoveStubMapping(stubMapping);
+    WebSocketEndpoint.broadcast(MappingsMessage.of(Action.REMOVE, stubMapping.getId()));
+  }
+
+  private void doRemoveStubMapping(StubMapping stubMapping) {
     stubMappings
         .get(stubMapping.getId())
         .ifPresent(
@@ -343,7 +353,6 @@ public class WireMockApp implements StubServer, Admin {
     stubMappings.removeMapping(stubMapping);
 
     this.proxyHandler.removeProxyConfig(stubMapping.getUuid());
-    WebSocketEndpoint.broadcast(Message.MAPPINGS);
   }
 
   @Override
@@ -353,13 +362,17 @@ public class WireMockApp implements StubServer, Admin {
 
   @Override
   public void editStubMapping(StubMapping stubMapping) {
+    doEditStubMapping(stubMapping);
+    WebSocketEndpoint.broadcast(MappingsMessage.of(Action.EDIT, stubMapping.getId()));
+  }
+
+  private void doEditStubMapping(StubMapping stubMapping) {
     stubMappings.editMapping(stubMapping);
     if (stubMapping.shouldBePersisted()) {
       mappingsSaver.save(stubMapping);
     }
 
     this.proxyHandler.removeProxyConfig(stubMapping.getUuid());
-    WebSocketEndpoint.broadcast(Message.MAPPINGS);
   }
 
   @Override
@@ -380,7 +393,7 @@ public class WireMockApp implements StubServer, Admin {
     }
     mappingsSaver.save(stubMappings.getAll());
 
-    WebSocketEndpoint.broadcast(Message.MAPPINGS);
+    WebSocketEndpoint.broadcast(MappingsMessage.of(Action.SAVE));
   }
 
   @Override
@@ -403,7 +416,7 @@ public class WireMockApp implements StubServer, Admin {
     loadDefaultMappings();
 
     this.proxyHandler.clear();
-    WebSocketEndpoint.broadcast(Message.MAPPINGS);
+    WebSocketEndpoint.broadcast(MappingsMessage.of(Action.RESET));
   }
 
   @Override
@@ -418,7 +431,7 @@ public class WireMockApp implements StubServer, Admin {
     stubMappings.reset();
 
     this.proxyHandler.clear();
-    WebSocketEndpoint.broadcast(Message.MAPPINGS);
+    WebSocketEndpoint.broadcast(MappingsMessage.of(Action.RESET));
   }
 
   @Override
@@ -668,7 +681,13 @@ public class WireMockApp implements StubServer, Admin {
   public void removeStubsByMetadata(StringValuePattern pattern) {
     List<StubMapping> foundMappings = stubMappings.findByMetadata(pattern);
     for (StubMapping mapping : foundMappings) {
-      removeStubMapping(mapping);
+      doRemoveStubMapping(mapping);
+    }
+    if (!foundMappings.isEmpty()) {
+      WebSocketEndpoint.broadcast(
+          MappingsMessage.of(
+              Action.REMOVE,
+              foundMappings.stream().map(StubMapping::getId).collect(Collectors.toList())));
     }
   }
 
@@ -682,10 +701,10 @@ public class WireMockApp implements StubServer, Admin {
       StubMapping mapping = mappings.get(i);
       if (mapping.getId() != null && getStubMapping(mapping.getId()).isPresent()) {
         if (importOptions.getDuplicatePolicy() == StubImport.Options.DuplicatePolicy.OVERWRITE) {
-          editStubMapping(mapping);
+          doEditStubMapping(mapping);
         }
       } else {
-        addStubMapping(mapping);
+        doAddStubMapping(mapping);
       }
     }
 
@@ -693,10 +712,12 @@ public class WireMockApp implements StubServer, Admin {
       Set<UUID> ids = mappings.stream().map(StubMapping::getId).collect(Collectors.toSet());
       for (StubMapping mapping : listAllStubMappings().getMappings()) {
         if (!ids.contains(mapping.getId())) {
-          removeStubMapping(mapping);
+          doRemoveStubMapping(mapping);
         }
       }
     }
+
+    WebSocketEndpoint.broadcast(MappingsMessage.of(Action.IMPORT));
   }
 
   public Set<String> getLoadedExtensionNames() {
