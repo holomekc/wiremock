@@ -202,6 +202,11 @@ public class Jetty11HttpServer extends JettyHttpServer {
       StubRequestHandler stubRequestHandler) {
     Notifier notifier = options.notifier();
     ServletContextHandler adminContext = addAdminContext(adminRequestHandler, notifier);
+    if (!options.getGzipDisabled()) {
+      // Inside the context, so the admin API, the webapp (also via the rewrite handler) and the
+      // other admin assets are compressed.
+      adminContext.insertHandler(newGzipHandler());
+    }
     ServletContextHandler mockServiceContext =
         addMockServiceContext(
             stubRequestHandler,
@@ -441,13 +446,18 @@ public class Jetty11HttpServer extends JettyHttpServer {
   private void addGZipHandler(
       ServletContextHandler mockServiceContext, HandlerCollection handlers) {
     try {
-      GzipHandler gzipHandler = new GzipHandler();
-      gzipHandler.addIncludedMethods(GZIPPABLE_METHODS);
+      GzipHandler gzipHandler = newGzipHandler();
       gzipHandler.setHandler(mockServiceContext);
       gzipHandler.setVary(null);
       handlers.addHandler(gzipHandler);
     } catch (Exception e) {
       throwUnchecked(e);
     }
+  }
+
+  private static GzipHandler newGzipHandler() {
+    GzipHandler gzipHandler = new GzipHandler();
+    gzipHandler.addIncludedMethods(GZIPPABLE_METHODS);
+    return gzipHandler;
   }
 }
