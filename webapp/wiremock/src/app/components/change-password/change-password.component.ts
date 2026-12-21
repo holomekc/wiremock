@@ -3,10 +3,11 @@ import { FormsModule } from "@angular/forms";
 import { LoginService, PASSWORD_MIN_LENGTH } from "../../services/login.service";
 import { authErrorMessage } from "../../services/auth-errors";
 import { passwordProblem } from "../../services/password-rules";
+import { TwoFactorComponent } from "../two-factor/two-factor.component";
 
 @Component({
   selector: "wm-change-password",
-  imports: [FormsModule],
+  imports: [FormsModule, TwoFactorComponent],
   templateUrl: "./change-password.component.html",
   changeDetection: ChangeDetectionStrategy.Eager,
 })

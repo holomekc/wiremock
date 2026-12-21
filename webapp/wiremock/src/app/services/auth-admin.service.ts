@@ -6,6 +6,7 @@ import { LoginService, Role } from "./login.service";
 export interface AdminUser {
   username: string;
   role: Role;
+  totpEnabled?: boolean;
 }
 
 export interface ApiToken {
@@ -42,6 +43,11 @@ export class AuthAdminService {
 
   deleteUser(username: string): Observable<void> {
     return this.http.delete<void>(LoginService.url("auth/users/" + encodeURIComponent(username)));
+  }
+
+  /** Turns off the two-factor login of a user, e.g. after a lost phone. */
+  resetTotp(username: string): Observable<void> {
+    return this.http.delete<void>(LoginService.url("auth/users/" + encodeURIComponent(username) + "/totp"));
   }
 
   getTokens(): Observable<ApiToken[]> {

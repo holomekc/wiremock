@@ -36,6 +36,7 @@ public class AdminAccessPolicy {
           rule(GET, "/auth/me"),
           rule(POST, "/auth/login"),
           rule(POST, "/auth/setup"),
+          rule(POST, "/auth/login/totp"),
           rule(GET, "/health"));
 
   private static final List<Rule> READ_ONLY_ALLOWED =
@@ -68,7 +69,10 @@ public class AdminAccessPolicy {
           rule(GET, "/proxy"),
           rule(GET, "/auth/me"),
           rule(POST, "/auth/logout"),
-          rule(POST, "/auth/password"));
+          rule(POST, "/auth/password"),
+          rule(POST, "/auth/totp/setup"),
+          rule(POST, "/auth/totp/enable"),
+          rule(POST, "/auth/totp/disable"));
 
   public boolean isPublic(RequestMethod method, String path) {
     return matchesAny(PUBLIC, method, path);

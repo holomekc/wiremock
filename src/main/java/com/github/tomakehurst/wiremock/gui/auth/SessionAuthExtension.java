@@ -37,6 +37,7 @@ import com.github.tomakehurst.wiremock.http.Request;
 import com.github.tomakehurst.wiremock.http.ResponseDefinition;
 import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -106,6 +107,10 @@ public class SessionAuthExtension implements AdminApiExtension, AdminRequestFilt
     router.add(
         POST, "/auth/login", (admin, serveEvent, pathParams) -> login(serveEvent.getRequest()));
     router.add(
+        POST,
+        "/auth/login/totp",
+        (admin, serveEvent, pathParams) -> loginTotp(serveEvent.getRequest()));
+    router.add(
         POST, "/auth/setup", (admin, serveEvent, pathParams) -> setup(serveEvent.getRequest()));
     router.add(
         POST, "/auth/logout", (admin, serveEvent, pathParams) -> logout(serveEvent.getRequest()));
@@ -131,6 +136,23 @@ public class SessionAuthExtension implements AdminApiExtension, AdminRequestFilt
         "/auth/users/{username}",
         (admin, serveEvent, pathParams) ->
             deleteUser(serveEvent.getRequest(), pathParams.get("username")));
+    router.add(
+        DELETE,
+        "/auth/users/{username}/totp",
+        (admin, serveEvent, pathParams) ->
+            resetTotp(serveEvent.getRequest(), pathParams.get("username")));
+    router.add(
+        POST,
+        "/auth/totp/setup",
+        (admin, serveEvent, pathParams) -> totpSetup(serveEvent.getRequest()));
+    router.add(
+        POST,
+        "/auth/totp/enable",
+        (admin, serveEvent, pathParams) -> totpEnable(serveEvent.getRequest()));
+    router.add(
+        POST,
+        "/auth/totp/disable",
+        (admin, serveEvent, pathParams) -> totpDisable(serveEvent.getRequest()));
     router.add(
         GET,
         "/auth/tokens",
@@ -161,6 +183,14 @@ public class SessionAuthExtension implements AdminApiExtension, AdminRequestFilt
         "csrfToken",
         principal == null || !principal.hasSession() ? null : principal.session().csrfToken());
     body.put("authMethod", principal == null ? null : principal.hasSession() ? "session" : "token");
+    Optional<User> user =
+        principal == null || !principal.hasSession()
+            ? Optional.empty()
+            : auth.store().user(principal.name());
+    body.put("totpEnabled", user.map(User::totpEnabled).orElse(null));
+    body.put(
+        "recoveryCodesLeft",
+        user.filter(User::totpEnabled).map(u -> u.recoveryCodes().size()).orElse(null));
     return body;
   }
 
@@ -185,8 +215,66 @@ public class SessionAuthExtension implements AdminApiExtension, AdminRequestFilt
             auth.auditFailure("login_failed", text(body, "username"), ip);
             return error(401, "Invalid user name or password");
           }
+          if (user.get().totpEnabled()) {
+            String pendingToken =
+                auth.pendingLogins().create(user.get().username(), user.get().passwordHash());
+            auth.audit("login_mfa_required", user.get().username(), ip);
+            Map<String, Object> response = new LinkedHashMap<>();
+            response.put("mode", AdminAuthSettings.MODE_SESSION);
+            response.put("authenticated", false);
+            response.put("setupRequired", false);
+            response.put("mfaRequired", true);
+            response.put("pendingToken", pendingToken);
+            return json(200, response);
+          }
           auth.audit("login", user.get().username(), ip);
           return startSession(request, user.get());
+        });
+  }
+
+  /** Second login step: TOTP code or recovery code for a login whose password was right. */
+  private ResponseDefinition loginTotp(Request request) {
+    String ip = auth.clientIp(request);
+    return guarded(
+        () -> {
+          requireJson(request);
+          if (!auth.mfaLimiter().tryAcquire(ip)) {
+            auth.auditFailure("login_mfa_rate_limited", null, ip);
+            return error(429, "Too many attempts, try again later");
+          }
+          JsonNode body = body(request);
+          String pendingToken = text(body, "pendingToken");
+          Optional<PendingLogins.Pending> pending = auth.pendingLogins().attempt(pendingToken);
+          Optional<User> user =
+              pending.flatMap(
+                  p ->
+                      auth.store()
+                          .user(p.username())
+                          .filter(User::totpEnabled)
+                          .filter(u -> u.passwordHash().equals(p.passwordHash())));
+          if (user.isEmpty()) {
+            auth.pendingLogins().complete(pendingToken);
+            auth.auditFailure("login_mfa_expired", pending.map(p -> p.username()).orElse(null), ip);
+            return error(401, "Login expired, please log in again");
+          }
+          String username = user.get().username();
+          if (!auth.mfaUserLimiter().tryAcquire(username)) {
+            auth.auditFailure("login_mfa_rate_limited", username, ip);
+            return error(429, "Too many attempts, try again later");
+          }
+          String code = text(body, "code");
+          String recoveryCode = text(body, "recoveryCode");
+          boolean valid =
+              code != null
+                  ? auth.totp().verifyCode(user.get(), code)
+                  : auth.totp().verifyRecoveryCode(user.get(), recoveryCode);
+          if (!valid) {
+            auth.auditFailure("login_mfa_failed", username, ip);
+            return error(401, "Invalid code");
+          }
+          auth.pendingLogins().complete(pendingToken);
+          auth.audit(code != null ? "login" : "login_with_recovery_code", username, ip);
+          return startSession(request, auth.store().user(username).orElseThrow());
         });
   }
 
@@ -270,6 +358,65 @@ public class SessionAuthExtension implements AdminApiExtension, AdminRequestFilt
         });
   }
 
+  private ResponseDefinition totpSetup(Request request) {
+    return guarded(
+        () -> {
+          Principal p = sessionPrincipal(request);
+          TotpService.Enrollment enrollment = auth.totp().begin(p.name());
+          auth.audit("totp_setup_started", p.name(), auth.clientIp(request));
+          Map<String, Object> response = new LinkedHashMap<>();
+          response.put("secret", enrollment.secret());
+          response.put("otpauthUri", enrollment.otpauthUri());
+          response.put("issuer", TotpService.ISSUER);
+          response.put("account", p.name());
+          return json(200, response);
+        });
+  }
+
+  private ResponseDefinition totpEnable(Request request) {
+    String ip = auth.clientIp(request);
+    return guarded(
+        () -> {
+          requireJson(request);
+          Principal p = sessionPrincipal(request);
+          List<String> recoveryCodes = auth.totp().enable(p.name(), text(body(request), "code"));
+          auth.sessions().invalidateUser(p.name(), p.session().id());
+          auth.audit("totp_enabled", p.name(), ip);
+          return json(200, Map.of("recoveryCodes", recoveryCodes));
+        });
+  }
+
+  private ResponseDefinition totpDisable(Request request) {
+    String ip = auth.clientIp(request);
+    return guarded(
+        () -> {
+          requireJson(request);
+          Principal p = sessionPrincipal(request);
+          if (!auth.loginLimiter().tryAcquire(ip)) {
+            return error(429, "Too many attempts, try again later");
+          }
+          if (auth.store().verifyPassword(p.name(), text(body(request), "password")).isEmpty()) {
+            auth.auditFailure("totp_disable_failed", p.name(), ip);
+            return error(403, "Password is wrong");
+          }
+          if (!auth.totp().disable(p.name())) {
+            return error(409, "Two-factor login is not enabled");
+          }
+          auth.audit("totp_disabled", p.name(), ip);
+          return noContent();
+        });
+  }
+
+  private ResponseDefinition resetTotp(Request request, String username) {
+    return guarded(
+        () -> {
+          Principal p = principal(request);
+          auth.totp().disable(username);
+          auth.audit("totp_reset", username + "/by:" + p.name(), auth.clientIp(request));
+          return noContent();
+        });
+  }
+
   private ResponseDefinition createUser(Request request) {
     return guarded(
         () -> {
@@ -345,6 +492,15 @@ public class SessionAuthExtension implements AdminApiExtension, AdminRequestFilt
   private Principal principal(Request request) {
     return auth.authenticate(request)
         .orElseThrow(() -> new AuthException(401, "Authentication required"));
+  }
+
+  /** Only logged-in users have a password and TOTP, API tokens don't. */
+  private Principal sessionPrincipal(Request request) {
+    Principal p = principal(request);
+    if (!p.hasSession()) {
+      throw AuthException.badRequest("API tokens can't use two-factor login");
+    }
+    return p;
   }
 
   private static Role role(JsonNode body) {

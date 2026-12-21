@@ -27,7 +27,6 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -122,7 +121,8 @@ public class AuthStore {
         throw AuthException.conflict("The last admin can't be demoted");
       }
       users.put(
-          username, new User(username, newRole, hash == null ? current.passwordHash() : hash));
+          username,
+          current.withPasswordAndRole(hash == null ? current.passwordHash() : hash, newRole));
       saveUsers();
     }
   }
@@ -137,6 +137,69 @@ public class AuthStore {
     }
     users.remove(username);
     saveUsers();
+  }
+
+  /**
+   * Turns on TOTP for a user.
+   *
+   * @param sealedSecret the TOTP key, encrypted by {@link SecretBox}
+   * @param lastStep the time step of the code that confirmed the setup (can't be used again)
+   * @param recoveryCodeHashes Argon2id hashes of the recovery codes
+   */
+  public synchronized void enableTotp(
+      String username, String sealedSecret, long lastStep, List<String> recoveryCodeHashes) {
+    User current = existing(username);
+    if (current.totpEnabled()) {
+      throw AuthException.conflict("Two-factor login is already enabled");
+    }
+    users.put(username, current.withTotp(sealedSecret, lastStep, recoveryCodeHashes));
+    saveUsers();
+  }
+
+  /** Turns off TOTP and drops the recovery codes. {@code false} if it was not enabled. */
+  public synchronized boolean disableTotp(String username) {
+    User current = existing(username);
+    if (!current.totpEnabled()) {
+      return false;
+    }
+    users.put(username, current.withoutTotp());
+    saveUsers();
+    return true;
+  }
+
+  /**
+   * Records a used TOTP time step. Only steps newer than the last accepted one are accepted, so
+   * that every code works once.
+   */
+  public synchronized boolean acceptTotpStep(String username, long step) {
+    User current = users.get(username);
+    if (current == null || !current.totpEnabled() || step <= current.totpLastStep()) {
+      return false;
+    }
+    users.put(username, current.withTotp(current.totpSecret(), step, current.recoveryCodes()));
+    saveUsers();
+    return true;
+  }
+
+  /** Removes a used recovery code. {@code false} if it was already used. */
+  public synchronized boolean removeRecoveryCode(String username, String hash) {
+    User current = users.get(username);
+    if (current == null || !current.recoveryCodes().contains(hash)) {
+      return false;
+    }
+    List<String> remaining = new ArrayList<>(current.recoveryCodes());
+    remaining.remove(hash);
+    users.put(username, current.withTotp(current.totpSecret(), current.totpLastStep(), remaining));
+    saveUsers();
+    return true;
+  }
+
+  private User existing(String username) {
+    User current = username == null ? null : users.get(username);
+    if (current == null) {
+      throw AuthException.notFound("User not found");
+    }
+    return current;
   }
 
   public synchronized List<ApiToken.TokenView> tokens() {
@@ -255,7 +318,7 @@ public class AuthStore {
       Files.createDirectories(dir);
       Path target = dir.resolve(file);
       Path tmp = Files.createTempFile(dir, file, ".tmp");
-      restrictToOwner(tmp);
+      OwnerOnlyFiles.restrict(tmp);
       Files.writeString(tmp, Json.write(content), UTF_8);
       try {
         Files.move(
@@ -265,14 +328,6 @@ public class AuthStore {
       }
     } catch (IOException e) {
       throw new UncheckedIOException("Unable to write " + file + " in " + dir, e);
-    }
-  }
-
-  private static void restrictToOwner(Path path) {
-    try {
-      Files.setPosixFilePermissions(path, PosixFilePermissions.fromString("rw-------"));
-    } catch (UnsupportedOperationException | IOException ignored) {
-      // Not a POSIX file system (e.g. Windows); rely on the directory permissions.
     }
   }
 
