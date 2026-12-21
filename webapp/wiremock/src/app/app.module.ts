@@ -40,6 +40,7 @@ import {
   faFileAlt,
   faFolder,
   faKey,
+  faMobileScreen,
   faLink,
   faList,
   faMoon,
@@ -221,6 +222,7 @@ export class AppModule {
     library.addIcons(faArrowDown);
     library.addIcons(faDoorOpen);
     library.addIcons(faKey);
+    library.addIcons(faMobileScreen);
     library.addIcons(faUser);
     library.addIcons(faUsers);
   }

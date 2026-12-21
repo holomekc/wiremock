@@ -141,6 +141,22 @@ export class UsersComponent implements OnInit {
       });
   }
 
+  resetTotp(user: AdminUser) {
+    ConfirmDialogComponent.open(this.modalService, {
+      title: "Reset two-factor login",
+      message: `Turn off the two-factor login of ${user.username}, e.g. after a lost phone? The user can log in with the password alone and set it up again.`,
+      confirmLabel: "Reset",
+    })
+      .pipe(switchMap(() => this.authAdmin.resetTotp(user.username)))
+      .subscribe({
+        next: () => {
+          this.info(`Two-factor login of ${user.username} turned off`);
+          this.loadUsers();
+        },
+        error: err => this.showError(err),
+      });
+  }
+
   createToken() {
     const { name, role } = this.newToken;
     this.authAdmin.createToken(name, role).subscribe({
