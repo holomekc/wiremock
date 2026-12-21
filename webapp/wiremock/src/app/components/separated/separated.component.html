@@ -8,13 +8,17 @@
             <td class="wmTableColumnKey">stubMapping</td>
             <td id="wmSeparatedStubMapping">
               <a
+                *ngIf="asServeEvent(activeItem).stubMapping as stubMapping; else passedThrough"
                 [routerLink]="['/mappings']"
                 [queryParams]="{
-                  active: asServeEvent(activeItem).stubMapping.uuid,
+                  active: stubMapping.uuid,
                 }"
                 class="wmStubMappingLink"
-                >{{ asServeEvent(activeItem).stubMapping.uuid }}</a
+                >{{ stubMapping.uuid }}</a
               >
+              <ng-template #passedThrough>
+                <span class="wmPassedThrough">none (passed through by the browser proxy)</span>
+              </ng-template>
             </td>
           </tr>
           <ng-container *ngFor="let property of activeItem | keys | isNoObject">
