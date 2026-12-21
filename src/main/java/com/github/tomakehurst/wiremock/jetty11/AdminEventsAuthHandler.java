@@ -48,7 +48,7 @@ public class AdminEventsAuthHandler extends AbstractHandler {
   public void handle(
       String target, Request baseRequest, HttpServletRequest request, HttpServletResponse response)
       throws IOException {
-    if (!EVENTS_PATH.equals(baseRequest.getRequestURI())) {
+    if (!isEventsPath(baseRequest.getHttpURI().getDecodedPath())) {
       return;
     }
     if (auth.authenticate(request.getHeader("Authorization"), sessionCookies(request)).isEmpty()) {
@@ -59,6 +59,12 @@ public class AdminEventsAuthHandler extends AbstractHandler {
     if (origin != null && !isAllowedOrigin(origin, request.getHeader("Host"))) {
       reject(baseRequest, response, HttpServletResponse.SC_FORBIDDEN);
     }
+  }
+
+  /** Decoded, without path parameters and dot segments, as the servlet mapping sees it. */
+  private static boolean isEventsPath(String decodedPath) {
+    return decodedPath != null
+        && (decodedPath.equals(EVENTS_PATH) || decodedPath.startsWith(EVENTS_PATH + "/"));
   }
 
   private boolean isAllowedOrigin(String origin, String host) {

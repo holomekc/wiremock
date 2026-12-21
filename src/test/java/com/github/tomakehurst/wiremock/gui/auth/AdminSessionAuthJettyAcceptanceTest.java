@@ -76,6 +76,15 @@ class AdminSessionAuthJettyAcceptanceTest {
   }
 
   @Test
+  void eventsWebSocketCannotBeReachedAroundTheGuard() {
+    start(sessionConfig(List.of()));
+
+    assertThat(handshakeStatus(null, null, "/__admin/events;x=y"), is(401));
+    assertThat(handshakeStatus(null, null, "/__admin/%65vents"), is(401));
+    assertThat(handshakeStatus(null, null, "/__admin/./events"), is(401));
+  }
+
+  @Test
   void eventsWebSocketRejectsForeignOrigins() throws Exception {
     start(sessionConfig(List.of()));
     String cookie = setUpAdmin();
@@ -189,6 +198,10 @@ class AdminSessionAuthJettyAcceptanceTest {
   }
 
   int handshakeStatus(String cookie, String origin) {
+    return handshakeStatus(cookie, origin, "/__admin/events");
+  }
+
+  int handshakeStatus(String cookie, String origin, String path) {
     WebSocket.Builder builder = http.newWebSocketBuilder();
     if (cookie != null) {
       builder.header("Cookie", cookie);
@@ -201,8 +214,7 @@ class AdminSessionAuthJettyAcceptanceTest {
             CompletionException.class,
             () ->
                 builder
-                    .buildAsync(
-                        URI.create(wsBase() + "/__admin/events"), new WebSocket.Listener() {})
+                    .buildAsync(URI.create(wsBase() + path), new WebSocket.Listener() {})
                     .join());
     assertThat(e.getCause(), instanceOf(WebSocketHandshakeException.class));
     return ((WebSocketHandshakeException) e.getCause()).getResponse().statusCode();
