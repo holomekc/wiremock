@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022-2023 Thomas Akehurst
+ * Copyright (C) 2022-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,6 +19,7 @@ import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedDeque;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 import org.wiremock.annotations.Beta;
 
@@ -27,11 +28,15 @@ public class InMemoryRequestJournalStore implements RequestJournalStore {
 
   private final Deque<UUID> deque = new ConcurrentLinkedDeque<>();
   private final Map<UUID, ServeEvent> serveEvents = new ConcurrentHashMap<>();
+  // ConcurrentLinkedDeque.size() is O(n), so the number of entries is tracked separately. It is
+  // only changed after a successful modification of the deque, so it never drifts.
+  private final AtomicInteger size = new AtomicInteger();
 
   @Override
   public void add(ServeEvent event) {
     serveEvents.put(event.getId(), event);
     deque.addFirst(event.getId());
+    size.incrementAndGet();
   }
 
   @Override
@@ -43,6 +48,7 @@ public class InMemoryRequestJournalStore implements RequestJournalStore {
   public void removeLast() {
     final UUID id = deque.pollLast();
     if (id != null) {
+      size.decrementAndGet();
       serveEvents.remove(id);
     }
   }
@@ -59,20 +65,32 @@ public class InMemoryRequestJournalStore implements RequestJournalStore {
 
   @Override
   public void put(UUID id, ServeEvent event) {
-    if (deque.contains(id)) {
-      serveEvents.put(id, event);
-    }
+    // O(1) instead of scanning the deque. Atomic, so an event removed concurrently is not
+    // re-added to the map without being in the deque.
+    serveEvents.computeIfPresent(id, (key, existing) -> event);
   }
 
   @Override
   public void remove(UUID id) {
-    deque.stream().filter(eventId -> eventId.equals(id)).forEach(deque::remove);
+    while (deque.removeFirstOccurrence(id)) {
+      size.decrementAndGet();
+    }
     serveEvents.remove(id);
+  }
+
+  /**
+   * The number of entries in the journal in constant time, including entries recorded more than
+   * once.
+   */
+  public int size() {
+    return size.get();
   }
 
   @Override
   public void clear() {
-    deque.clear();
+    while (deque.pollFirst() != null) {
+      size.decrementAndGet();
+    }
     serveEvents.clear();
   }
 }
