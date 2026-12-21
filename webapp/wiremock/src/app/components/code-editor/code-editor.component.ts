@@ -13,14 +13,20 @@ import {
   SimpleChanges,
   ViewChild,
 } from "@angular/core";
-import { UtilService } from "../../services/util.service";
+import type { editor } from "monaco-editor/editor";
 import { Subject } from "rxjs";
-import * as ace from "ace-builds";
-import { Ace } from "ace-builds";
 import { takeUntil } from "rxjs/operators";
+import { UtilService } from "../../services/util.service";
 import { ThemeService } from "../../services/theme.service";
-import Editor = Ace.Editor;
-import EditorOptions = Ace.EditorOptions;
+import { MonacoLoaderService, MONACO_THEMES } from "../../services/monaco/monaco-loader.service";
+import { STUB_MAPPING_FILE_MATCH, StubMappingSchemaService } from "../../services/monaco/stub-mapping-schema.service";
+import { MonacoApi } from "../../services/monaco/monaco-api";
+import { CodeEditorOptions, editorOptions, toMonacoLanguage, toMonacoOptions } from "./code-editor-options";
+
+/** JSON schema the editor content follows. Only for editors that show a stub mapping, never for bodies. */
+export type CodeEditorSchema = "stub-mapping";
+
+let editorCount = 0;
 
 @Component({
   selector: "wm-code-editor",
@@ -30,45 +36,17 @@ import EditorOptions = Ace.EditorOptions;
   standalone: false,
 })
 export class CodeEditorComponent implements OnInit, OnChanges, AfterViewInit, OnDestroy {
-  public static DEFAULT_OPTIONS: Partial<EditorOptions> = {
-    selectionStyle: "text",
-    highlightActiveLine: true,
-    highlightSelectedWord: true,
-    readOnly: false,
-    cursorStyle: "ace",
-    mergeUndoDeltas: true,
-    behavioursEnabled: true,
-    wrapBehavioursEnabled: true,
-    autoScrollEditorIntoView: true, // we need that
-    copyWithEmptySelection: true,
-    useSoftTabs: true,
-    // navigateWithinSoftTabs: true, // not working anymore
-    // ...
-    highlightGutterLine: false,
-    showPrintMargin: false,
-    printMarginColumn: 0,
-    printMargin: false,
-    showGutter: true,
-    displayIndentGuides: true,
-    fontSize: 14,
-    fontFamily: 'SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
-    showLineNumbers: true,
-    // ..
-    // firstLineNumber: 1
-    wrap: true,
-    enableMultiselect: true,
-    // maxLines: 100
-    // minLines: 10
-  };
+  public static DEFAULT_OPTIONS: CodeEditorOptions = editorOptions(false);
 
   @ViewChild("editorCanvas")
-  editorCanvas!: ElementRef;
+  editorCanvas!: ElementRef<HTMLElement>;
 
-  private editor?: Editor;
+  private api?: MonacoApi;
+  private editor?: editor.IStandaloneCodeEditor;
+  private model?: editor.ITextModel;
+  private destroyed = false;
 
   private ngUnsubscribe: Subject<boolean> = new Subject();
-
-  private editorChanges: Subject<string> = new Subject();
 
   _code!: string;
 
@@ -84,54 +62,78 @@ export class CodeEditorComponent implements OnInit, OnChanges, AfterViewInit, On
   language!: string;
 
   @Input()
-  options = CodeEditorComponent.DEFAULT_OPTIONS;
+  options: CodeEditorOptions = CodeEditorComponent.DEFAULT_OPTIONS;
+
+  @Input()
+  schema?: CodeEditorSchema;
 
   @Output()
   valueChange = new EventEmitter<string>();
 
   constructor(
     private zone: NgZone,
-    private themeService: ThemeService
+    private themeService: ThemeService,
+    private monacoLoader: MonacoLoaderService,
+    private stubMappingSchema: StubMappingSchemaService
   ) {}
 
   ngOnInit() {
-    // debounce fast changes which occur in copy / paste scenarios and make ace crash if value is changed during paste scenario.
-    this.editorChanges.pipe(takeUntil(this.ngUnsubscribe)).subscribe(value => {
-      this._code = value;
-      this.valueChange.emit(this._code);
-    });
-
-    this.themeService.changes$.subscribe(theme => {
-      this.setTheme();
-    });
+    this.themeService.changes$.pipe(takeUntil(this.ngUnsubscribe)).subscribe(() => this.setTheme());
   }
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (this.editor) {
-      if (changes["options"]) {
-        this.zone.runOutsideAngular(() => {
-          this.setOptions();
-        });
-      }
+    if (!this.editor || !this.api || !this.model) {
+      return;
+    }
+    if (changes["options"]) {
+      this.zone.runOutsideAngular(() => this.editor?.updateOptions(toMonacoOptions(this.options)));
+    }
+    if (changes["language"]) {
+      this.api.monaco.editor.setModelLanguage(this.model, toMonacoLanguage(this.language));
+    }
+  }
 
-      if (changes["language"]) {
-        this.zone.runOutsideAngular(() => {
-          if (this.editor) {
-            this.editor.session.setMode("ace/mode/" + this.language);
-          }
-        });
+  ngAfterViewInit(): void {
+    this.monacoLoader.load().then(api => {
+      if (!this.destroyed) {
+        this.zone.runOutsideAngular(() => this.createEditor(api));
       }
+    });
+  }
+
+  private createEditor(api: MonacoApi) {
+    const monaco = api.monaco;
+    this.api = api;
+    this.model = monaco.editor.createModel(
+      UtilService.isDefined(this._code) ? this._code : "",
+      toMonacoLanguage(this.language),
+      this.schema === "stub-mapping"
+        ? monaco.Uri.parse(`inmemory://wiremock/editor-${++editorCount}${STUB_MAPPING_FILE_MATCH.replace("*", "")}`)
+        : undefined
+    );
+    this.editor = monaco.editor.create(this.editorCanvas.nativeElement, {
+      ...toMonacoOptions(this.options),
+      model: this.model,
+    });
+    this.setTheme();
+
+    this.editor.onDidChangeModelContent(() => {
+      const value = this.editor?.getValue() ?? "";
+      this.zone.run(() => {
+        this._code = value;
+        this.valueChange.emit(value);
+      });
+    });
+
+    if (this.schema === "stub-mapping") {
+      this.stubMappingSchema.register(api.json);
     }
   }
 
   private setEditorValue() {
-    if (this.editor && UtilService.isDefined(this._code)) {
-      this.zone.runOutsideAngular(() => {
-        if (this.editor && UtilService.isDefined(this._code)) {
-          this.editor.setValue(this._code);
-          this.editor.selection.clearSelection();
-        }
-      });
+    const editor = this.editor;
+    if (editor && UtilService.isDefined(this._code) && editor.getValue() !== this._code) {
+      this.zone.runOutsideAngular(() => editor.setValue(this._code));
     }
   }
 
@@ -140,63 +142,26 @@ export class CodeEditorComponent implements OnInit, OnChanges, AfterViewInit, On
   }
 
   refresh(): void {
-    if (this.editor) {
-      this.setEditorValue();
-    }
+    this.setEditorValue();
+    this.resize();
   }
 
   resize(): void {
-    if (this.editor) {
-      this.editor.resize();
-    }
-  }
-
-  private setOptions() {
-    if (this.editor) {
-      this.editor.setOptions(this.options);
-      if (this.options.readOnly) {
-        (this.editor.renderer as any).$cursorLayer.element.style.display = "none";
-      } else {
-        (this.editor.renderer as any).$cursorLayer.element.style.display = "block";
-      }
-    }
-  }
-
-  ngAfterViewInit(): void {
-    this.zone.runOutsideAngular(() => {
-      this.editor = ace.edit(this.editorCanvas.nativeElement);
-      this.setTheme();
-      this.editor.container.style.lineHeight = "1.5";
-      this.setOptions();
-      this.editor.session.setMode("ace/mode/" + this.language);
-      this.setEditorValue();
-
-      this.editor.session.on("change", () => {
-        // param would be delta but I do not need it
-        // delta.start, delta.end, delta.lines, delta.action
-        this.zone.run(() => {
-          if (this.editor) {
-            this.editorChanges.next(this.editor.getValue());
-          }
-        });
-      });
-    });
-  }
-
-  ngOnDestroy(): void {
-    this.ngUnsubscribe.next(true);
-    this.ngUnsubscribe.complete();
+    this.editor?.layout();
   }
 
   setTheme() {
-    if (this.editor) {
-      const theme = this.themeService.getPreferredResolvedTheme();
-
-      if (theme === "dark") {
-        this.editor.setTheme("ace/theme/github_dark");
-      } else {
-        this.editor.setTheme("ace/theme/github");
-      }
+    if (this.api) {
+      const dark = this.themeService.getPreferredResolvedTheme() === "dark";
+      this.api.monaco.editor.setTheme(dark ? MONACO_THEMES.dark : MONACO_THEMES.light);
     }
+  }
+
+  ngOnDestroy(): void {
+    this.destroyed = true;
+    this.ngUnsubscribe.next(true);
+    this.ngUnsubscribe.complete();
+    this.editor?.dispose();
+    this.model?.dispose();
   }
 }

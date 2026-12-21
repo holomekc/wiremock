@@ -9,8 +9,7 @@ import { Item } from "../../model/wiremock/item";
 import { ServeEvent } from "../../model/wiremock/serve-event";
 import { BehaviorSubject } from "rxjs";
 import { CodeEditorComponent } from "../code-editor/code-editor.component";
-import { Ace } from "ace-builds";
-import EditorOptions = Ace.EditorOptions;
+import { UtilService } from "../../services/util.service";
 
 @Component({
   selector: "wm-mapping-test",
@@ -22,59 +21,9 @@ import EditorOptions = Ace.EditorOptions;
 export class MappingTestComponent implements OnChanges {
   @HostBinding("class") classes = "wmHolyGrailBody";
 
-  codeOptions: Partial<EditorOptions> = {
-    selectionStyle: "text",
-    highlightActiveLine: true,
-    highlightSelectedWord: true,
-    readOnly: false,
-    cursorStyle: "ace",
-    mergeUndoDeltas: true,
-    behavioursEnabled: true,
-    wrapBehavioursEnabled: true,
-    copyWithEmptySelection: true,
-    autoScrollEditorIntoView: true, // we need that
-    useSoftTabs: true,
-    // ...
-    highlightGutterLine: false,
-    showPrintMargin: false,
-    printMarginColumn: 0,
-    printMargin: false,
-    showGutter: true,
-    displayIndentGuides: true,
-    fontSize: 14,
-    fontFamily: 'SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
-    showLineNumbers: true,
-    // ..
-    wrap: true,
-    enableMultiselect: true,
-  };
+  codeOptions = UtilService.editorWriteOptions();
 
-  codeReadOnlyOptions: Partial<EditorOptions> = {
-    selectionStyle: "text",
-    highlightActiveLine: true, // readOnly
-    highlightSelectedWord: true,
-    readOnly: true, // readOnly
-    cursorStyle: "ace",
-    mergeUndoDeltas: true,
-    behavioursEnabled: true,
-    wrapBehavioursEnabled: true,
-    copyWithEmptySelection: true,
-    autoScrollEditorIntoView: true, // we need that
-    useSoftTabs: true,
-    // ...
-    highlightGutterLine: false,
-    showPrintMargin: false,
-    printMarginColumn: 0,
-    printMargin: false,
-    showGutter: true,
-    displayIndentGuides: true,
-    fontSize: 14,
-    fontFamily: 'SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
-    showLineNumbers: true,
-    // ..
-    wrap: true,
-    enableMultiselect: true,
-  };
+  codeReadOnlyOptions = UtilService.editorReadOnlyOptions();
 
   @Input()
   mapping?: StubMapping;
