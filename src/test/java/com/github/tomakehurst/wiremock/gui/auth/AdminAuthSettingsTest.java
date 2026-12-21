@@ -108,8 +108,7 @@ class AdminAuthSettingsTest {
     SingleRootFileSource root = new SingleRootFileSource("/srv/wiremock");
 
     assertThat(
-        AdminAuthSettings.session().resolveAuthDir(root),
-        is(Paths.get(root.getPath(), "auth")));
+        AdminAuthSettings.session().resolveAuthDir(root), is(Paths.get(root.getPath(), "auth")));
     assertThat(
         AdminAuthSettings.builder().authDir("/x").build().resolveAuthDir(root),
         is(Paths.get("/x")));
