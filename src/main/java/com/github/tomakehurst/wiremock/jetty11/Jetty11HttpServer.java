@@ -72,6 +72,10 @@ import org.eclipse.jetty.websocket.jakarta.server.config.JakartaWebSocketServlet
 
 public class Jetty11HttpServer extends JettyHttpServer {
 
+  /** Client-side routes of the web app, all served by its index.html (any path without a dot). */
+  static final String WEBAPP_ROUTE_REGEX =
+      "/__admin/webapp/((mappings|matched|unmatched|state|files|login).*|[^.]*)";
+
   private ServerConnector mitmProxyConnector;
 
   public Jetty11HttpServer(
@@ -410,7 +414,7 @@ public class Jetty11HttpServer extends JettyHttpServer {
     rewrite.setRewritePathInfo(true);
 
     RewriteRegexRule rewriteRule = new RewriteRegexRule();
-    rewriteRule.setRegex("/__admin/webapp/(mappings|matched|unmatched|state|files|login).*");
+    rewriteRule.setRegex(WEBAPP_ROUTE_REGEX);
     rewriteRule.setReplacement("/__admin/webapp/index.html");
     rewrite.addRule(rewriteRule);
 
