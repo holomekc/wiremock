@@ -1,14 +1,217 @@
-:host {
-  display: flex;
-  flex: 1;
+@import "../../../variables";
 
-  .move {
-    cursor: move;
+:host {
+  position: relative;
+  display: block;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-top: 1px solid var(--wm-edge);
+  background: var(--wm-list) radial-gradient(var(--wm-line) 1px, transparent 1px) 0 0 / 20px 20px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+
+  &:focus-visible {
+    outline-offset: -2px;
   }
 }
 
-#wmStateMachine.grid {
-  // https://www.heropatterns.com/
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100'%3E%3Cg fill-rule='evenodd'%3E%3Cg fill='%23000000' fill-opacity='0.22'%3E%3Cpath opacity='.5' d='M96 95h4v1h-4v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h4v1h-4v9h4v1h-4v9h4v1h-4v9h4v1h-4v9h4v1h-4v9h4v1h-4v9h4v1h-4v9h4v1h-4v9zm-1 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-9-10h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm9-10v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-9-10h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm9-10v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-9-10h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm9-10v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-9-10h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9z'/%3E%3Cpath d='M6 5V0H5v5H0v1h5v94h1V6h94V5H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
-  background-position: -6px -6px;
+.wmStage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+
+  svg {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: visible;
+    pointer-events: none;
+  }
+}
+
+.wmEdge {
+  fill: none;
+  stroke: var(--wm-mute);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+
+  &.wmActive {
+    stroke: var(--wm-ink);
+    stroke-width: 3;
+  }
+
+  &.wmNext {
+    stroke: var(--wm-accent);
+
+    &:not(.wmActive) {
+      stroke-width: 2;
+    }
+  }
+}
+
+.wmNode,
+.wmLabel {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  overflow: hidden;
+  border: 1px solid var(--wm-edge);
+  border-radius: 8px;
+  background: var(--wm-bg);
+}
+
+.wmNode {
+  cursor: move;
+}
+
+.wmState {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--wm-title-height);
+  padding: 0 12px;
+  background: var(--wm-band);
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+// a finger needs more than the circle
+.wmRadio {
+  flex: none;
+  display: flex;
+  margin: 0 -8px 0 -12px;
+  padding: 11px 8px 11px 12px;
+
+  input {
+    width: 17px;
+    height: 17px;
+    margin: 0;
+    accent-color: var(--wm-accent);
+  }
+}
+
+.wmNow {
+  margin-left: auto;
+  color: var(--wm-accent);
+}
+
+.wmKept {
+  padding: 3px 0;
+  border-top: 1px solid var(--wm-edge);
+}
+
+.wmCurrentState {
+  border-color: var(--wm-accent);
+  box-shadow: 0 0 0 1px var(--wm-accent);
+
+  .wmState {
+    background: var(--wm-selected);
+  }
+
+  .wmKept {
+    border-color: var(--wm-accent);
+  }
+}
+
+.wmAnyState {
+  border-style: dashed;
+  border-color: var(--wm-mute);
+
+  .wmState {
+    background: none;
+  }
+
+  .wmKept {
+    border-top-style: dashed;
+  }
+}
+
+.wmLabel {
+  width: max-content;
+
+  &.wmActive {
+    border-color: var(--wm-ink);
+  }
+
+  &.wmNext {
+    border-color: var(--wm-accent);
+  }
+}
+
+.wmLink {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: var(--wm-link-height);
+  padding: 0 12px;
+  color: var(--wm-ink);
+  font-size: 12.5px;
+  line-height: 17px;
+  text-decoration: none;
+
+  &:hover {
+    background: var(--wm-band);
+  }
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+
+.wmName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// the end of a long path stays visible
+.wmUrlLine {
+  display: flex;
+  color: var(--wm-mute);
+  font: 12px / 17px var(--bs-font-monospace);
+
+  wm-method {
+    margin-right: 6px;
+    line-height: inherit;
+  }
+}
+
+.wmHead {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+
+.wmTail {
+  flex: none;
+}
+
+.wmZoom {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  gap: 6px;
+  cursor: default;
+}
+
+@include phone {
+  .wmZoom .btn {
+    min-width: 40px;
+  }
+
+  .wmRadio {
+    padding-block: 8px;
+
+    input {
+      width: 24px;
+      height: 24px;
+    }
+  }
 }

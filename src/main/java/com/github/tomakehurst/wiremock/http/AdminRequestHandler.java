@@ -29,6 +29,7 @@ import com.github.tomakehurst.wiremock.extension.requestfilter.RequestFilter;
 import com.github.tomakehurst.wiremock.extension.requestfilter.RequestFilterV2;
 import com.github.tomakehurst.wiremock.security.Authenticator;
 import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
+import com.github.tomakehurst.wiremock.verification.RequestJournalDisabledException;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -100,6 +101,9 @@ public class AdminRequestHandler extends AbstractRequestHandler {
     } catch (NotPermittedException npe) {
       return initialServeEvent.withResponseDefinition(
           ResponseDefinition.notPermitted(npe.getErrors()));
+    } catch (RequestJournalDisabledException e) {
+      return initialServeEvent.withResponseDefinition(
+          ResponseDefinition.badRequestEntity(Errors.single(10, e.getMessage())));
     } catch (Throwable t) {
       notifier().error("Unrecoverable error handling admin request", t);
       throw t;

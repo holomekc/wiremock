@@ -36,19 +36,28 @@ export class MonacoLoaderService {
     });
   }
 
-  // Same backgrounds as the former Ace themes, so the editor blends into Bootstrap's light and dark mode.
+  // Same colours as --wm-code, --wm-key, --wm-string and --wm-number in theme.scss. Monaco cannot read variables.
   private static defineThemes(monaco: Monaco) {
     monaco.editor.defineTheme(MONACO_THEMES.light, {
       base: "vs",
       inherit: true,
-      rules: [],
-      colors: { "editor.background": "#f8f9fa" },
+      rules: MonacoLoaderService.jsonRules("03668c", "a04a08", "1f6f43"),
+      colors: { "editor.background": "#f4f8fa" },
     });
     monaco.editor.defineTheme(MONACO_THEMES.dark, {
       base: "vs-dark",
       inherit: true,
-      rules: [],
-      colors: { "editor.background": "#1a1d20" },
+      rules: MonacoLoaderService.jsonRules("7ccbf0", "f7b073", "a5d6a7"),
+      colors: { "editor.background": "#0d1317" },
     });
+  }
+
+  private static jsonRules(key: string, value: string, number: string) {
+    return [
+      { token: "string.key.json", foreground: key },
+      { token: "string.value.json", foreground: value },
+      { token: "number", foreground: number },
+      { token: "keyword.json", foreground: number },
+    ];
   }
 }

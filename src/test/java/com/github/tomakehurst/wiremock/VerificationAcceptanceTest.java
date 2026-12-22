@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2011-2024 Thomas Akehurst
+ * Copyright (C) 2011-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,6 +24,8 @@ import static com.github.tomakehurst.wiremock.testsupport.TestHttpHeader.withHea
 import static com.github.tomakehurst.wiremock.testsupport.WireMatchers.findServeEventWithUrl;
 import static com.github.tomakehurst.wiremock.verification.diff.JUnitStyleDiffRenderer.junitStyleDiffMessage;
 import static java.lang.System.lineSeparator;
+import static net.javacrumbs.jsonunit.JsonMatchers.jsonEquals;
+import static net.javacrumbs.jsonunit.JsonMatchers.jsonPartEquals;
 import static org.apache.hc.core5.http.ContentType.TEXT_PLAIN;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.allOf;
@@ -43,6 +45,7 @@ import com.github.tomakehurst.wiremock.matching.MatchResult;
 import com.github.tomakehurst.wiremock.matching.RequestMatcher;
 import com.github.tomakehurst.wiremock.matching.RequestMatcherExtension;
 import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
+import com.github.tomakehurst.wiremock.testsupport.WireMockResponse;
 import com.github.tomakehurst.wiremock.testsupport.WireMockTestClient;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 import com.github.tomakehurst.wiremock.verification.RequestJournalDisabledException;
@@ -56,6 +59,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 public class VerificationAcceptanceTest {
@@ -294,7 +298,8 @@ public class VerificationAcceptanceTest {
     void verifiesWithBodyEquallingNamespacedXpath() {
       testClient.postWithBody(
           "/namespaced/xml",
-          "<t:thing xmlns:t='http://things' xmlns:s='http://subthings'><s:subThing>The stuff</s:subThing></t:thing>",
+          "<t:thing xmlns:t='http://things' xmlns:s='http://subthings'><s:subThing>The"
+              + " stuff</s:subThing></t:thing>",
           "application/xml",
           "utf-8");
 
@@ -1033,6 +1038,87 @@ public class VerificationAcceptanceTest {
       assertThrows(
           RequestJournalDisabledException.class,
           () -> findAll(getRequestedFor(urlEqualTo("/whatever"))));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/__admin/requests", "/__admin/requests?limit=2&unmatched=true"})
+    void listsNoRequestsAndTellsThatTheRequestJournalIsDisabled(String url) {
+      WireMockTestClient testClient = new WireMockTestClient(wireMockRule.getPort());
+      testClient.get("/whatever");
+
+      WireMockResponse response = testClient.get(url);
+
+      assertThat(response.statusCode(), is(200));
+      assertThat(
+          response.content(),
+          jsonEquals("{ requests: [], meta: { total: 0 }, requestJournalDisabled: true }"));
+    }
+
+    @Test
+    void findsNoUnmatchedRequestsAndTellsThatTheRequestJournalIsDisabled() {
+      WireMockResponse response =
+          new WireMockTestClient(wireMockRule.getPort()).get("/__admin/requests/unmatched");
+
+      assertThat(response.statusCode(), is(200));
+      assertThat(response.content(), jsonEquals("{ requests: [], requestJournalDisabled: true }"));
+    }
+
+    @Test
+    void findsNoNearMissesInADisabledRequestJournal() {
+      WireMockTestClient testClient = new WireMockTestClient(wireMockRule.getPort());
+
+      WireMockResponse unmatched = testClient.get("/__admin/requests/unmatched/near-misses");
+      WireMockResponse forPattern =
+          testClient.postJson("/__admin/near-misses/request-pattern", "{\"url\":\"/whatever\"}");
+
+      assertThat(unmatched.statusCode(), is(200));
+      assertThat(unmatched.content(), jsonEquals("{ nearMisses: [] }"));
+      assertThat(forPattern.statusCode(), is(200));
+      assertThat(forPattern.content(), jsonEquals("{ nearMisses: [] }"));
+    }
+
+    @Test
+    void singleRequestsAreNotFoundInADisabledRequestJournal() {
+      WireMockTestClient testClient = new WireMockTestClient(wireMockRule.getPort());
+
+      assertThat(testClient.get("/__admin/requests/" + UUID.randomUUID()).statusCode(), is(404));
+    }
+
+    @Test
+    void recordingIsStillRefusedAndLeavesNoProxyStubBehind() {
+      assertThrows(
+          RequestJournalDisabledException.class,
+          () -> wireMockRule.startRecording("http://localhost:1"));
+      assertThrows(RequestJournalDisabledException.class, () -> wireMockRule.snapshotRecord());
+
+      assertThat(wireMockRule.getStubMappings().size(), is(0));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+      "GET,/__admin/mappings/unmatched,",
+      "DELETE,/__admin/mappings/unmatched,",
+      "POST,/__admin/requests/remove,{}",
+      "POST,/__admin/requests/remove-by-metadata,{\"matchesJsonPath\":\"$.a\"}",
+      "POST,/__admin/recordings/snapshot,{}",
+      "POST,/__admin/recordings/start,{}"
+    })
+    void refusesWhatNeedsTheRequestJournalWithAClientError(String method, String url, String body) {
+      stubFor(get("/kept").willReturn(ok()));
+      WireMockTestClient testClient = new WireMockTestClient(wireMockRule.getPort());
+
+      WireMockResponse response =
+          method.equals("POST")
+              ? testClient.postJson(url, body)
+              : method.equals("DELETE") ? testClient.delete(url) : testClient.get(url);
+
+      assertThat(response.statusCode(), is(422));
+      assertThat(
+          response.content(),
+          jsonPartEquals(
+              "errors[0].title",
+              "The request journal is disabled, so no verification or request searching operations are available"));
+      assertThat(wireMockRule.getStubMappings().size(), is(1));
     }
   }
 

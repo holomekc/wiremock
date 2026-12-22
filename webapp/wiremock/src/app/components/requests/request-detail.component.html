@@ -1,0 +1,116 @@
+<wm-detail-head>
+  <div wmTitle class="wmRequestState">
+    @if (event(); as event) {
+      @if (event.isUnmatched()) {
+        <span class="wmBad"><fa-icon icon="circle-xmark"></fa-icon> No match</span>
+      } @else {
+        <span class="wmGood"
+          ><fa-icon icon="check"></fa-icon> {{ event.isPassThrough() ? "Passed through" : "Matched" }}</span
+        >
+      }
+      <span class="wmMute">{{ event.request.date }}</span>
+    }
+  </div>
+  <ng-container wmActions>
+    @if (event(); as event) {
+      <wm-seg label="View" [options]="views" [(value)]="view"></wm-seg>
+      <div ngbDropdown class="d-inline-block">
+        <button id="wmCopy" type="button" class="btn btn-secondary" ngbDropdownToggle>
+          <fa-icon icon="copy"></fa-icon> Copy
+        </button>
+        <div ngbDropdownMenu>
+          <button type="button" ngbDropdownItem (click)="copyCurl(event.request)">cURL</button>
+          <button type="button" ngbDropdownItem (click)="editCurl(event.request)">Edit cURL</button>
+          <button type="button" ngbDropdownItem (click)="copyRequest(event.request)">Request</button>
+          <button type="button" ngbDropdownItem [disabled]="!isSoap()" (click)="copySoap(event.request)">SOAP</button>
+        </div>
+      </div>
+      <button
+        id="wmCreateMapping"
+        type="button"
+        class="btn"
+        [class.btn-primary]="event.isUnmatched()"
+        [class.btn-secondary]="!event.isUnmatched()"
+        wmWriteAction
+        (click)="createMapping(event.request)">
+        Create mapping
+      </button>
+    }
+  </ng-container>
+</wm-detail-head>
+
+<!-- a new block per request, so it starts at the top and folded -->
+@for (event of event() ? [event()!] : []; track event.id) {
+  <div class="wmScroll">
+    @if (view() === "JSON") {
+      <wm-code-entry [code]="event.getCode()" language="json"></wm-code-entry>
+    } @else {
+      <div class="wmRequestLine">
+        <div class="wmUrl"><wm-method [value]="event.request.method"></wm-method> {{ event.request.url }}</div>
+        @if (event.stubMapping; as mapping) {
+          <div class="wmRequestMapping">
+            <span class="wmMute">Mapping</span>
+            @if (mappingGone()) {
+              {{ mapping.getTitle() }} <span class="wmBad">deleted</span>
+            } @else {
+              <a routerLink="/mappings" [queryParams]="{ active: mapping.uuid }">{{ mapping.getTitle() }}</a>
+            }
+          </div>
+        }
+      </div>
+
+      @if (event.isUnmatched()) {
+        <wm-near-misses [request]="event.request"></wm-near-misses>
+      }
+
+      <wm-band heading="Request" tone="request"></wm-band>
+      <div class="wmSection" id="wmRequest">
+        @for (fact of requestFacts(); track $index) {
+          <wm-fact [label]="fact.label" [value]="fact.value"></wm-fact>
+        }
+        @if (event.request.body) {
+          <wm-request-body [body]="event.request.body"></wm-request-body>
+        }
+      </div>
+
+      <wm-band heading="Response" tone="response">
+        <b class="wmMono" [class.wmGood]="event.response.status < 400" [class.wmBad]="event.response.status >= 400">{{
+          event.response.status
+        }}</b>
+        @if (event.timing?.totalTime !== undefined && event.timing?.totalTime !== null) {
+          <span class="wmMute" id="wmTiming">{{ event.timing!.totalTime }} ms</span>
+        }
+      </wm-band>
+      <div class="wmSection" id="wmResponse">
+        @if (event.response.fault) {
+          <wm-fact label="Fault" [value]="event.response.fault" tone="bad"></wm-fact>
+        }
+        @if (event.timing?.addedDelay) {
+          <wm-fact label="Delay" [value]="event.timing!.addedDelay + ' ms'"></wm-fact>
+        }
+        @for (fact of responseHeaders(); track $index) {
+          <wm-fact [label]="fact.label" [value]="fact.value"></wm-fact>
+        }
+        @if (event.responseDefinition.proxyBaseUrl; as target) {
+          <wm-fact label="Proxy" [value]="target"></wm-fact>
+        }
+        @if (event.getBodyFileName(); as file) {
+          <wm-fact label="Body file">
+            {{ file }}
+            <button
+              type="button"
+              class="btn btn-ghost"
+              title="Download"
+              [attr.aria-label]="'Download ' + file"
+              (click)="downloadBodyFile(file)">
+              <fa-icon icon="download"></fa-icon>
+            </button>
+          </wm-fact>
+        }
+        @if (event.response.body) {
+          <wm-request-body [body]="event.response.body"></wm-request-body>
+        }
+      </div>
+    }
+  </div>
+}

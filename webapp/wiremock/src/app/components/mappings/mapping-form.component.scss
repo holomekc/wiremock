@@ -1,0 +1,88 @@
+@import "../../../variables";
+
+.wmNameField {
+  flex: 0 1 auto !important;
+  max-width: 100%;
+}
+
+input.wmField {
+  font-family: var(--bs-font-monospace);
+  font-size: 13px;
+}
+
+.wmStatusField {
+  width: 60px;
+  font: 600 15px var(--bs-font-monospace) !important;
+}
+
+.wmNumber {
+  width: 90px;
+}
+
+.wmFileActions {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.wmId {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.wmFieldError {
+  border-bottom-color: var(--wm-bad);
+}
+
+.wmComplex {
+  flex: 1 1 260px;
+  min-width: 0;
+  padding: 3px 2px;
+  font: 13px/1.5 var(--bs-font-monospace);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.wmValues {
+  display: flex;
+  flex: 1 1 260px;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+
+  textarea.wmField {
+    flex: none;
+    width: 100%;
+  }
+}
+
+.wmMore {
+  max-width: 100%;
+  margin-left: -8px;
+  color: var(--wm-mute);
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.wmBodyEditor {
+  position: relative;
+  flex: 1 0 100%;
+  margin-right: -34px;
+}
+
+@include phone {
+  .wmValues,
+  .wmComplex {
+    flex-basis: 100%;
+  }
+
+  .wmNumber,
+  .wmStatusField {
+    font-size: 16px !important;
+  }
+
+  .wmMore,
+  .wmComplex {
+    min-height: 40px;
+  }
+}

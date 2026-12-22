@@ -1,93 +1,108 @@
-<div id="wmListView" class="wmHolyGrailBody">
-  @if (supportsTreeView && supportsListView) {
-    <div class="wmHolyGrailBody column mt-1">
-      <ul ngbNav #nav="ngbNav" [(activeId)]="activeTab" class="nav-tabs" [animation]="false">
-        <li [ngbNavItem]="0">
-          <a ngbNavLink class="wmNavLink">
-            <fa-icon icon="folder"></fa-icon>
-            Folder</a
-          >
-          <ng-template ngbNavContent>
-            <wm-tree-view
-              [items]="filteredItems"
-              [activeItem]="activeItem"
-              (activeItemChange)="onActiveItemChange($event)"></wm-tree-view>
-          </ng-template>
-        </li>
-        <li [ngbNavItem]="1">
-          <a ngbNavLink class="wmNavLink">
-            <fa-icon icon="list"></fa-icon>
-            List</a
-          >
-          <ng-template ngbNavContent>
-            <wm-list-view
-              [items]="filteredItems"
-              [activeItem]="activeItem"
-              (activeItemChange)="onActiveItemChange($event)"></wm-list-view>
-          </ng-template>
-        </li>
-      </ul>
-      <div id="wmTabContent" [ngbNavOutlet]="nav"></div>
+<section #listPane class="wmListPane" aria-label="List" [style.width.px]="pane.width()">
+  <div class="wmListHead">
+    <h1>{{ heading }}</h1>
+    <ng-container [ngTemplateOutlet]="listActions || null"></ng-container>
+    @if (listMenu) {
+      <div ngbDropdown class="d-inline-block" placement="bottom-end bottom-start">
+        <button
+          id="wmListMenu"
+          type="button"
+          class="btn btn-ghost wmNoCaret"
+          ngbDropdownToggle
+          title="More"
+          aria-label="More">
+          <fa-icon icon="ellipsis"></fa-icon>
+        </button>
+        <div ngbDropdownMenu>
+          @if (supportsTreeView && supportsListView) {
+            <button
+              id="wmShowFolders"
+              type="button"
+              ngbDropdownItem
+              role="menuitemcheckbox"
+              [attr.aria-checked]="folders"
+              (click)="folders = !folders">
+              <fa-icon icon="check" [class.invisible]="!folders"></fa-icon> Folders
+            </button>
+            <div class="dropdown-divider"></div>
+          }
+          <ng-container [ngTemplateOutlet]="listMenu"></ng-container>
+        </div>
+      </div>
+    }
+    <div class="wmSearch">
+      <fa-icon icon="search"></fa-icon>
+      <input
+        id="wmSearchInput"
+        type="text"
+        [formControl]="search"
+        placeholder="Search"
+        aria-label="Search"
+        autocomplete="off"
+        spellcheck="false" />
+      @if (searchClearVisible) {
+        <button id="wmSearchClear" type="button" aria-label="Clear search" (click)="clearSearch()">
+          <fa-icon icon="times"></fa-icon>
+        </button>
+      }
+      <button
+        id="wmMatchCase"
+        type="button"
+        title="Match case"
+        aria-label="Match case"
+        [attr.aria-pressed]="caseSensitiveSearchEnabled"
+        (click)="onCaseSensitiveChanged()">
+        Aa
+      </button>
     </div>
-  }
-  @if (!supportsListView) {
+    @if (listFilter) {
+      <div class="wmListFilter"><ng-container [ngTemplateOutlet]="listFilter"></ng-container></div>
+    }
+  </div>
+  @if (filteredItems && filteredItems.length === 0) {
+    <wm-empty [text]="lastSearch ? 'No results' : emptyText"></wm-empty>
+  } @else if (showTree()) {
     <wm-tree-view
       [items]="filteredItems"
-      [activeItem]="activeItem"
-      (activeItemChange)="onActiveItemChange($event)"></wm-tree-view>
-  }
-  @if (!supportsTreeView) {
+      [activeItem]="pendingItem ?? activeItem"
+      (activeItemChange)="choose($event)"
+      (itemOpen)="openDetail($event)"></wm-tree-view>
+  } @else {
     <wm-list-view
       [items]="filteredItems"
-      [activeItem]="activeItem"
-      (activeItemChange)="onActiveItemChange($event)"></wm-list-view>
+      [activeItem]="pendingItem ?? activeItem"
+      (activeItemChange)="choose($event)"
+      (itemOpen)="openDetail($event)"></wm-list-view>
   }
-</div>
+</section>
 
-<div id="wmLayoutContainer">
-  <div id="wmLayoutControlContainer" class="container-fluid">
-    <div class="input-group pt-2">
-      <span class="input-group-text">
-        <fa-icon icon="search" ngbTooltip="Search in all items"></fa-icon>
-      </span>
-      <!--<div class="wmFormGroup">-->
-      <div class="wmFormGroupMid">
-        <input
-          id="wmSearchInput"
-          type="text"
-          class="form-control"
-          [formControl]="search"
-          placeholder="Enter expression or text here." />
-        <fa-icon
-          id="wmSearchClear"
-          icon="times"
-          class="form-control-clear form-control-feedback"
-          [class.hidden]="!searchClearVisible"
-          (click)="clearSearch()"></fa-icon>
-      </div>
-      <!--</div>-->
-      <span id="wmCaseSensitiveSearchWrapper" class="input-group-text">
-        <div class="form-check">
-          <input
-            class="form-check-input"
-            type="checkbox"
-            value=""
-            id="wmCaseSensitiveSearch"
-            [checked]="caseSensitiveSearchEnabled"
-            (change)="onCaseSensitiveChanged()" />
-          <label class="form-check-label" for="wmCaseSensitiveSearch" ngbTooltip="case sensitive">
-            {{ caseSensitiveSearchEnabled ? "Ab" : "ab" }}
-          </label>
-        </div>
-      </span>
-    </div>
+<div
+  class="wmGrip"
+  role="separator"
+  tabindex="0"
+  aria-orientation="vertical"
+  aria-label="List width"
+  [attr.aria-valuemin]="Pane.MIN_WIDTH"
+  [attr.aria-valuemax]="Pane.MAX_WIDTH"
+  [attr.aria-valuenow]="pane.width()"
+  (pointerdown)="startDrag($event)"
+  (pointermove)="drag($event)"
+  (pointerup)="endDrag()"
+  (pointercancel)="endDrag()"
+  (keydown)="onGripKeydown($event)"
+  (dblclick)="setWidth(Pane.DEFAULT_WIDTH)"></div>
 
-    <div class="pt-2 pb-2">
-      <ng-container [ngTemplateOutlet]="actions" [ngTemplateOutletContext]="{ $implicit: activeItem }"></ng-container>
-    </div>
+<section #detailPane class="wmDetailPane" aria-label="Details" tabindex="-1">
+  @if (actions) {
+    <wm-detail-head>
+      <ng-container wmActions>
+        <ng-container [ngTemplateOutlet]="actions" [ngTemplateOutletContext]="{ $implicit: activeItem }"></ng-container>
+      </ng-container>
+    </wm-detail-head>
+  }
+  <div id="wmContent">
+    <ng-container
+      [ngTemplateOutlet]="content || null"
+      [ngTemplateOutletContext]="{ $implicit: activeItem }"></ng-container>
   </div>
-
-  <div id="wmContent" class="wmHolyGrailBody">
-    <ng-container [ngTemplateOutlet]="content" [ngTemplateOutletContext]="{ $implicit: activeItem }"></ng-container>
-  </div>
-</div>
+</section>

@@ -1,6 +1,7 @@
 import { Item } from "./item";
 import { UtilService } from "../../services/util.service";
 import { Proxy } from "./proxy";
+import { ItemSummary } from "./item-summary";
 import { format, Locale } from "date-fns";
 import { enUS, de } from "date-fns/locale";
 
@@ -37,11 +38,22 @@ export class LoggedRequest extends Proxy implements Item {
   }
 
   getSubtitle(): string {
-    let soap;
-    if (UtilService.isDefined(this.body) && (soap = UtilService.getSoapMethodRegex().exec(this.body))) {
-      return soap[2];
-    }
-    return "method=" + this.method;
+    return this.getSoapMethod() ?? "method=" + this.method;
+  }
+
+  getSummary(): ItemSummary {
+    return {
+      method: this.method,
+      url: this.url,
+      wrap: true,
+      noMatch: true,
+      note: this.getSoapMethod(),
+      time: format(this.loggedDate, "HH:mm:ss"),
+    };
+  }
+
+  private getSoapMethod(): string | undefined {
+    return UtilService.isDefined(this.body) ? UtilService.getSoapMethodRegex().exec(this.body)?.[2] : undefined;
   }
 
   getId(): string {

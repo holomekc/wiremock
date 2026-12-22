@@ -52,6 +52,7 @@ public class AdminSessionAuth {
   private final RateLimiter mfaUserLimiter;
   private final PendingLogins pendingLogins;
   private final TotpService totp;
+  private final PasskeyService passkeys;
   private final AdminAccessPolicy policy = new AdminAccessPolicy();
   private final List<LoginMethod> loginMethods;
 
@@ -74,6 +75,7 @@ public class AdminSessionAuth {
     this.totp =
         new TotpService(
             store, new SecretBox(authDir.resolve(SecretBox.KEY_FILE)), hasher, clock, notifier);
+    this.passkeys = new PasskeyService(store, clock);
     this.loginMethods = List.of(new PasswordLoginMethod(store));
   }
 
@@ -141,6 +143,24 @@ public class AdminSessionAuth {
     return request.getClientIp();
   }
 
+  /**
+   * The site as the browser sees it, for passkeys; with a trusted proxy the last {@code
+   * X-Forwarded-Host} entry. Empty for IP addresses, which can't have passkeys.
+   */
+  Optional<RelyingParty> relyingParty(Request request) {
+    String host = request.getHeader("Host");
+    if (host == null) {
+      // HTTP/2
+      host = request.getHost() + ":" + request.getPort();
+    }
+    String forwarded = request.getHeader("X-Forwarded-Host");
+    if (settings.isTrustProxy() && forwarded != null && !forwarded.isBlank()) {
+      String[] hops = forwarded.split(",");
+      host = hops[hops.length - 1];
+    }
+    return RelyingParty.of(host, settings.getCorsOrigins());
+  }
+
   public String sessionCookie(Session session, boolean secure) {
     return COOKIE_NAME
         + "="
@@ -161,6 +181,13 @@ public class AdminSessionAuth {
 
   public void auditFailure(String event, String user, String ip) {
     notifier.error(auditLine(event, user, ip));
+  }
+
+  /**
+   * @param reason a fixed text, never input of the caller
+   */
+  void auditFailure(String event, String user, String ip, String reason) {
+    notifier.error(auditLine(event, user, ip) + " reason=\"" + reason + "\"");
   }
 
   private static String auditLine(String event, String user, String ip) {
@@ -216,6 +243,10 @@ public class AdminSessionAuth {
 
   public TotpService totp() {
     return totp;
+  }
+
+  PasskeyService passkeys() {
+    return passkeys;
   }
 
   public AdminAccessPolicy policy() {

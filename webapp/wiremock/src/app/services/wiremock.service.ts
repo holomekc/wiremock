@@ -1,15 +1,17 @@
 import { Injectable } from "@angular/core";
 import { environment } from "../../environments/environment";
-import { HttpClient, HttpEvent, HttpHeaders, HttpParams, HttpRequest } from "@angular/common/http";
+import { HttpClient, HttpErrorResponse, HttpEvent, HttpHeaders, HttpParams, HttpRequest } from "@angular/common/http";
+import { parseJson } from "../model/json-number";
+import { parse } from "../model/stub-form/json-tree";
 import { RecordSpec } from "../model/wiremock/record-spec";
+import { throwError } from "rxjs";
 import { Observable } from "rxjs/internal/Observable";
-import { map, retry, switchMap, tap } from "rxjs/operators";
+import { catchError, map, retry, switchMap, tap } from "rxjs/operators";
 import { ResponseDefinition } from "../model/wiremock/response-definition";
 import { ListStubMappingsResult } from "../model/wiremock/list-stub-mappings-result";
 import { UtilService } from "./util.service";
 import { StubMapping } from "../model/wiremock/stub-mapping";
 import { timer } from "rxjs/internal/observable/timer";
-import { FindRequestResult } from "../model/wiremock/find-request-result";
 import { GetServeEventsResult } from "../model/wiremock/get-serve-events-result";
 import { SnapshotRecordResult } from "../model/wiremock/snapshot-record-result";
 import { ProxyConfig } from "../model/wiremock/proxy-config";
@@ -34,6 +36,14 @@ export class WiremockService {
     return environment.url + path;
   }
 
+  private static filePath(name: string): string {
+    return "files/" + name.split("/").map(encodeURIComponent).join("/");
+  }
+
+  private static scenarioPath(name: string): string {
+    return `scenarios/${encodeURIComponent(name)}/state`;
+  }
+
   private static mapBody(body: any): string | null {
     if (body === null || typeof body === "undefined") {
       return null;
@@ -48,12 +58,12 @@ export class WiremockService {
   }
 
   getMappings(): Observable<ListStubMappingsResult> {
-    return this.defaultPipe(this.http.get<ListStubMappingsResult>(WiremockService.getUrl("mappings")));
+    return this.defaultPipe(this.requestJson<ListStubMappingsResult>("GET", "mappings"));
   }
 
   /** Raw single mapping. No retry: a missing mapping is an answer, not a hiccup. */
   getMapping(id: string): Observable<StubMapping> {
-    return this.http.get<StubMapping>(WiremockService.getUrl("mappings/" + id));
+    return this.requestJson("GET", "mappings/" + id);
   }
 
   saveMappings(): Observable<ResponseDefinition> {
@@ -70,14 +80,14 @@ export class WiremockService {
 
   saveMapping(id: string, mapping: string): Observable<StubMapping> {
     return this.defaultPipe(
-      this.http.put<StubMapping>(WiremockService.getUrl("mappings/" + id), WiremockService.mapBody(mapping))
+      this.requestJson<StubMapping>("PUT", "mappings/" + id, WiremockService.mapBody(mapping))
     ).pipe(map(editedMapping => new StubMapping().deserialize(editedMapping)));
   }
 
   saveNewMapping(mapping: string): Observable<StubMapping> {
-    return this.defaultPipe(
-      this.http.post<StubMapping>(WiremockService.getUrl("mappings"), WiremockService.mapBody(mapping))
-    ).pipe(map(newMapping => new StubMapping().deserialize(newMapping)));
+    return this.defaultPipe(this.requestJson<StubMapping>("POST", "mappings", WiremockService.mapBody(mapping))).pipe(
+      map(newMapping => new StubMapping().deserialize(newMapping))
+    );
   }
 
   /**
@@ -85,7 +95,7 @@ export class WiremockService {
    * from the server, as they are. Emits the number of exported mappings.
    */
   downloadMappings(scope: string, ids?: string[]): Observable<number> {
-    return this.defaultPipe(this.http.get<{ mappings: any[] }>(WiremockService.getUrl("mappings"))).pipe(
+    return this.defaultPipe(this.requestJson<{ mappings: any[] }>("GET", "mappings")).pipe(
       map(result => {
         const body = MappingTransfer.exportBody(result.mappings ?? [], ids);
         UtilService.downloadFileContent(MappingTransfer.exportFileName(scope), JSON.stringify(body, null, 2));
@@ -115,42 +125,37 @@ export class WiremockService {
     return this.defaultPipe(this.http.post<ResponseDefinition>(WiremockService.getUrl("scenarios/reset"), null));
   }
 
+  /** Back to its first state. No body tells the server to reset. */
+  resetScenario(scenario: string): Observable<ResponseDefinition> {
+    return this.defaultPipe(
+      this.http.put<ResponseDefinition>(WiremockService.getUrl(WiremockService.scenarioPath(scenario)), null)
+    );
+  }
+
   setScenario(scenario: string, state: string): Observable<ResponseDefinition> {
     return this.defaultPipe(
       this.http.put<ResponseDefinition>(
-        WiremockService.getUrl(`scenarios/${scenario}/state`),
+        WiremockService.getUrl(WiremockService.scenarioPath(scenario)),
         WiremockService.mapBody({ state })
       )
     );
   }
 
-  /** Newest serve events first, at most limit of them, only those logged after since. Without limit the whole journal. */
-  getRequests(limit?: number, since?: Date): Observable<GetServeEventsResult> {
+  /**
+   * Newest serve events first, at most limit of them, only those logged after since. Without limit the whole journal.
+   */
+  getRequests(limit?: number, since?: Date, onlyUnmatched = false): Observable<GetServeEventsResult> {
+    const params = WiremockService.limitParams(limit, since);
     return this.defaultPipe(
       this.http.get<GetServeEventsResult>(WiremockService.getUrl("requests"), {
-        params: WiremockService.limitParams(limit, since),
+        params: onlyUnmatched ? params.set("unmatched", "true") : params,
       })
     );
   }
 
-  /** Newest unmatched requests first, at most limit of them, only those logged after since. Without limit all of them. */
-  getUnmatched(limit?: number, since?: Date): Observable<FindRequestResult> {
-    return this.defaultPipe(
-      this.http.get<GetServeEventsResult>(WiremockService.getUrl("requests"), {
-        params: WiremockService.limitParams(limit, since).set("unmatched", "true"),
-      })
-    ).pipe(
-      map(result => {
-        const unmatched = <FindRequestResult>{
-          requests: result.requests.map(event => WiremockService.withServeEventId(event)),
-          requestJournalDisabled: result.requestJournalDisabled,
-        };
-        if (result.meta) {
-          unmatched.meta = result.meta;
-        }
-        return unmatched;
-      })
-    );
+  /** Raw single serve event. No retry: a missing one is an answer, not a hiccup. */
+  getRequest(id: string): Observable<ServeEvent> {
+    return this.http.get<ServeEvent>(WiremockService.getUrl("requests/" + encodeURIComponent(id)));
   }
 
   /** Stubs closest to a logged request, nearest first. */
@@ -171,17 +176,12 @@ export class WiremockService {
       multiparts: request.multiparts,
     };
     return this.defaultPipe(
-      this.http.post<{ nearMisses: NearMiss[] }>(
-        WiremockService.getUrl("near-misses/request"),
+      this.requestJson<{ nearMisses: NearMiss[] }>(
+        "POST",
+        "near-misses/request",
         WiremockService.mapBody(journalRequest)
       )
     ).pipe(map(result => result.nearMisses));
-  }
-
-  /** A logged request has no id in JSON. Its serve event's id keeps it selected when the journal reloads. */
-  private static withServeEventId(event: ServeEvent): LoggedRequest {
-    Object.defineProperty(event.request, "id", { value: event.id, enumerable: false, configurable: true });
-    return event.request;
   }
 
   private static limitParams(limit?: number, since?: Date): HttpParams {
@@ -242,6 +242,11 @@ export class WiremockService {
     return this.defaultPipe(this.http.get<ProxyConfig>(WiremockService.getUrl("proxy")));
   }
 
+  /** Number of all unmatched requests in the journal. */
+  getUnmatchedCount(): Observable<number> {
+    return this.getRequests(1, undefined, true).pipe(map(result => result.meta?.total ?? result.requests.length));
+  }
+
   enableProxy(uuid: string): Observable<any> {
     return this.defaultPipe(this.http.put<any>(WiremockService.getUrl("proxy/" + uuid), null));
   }
@@ -257,11 +262,20 @@ export class WiremockService {
   }
 
   getFile(fileName: string): Observable<string> {
-    return this.defaultPipe(this.http.get(WiremockService.getUrl("files/" + fileName), { responseType: "text" }));
+    return this.defaultPipe(
+      this.http.get(WiremockService.getUrl(WiremockService.filePath(fileName)), { responseType: "text" })
+    );
+  }
+
+  /** The bytes of a file, also for binary files. */
+  getFileData(fileName: string): Observable<Blob> {
+    return this.defaultPipe(
+      this.http.get(WiremockService.getUrl(WiremockService.filePath(fileName)), { responseType: "blob" })
+    );
   }
 
   downloadFile(fileName: string): Observable<Blob> {
-    return this.defaultPipe(this.http.get(WiremockService.getUrl("files/" + fileName), { responseType: "blob" })).pipe(
+    return this.getFileData(fileName).pipe(
       tap(body => {
         UtilService.downloadFileContent(fileName, body);
       })
@@ -272,14 +286,14 @@ export class WiremockService {
     return this.defaultPipe(
       this.fileToByteArray(file).pipe(
         switchMap(data => {
-          return this.http.put<any>(WiremockService.getUrl("files/" + fileName || file.name), data);
+          return this.http.put<any>(WiremockService.getUrl(WiremockService.filePath(fileName || file.name)), data);
         })
       )
     );
   }
 
   uploadFileByData(data: any, fileName: string): Observable<any> {
-    return this.defaultPipe(this.http.put<any>(WiremockService.getUrl("files/" + fileName), data));
+    return this.defaultPipe(this.http.put<any>(WiremockService.getUrl(WiremockService.filePath(fileName)), data));
   }
 
   private fileToByteArray(file: File): Observable<any> {
@@ -287,7 +301,7 @@ export class WiremockService {
   }
 
   deleteFile(fileName: string): Observable<void> {
-    return this.defaultPipe(this.http.delete<any>(WiremockService.getUrl("files/" + fileName)));
+    return this.defaultPipe(this.http.delete<any>(WiremockService.getUrl(WiremockService.filePath(fileName))));
   }
 
   test(
@@ -305,6 +319,25 @@ export class WiremockService {
       reportProgress: true,
     });
     return this.http.request(request);
+  }
+
+  /** For JSON of users. Its numbers stay as they are written. */
+  private requestJson<T>(method: string, path: string, body?: string | null): Observable<T> {
+    return this.http.request(method, WiremockService.getUrl(path), { body, responseType: "text" }).pipe(
+      map(parseJson),
+      catchError(err => throwError(() => WiremockService.withJson(err)))
+    );
+  }
+
+  /** The error as if JSON was requested. */
+  private static withJson(err: unknown): unknown {
+    if (err instanceof HttpErrorResponse && typeof err.error === "string") {
+      const result = parse(err.error);
+      return "error" in result
+        ? err
+        : new HttpErrorResponse({ ...err, url: err.url ?? undefined, error: result.value });
+    }
+    return err;
   }
 
   private defaultPipe<T>(observable: Observable<T>) {

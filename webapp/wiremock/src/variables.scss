@@ -1,12 +1,35 @@
-$primary: #f58e00 !default;
-//$secondary: #ced4da !default;
-$info: #17a2b8 !default;
+// The colours of both themes are CSS custom properties in theme.scss. Here only what Bootstrap needs at compile time.
+$primary: #03719b !default;
+$info: #03668c !default;
+$success: #1c6b35 !default;
+$danger: #b02525 !default;
 $component-active-color: white !default;
-$navbar-dark-active-color: $primary !default;
-$navbar-light-active-color: $primary !default;
 $spacer: 1.5rem;
+
+$font-family-sans-serif:
+  "Segoe UI",
+  system-ui,
+  -apple-system,
+  Roboto,
+  sans-serif !default;
+$font-family-monospace: Consolas, ui-monospace, "SF Mono", Menlo, monospace !default;
+$font-size-base: 0.875rem !default;
+$line-height-base: 1.45 !default;
+$btn-padding-y: 0.3125rem !default;
+$btn-padding-x: 0.6875rem !default;
+$dropdown-item-padding-y: 0.4375rem !default;
+$dropdown-item-padding-x: 0.625rem !default;
+$tooltip-font-size: 0.8125rem !default;
 
 @import "bootstrap/scss/functions";
 @import "bootstrap/scss/mixins";
 @import "bootstrap/scss/variables";
 @import "bootstrap/scss/variables-dark";
+
+/// Below this width the app uses the phone layout: bottom navigation, list or detail.
+/// Keep in sync with PHONE_QUERY in app/ui/pane.service.ts.
+@mixin phone {
+  @media (max-width: 699.98px) {
+    @content;
+  }
+}

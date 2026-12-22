@@ -1,48 +1,45 @@
-<h5 class="mb-3">Two-factor login</h5>
 @if (recoveryCodes) {
-  <div id="wmTotpRecoveryCodes">
-    <div class="alert alert-warning py-2">
-      Two-factor login is on. Save these recovery codes now, they are shown only once. Each code works once if you lose
-      access to your authenticator app.
-    </div>
-    <ul class="list-unstyled font-monospace mb-3">
+  <div id="wmTotpRecoveryCodes" class="wmForm">
+    <b>Recovery codes</b>
+    <span role="status">Two-factor is on. Save these codes, they are shown only once.</span>
+    <ul class="wmCodes wmMono user-select-all">
       @for (recoveryCode of recoveryCodes; track recoveryCode) {
         <li>{{ recoveryCode }}</li>
       }
     </ul>
-    <div class="d-flex flex-wrap gap-2">
-      <button type="button" class="btn btn-sm btn-outline-secondary" (click)="copyRecoveryCodes()">
+    <ng-container [ngTemplateOutlet]="errorText"></ng-container>
+    <div class="wmButtons">
+      <button id="wmTotpCopyCodes" type="button" class="btn btn-secondary" (click)="copyRecoveryCodes()">
         {{ copied ? "Copied" : "Copy" }}
       </button>
-      <button type="button" class="btn btn-sm btn-outline-secondary" (click)="downloadRecoveryCodes()">Download</button>
-      <button type="button" class="btn btn-sm btn-primary" (click)="finishRecoveryCodes()">I saved them</button>
+      <button type="button" class="btn btn-secondary" (click)="downloadRecoveryCodes()">Download</button>
+      <button type="button" class="btn btn-primary" (click)="finishRecoveryCodes()">Done</button>
     </div>
   </div>
 } @else if (setup) {
-  <form id="wmTotpSetup" class="row g-3" #setupForm="ngForm" (ngSubmit)="enable()">
-    <div class="col-12">
-      Add WireMock to your authenticator app by entering the key below, or by opening the link on the device with the
-      app. Then enter the code the app shows.
+  <form id="wmTotpSetup" class="wmForm" ngNativeValidate (ngSubmit)="enable()">
+    <b>Scan with your authenticator app</b>
+    <svg
+      id="wmTotpQr"
+      class="wmQr"
+      role="img"
+      aria-label="QR code"
+      shape-rendering="crispEdges"
+      [attr.viewBox]="qr?.viewBox">
+      <path [attr.d]="qr?.path" />
+    </svg>
+    <span class="wmMute">{{ setup.issuer }}, {{ setup.account }}, 6 digits, 30 s</span>
+    <code id="wmTotpSecret" class="user-select-all">{{ groupedSecret }}</code>
+    <div class="wmButtons">
+      <button id="wmTotpCopySecret" type="button" class="btn btn-secondary" (click)="copySecret()">
+        {{ copied ? "Copied" : "Copy key" }}
+      </button>
+      <a id="wmTotpUri" class="btn btn-secondary d-inline-flex align-items-center" [href]="setup.otpauthUri"
+        >Open in app</a
+      >
     </div>
-    <div class="col-12">
-      <label for="wmTotpSecret" class="form-label">Key</label>
-      <div id="wmTotpSecret" class="form-control font-monospace user-select-all">{{ groupedSecret }}</div>
-      <div class="form-text">
-        Time-based, 6 digits, 30 seconds (account {{ setup.account }}, issuer {{ setup.issuer }})
-      </div>
-    </div>
-    <div class="col-12">
-      <label for="wmTotpUri" class="form-label">Link (otpauth)</label>
-      <input
-        type="text"
-        class="form-control form-control-sm font-monospace"
-        id="wmTotpUri"
-        name="otpauthUri"
-        readonly
-        [value]="setup.otpauthUri" />
-    </div>
-    <div class="col-12">
-      <label for="wmTotpCode" class="form-label">Code from the app</label>
+    <label>
+      6-digit code
       <input
         type="text"
         class="form-control"
@@ -53,67 +50,70 @@
         maxlength="7"
         [(ngModel)]="code"
         required />
-    </div>
-    @if (error) {
-      <div class="col-12">
-        <div class="alert alert-danger py-2 mb-0 wm-totp-error">{{ error }}</div>
-      </div>
-    }
-    <div class="col-12 d-flex gap-2">
-      <button type="submit" class="btn btn-primary" [disabled]="setupForm.invalid || busy">Turn on</button>
+    </label>
+    <ng-container [ngTemplateOutlet]="errorText"></ng-container>
+    <div class="wmButtons">
+      <button type="submit" class="btn btn-primary" [disabled]="busy">Turn on</button>
       <button type="button" class="btn btn-secondary" (click)="cancelSetup()">Cancel</button>
     </div>
   </form>
-} @else if (enabled) {
-  <form id="wmTotpDisable" class="row g-3" #disableForm="ngForm" (ngSubmit)="disable()">
-    <div class="col-12">
-      Two-factor login is <strong>on</strong>.
-      @if (recoveryCodesLeft !== null) {
-        {{ recoveryCodesLeft }} recovery codes left.
+} @else {
+  <div class="wmLine">
+    <div>
+      Authenticator app
+      @if (enabled) {
+        <div class="wmGood">On</div>
+        @if (recoveryCodesLeft !== null) {
+          <div [id]="fewRecoveryCodes ? 'wmTotpFewCodes' : ''" [class]="fewRecoveryCodes ? 'wmBad' : 'wmMute'">
+            {{ recoveryCodesLeft }} recovery codes left
+          </div>
+        }
+      } @else {
+        <div class="wmMute">Off</div>
       }
     </div>
-    @if (fewRecoveryCodes) {
-      <div class="col-12">
-        <div id="wmTotpFewCodes" class="alert alert-warning py-2 mb-0">
-          Only a few recovery codes are left. Turn two-factor login off and on again for new ones.
-        </div>
-      </div>
-    }
-    <div class="col-12">
-      <label for="wmTotpPassword" class="form-label">Password, to turn it off</label>
-      <input
-        type="password"
-        class="form-control"
-        id="wmTotpPassword"
-        name="password"
-        autocomplete="current-password"
-        [(ngModel)]="password"
-        required />
-    </div>
-    @if (error) {
-      <div class="col-12">
-        <div class="alert alert-danger py-2 mb-0 wm-totp-error">{{ error }}</div>
-      </div>
-    }
-    <div class="col-12">
-      <button type="submit" class="btn btn-outline-danger" [disabled]="disableForm.invalid || busy">Turn off</button>
-    </div>
-  </form>
-} @else {
-  <div class="row g-3">
-    <div class="col-12">
-      Two-factor login is <strong>off</strong>. When on, logging in needs a code from an authenticator app in addition
-      to the password.
-    </div>
-    @if (error) {
-      <div class="col-12">
-        <div class="alert alert-danger py-2 mb-0 wm-totp-error">{{ error }}</div>
-      </div>
-    }
-    <div class="col-12">
-      <button id="wmTotpStart" type="button" class="btn btn-primary" [disabled]="busy" (click)="startSetup()">
+    @if (!enabled) {
+      <button id="wmTotpStart" type="button" class="btn btn-secondary" [disabled]="busy" (click)="startSetup()">
         Set up
       </button>
-    </div>
+    } @else if (!confirming) {
+      <div class="wmButtons">
+        <button id="wmTotpNewCodes" type="button" class="btn btn-secondary" (click)="confirm('codes')">
+          New recovery codes
+        </button>
+        <button id="wmTotpOff" type="button" class="btn btn-secondary" (click)="confirm('off')">Turn off</button>
+      </div>
+    }
   </div>
+  @if (enabled && confirming) {
+    <form id="wmTotpDisable" class="wmForm" ngNativeValidate (ngSubmit)="submitPassword()">
+      <input type="text" autocomplete="username" hidden readonly [value]="loginService.state.user ?? ''" />
+      <label>
+        Password
+        <input
+          type="password"
+          class="form-control"
+          id="wmTotpPassword"
+          name="password"
+          autocomplete="current-password"
+          [(ngModel)]="password"
+          required />
+      </label>
+      <ng-container [ngTemplateOutlet]="errorText"></ng-container>
+      <div class="wmButtons">
+        <button type="submit" class="btn btn-primary" [disabled]="busy">
+          {{ confirming === "codes" ? "New recovery codes" : "Turn off" }}
+        </button>
+        <button type="button" class="btn btn-secondary" (click)="cancelConfirm()">Cancel</button>
+      </div>
+    </form>
+  } @else {
+    <ng-container [ngTemplateOutlet]="errorText"></ng-container>
+  }
 }
+
+<ng-template #errorText>
+  @if (error) {
+    <p role="alert" class="wmBad wm-totp-error">{{ error }}</p>
+  }
+</ng-template>

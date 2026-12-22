@@ -1,4 +1,4 @@
-import { PASSWORD_MIN_LENGTH } from "./login.service";
+import { PASSWORD_MIN_LENGTH, USERNAME_PATTERN } from "./login.service";
 
 /** @return why the new password is not acceptable or null if it is fine */
 export const passwordProblem = (password: string, repeat: string): string | null => {
@@ -10,3 +10,7 @@ export const passwordProblem = (password: string, repeat: string): string | null
   }
   return null;
 };
+
+/** @return why the user name is not acceptable or null if it is fine */
+export const usernameProblem = (username: string): string | null =>
+  new RegExp(USERNAME_PATTERN).test(username) ? null : "Only letters, digits and . _ @ - (max. 64).";

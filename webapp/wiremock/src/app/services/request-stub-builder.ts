@@ -1,10 +1,6 @@
 import { LoggedRequest } from "../model/wiremock/logged-request";
+import { parseJson } from "../model/json-number";
 import { UtilService } from "./util.service";
-
-export interface RequestStubOptions {
-  /** Match a JSON body with equalToJson. Other bodies are never matched. */
-  includeJsonBody?: boolean;
-}
 
 /** Plain JSON of a stub mapping, as the admin API takes it. */
 export interface StubMappingJson {
@@ -15,15 +11,17 @@ export interface StubMappingJson {
     bodyPatterns?: any[];
   };
   response: { status: number; body?: string; headers?: { [key: string]: string } };
+  persistent: boolean;
 }
 
 /** Builds stub mappings from journal requests as objects, so JSON.stringify does the escaping. */
 export class RequestStubBuilder {
-  /** Method, exact url path and every query parameter with equalTo. Answers 200 without a body. */
-  static stubFor(request: LoggedRequest, options: RequestStubOptions = {}): StubMappingJson {
+  /** Method, exact url path, every query parameter and the body. Answers 200 without a body and stays after a restart. */
+  static stubFor(request: LoggedRequest): StubMappingJson {
     const stub: StubMappingJson = {
       request: { method: request.method, urlPath: request.url.split("?")[0] },
       response: { status: 200 },
+      persistent: true,
     };
 
     const queryParameters = RequestStubBuilder.queryParametersOf(request);
@@ -31,11 +29,9 @@ export class RequestStubBuilder {
       stub.request.queryParameters = queryParameters;
     }
 
-    if (options.includeJsonBody) {
-      const json = RequestStubBuilder.parseJsonBody(request);
-      if (json !== undefined) {
-        stub.request.bodyPatterns = [{ equalToJson: json }];
-      }
+    const body = RequestStubBuilder.bodyPatternOf(request);
+    if (body) {
+      stub.request.bodyPatterns = [body];
     }
 
     return stub;
@@ -68,22 +64,47 @@ export class RequestStubBuilder {
     return stub;
   }
 
-  /** The body is a JSON object or array. */
-  static isJsonBody(request: LoggedRequest): boolean {
-    return RequestStubBuilder.parseJsonBody(request) !== undefined;
-  }
-
   static toJson(stub: StubMappingJson): string {
     return JSON.stringify(stub, null, 2);
   }
 
-  private static parseJsonBody(request: LoggedRequest): object | undefined {
-    if (!request.body) {
+  /** How the body is compared: by its meaning if it is JSON or XML, otherwise as it is. */
+  private static bodyPatternOf(request: LoggedRequest): object | undefined {
+    const { body, bodyAsBase64 } = request;
+    // the boundary of a multipart body is another one in every request
+    if (!body || RequestStubBuilder.contentTypeOf(request).startsWith("multipart/")) {
+      return undefined;
+    }
+    // bytes that are no text got lost in body
+    if (body.includes("\uFFFD") && bodyAsBase64) {
+      return { binaryEqualTo: bodyAsBase64 };
+    }
+    const json = RequestStubBuilder.parseJsonBody(body);
+    if (json !== undefined) {
+      return { equalToJson: json };
+    }
+    return RequestStubBuilder.isXml(body) ? { equalToXml: body } : { equalTo: body };
+  }
+
+  private static contentTypeOf(request: LoggedRequest): string {
+    const headers: Record<string, unknown> = request.headers ?? {};
+    const name = Object.keys(headers).find(key => key.toLowerCase() === "content-type");
+    return name ? String(headers[name]).toLowerCase() : "";
+  }
+
+  private static isXml(body: string): boolean {
+    return (
+      body.trimStart().startsWith("<") &&
+      !new DOMParser().parseFromString(body, "application/xml").querySelector("parsererror")
+    );
+  }
+
+  private static parseJsonBody(body: string): object | undefined {
+    if (!/^\s*[[{]/.test(body)) {
       return undefined;
     }
     try {
-      const json = JSON.parse(request.body);
-      return json !== null && typeof json === "object" ? json : undefined;
+      return parseJson(body);
     } catch {
       return undefined;
     }

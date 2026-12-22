@@ -1,15 +1,49 @@
-.wmJournalFilterStatus {
-  width: 9rem;
+@import "../../../variables";
+
+:host {
+  display: block;
+  padding: 4px 0;
 }
 
-.wmJournalFilterSince {
-  width: auto;
+.wmFilterRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  min-height: 34px;
+
+  > span {
+    flex: none;
+    width: 52px;
+  }
+
+  > input[type="text"] {
+    flex: 1 1 120px;
+  }
 }
 
-.wmJournalFilterCustomSince {
-  width: auto;
+.wmMethods {
+  max-width: 100%;
+  padding-left: 2px;
+  text-align: left;
+  white-space: normal;
 }
 
-.wmJournalFilterUrlGroup {
-  width: 16rem;
+.wmJournalFilterUrl.is-invalid {
+  border-bottom-color: var(--wm-bad);
+}
+
+.wmJournalFilterRegex.wmOn {
+  background: var(--wm-band);
+  font-weight: 600;
+}
+
+.wmJournalFilterReset {
+  padding-left: 0;
+}
+
+@include phone {
+  .wmFilterRow {
+    min-height: 44px;
+  }
 }

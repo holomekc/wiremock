@@ -1,0 +1,73 @@
+@import "../../../variables";
+
+// Shared by the login, setup, account and user pages
+
+// Page without the navigation: the form in the middle
+.wmAuth {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  padding: 20px;
+  overflow: auto;
+
+  > .wmForm {
+    width: 100%;
+  }
+
+  .wmTitle {
+    font-size: 21px;
+  }
+}
+
+.wmForm {
+  display: grid;
+  gap: 12px;
+  max-width: 340px;
+  padding: 10px 0;
+
+  > * {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  > label {
+    display: grid;
+    gap: 4px;
+  }
+
+  > .btn {
+    min-height: 38px;
+    justify-content: center;
+  }
+}
+
+.wmButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+// Text on the left, controls on the right
+.wmLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--wm-line);
+
+  > :first-child {
+    flex: 1 1 170px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+@include phone {
+  .wmForm > .btn {
+    min-height: 40px;
+  }
+}

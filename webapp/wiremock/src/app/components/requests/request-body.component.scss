@@ -1,0 +1,16 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.wmBody {
+  margin: 8px 0 0;
+  overflow: visible;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+
+  code {
+    padding: 8px 10px !important;
+    overflow: visible;
+  }
+}

@@ -1,8 +1,83 @@
+@import "../../../variables";
+
 :host {
   display: flex;
   flex: 1;
+  min-width: 0;
 }
 
-#wmScenarioSection {
-  float: right;
+.wmState {
+  display: grid;
+  grid-template-columns: 17px minmax(0, 1fr) auto;
+  gap: 3px 10px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--wm-line);
+
+  &:last-child {
+    border-bottom: 0;
+  }
+
+  input {
+    width: 17px;
+    height: 17px;
+    margin: 2px 0 0;
+    accent-color: var(--wm-accent);
+  }
+}
+
+.wmStateName {
+  grid-column: 2;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.wmStateNow {
+  color: var(--wm-accent);
+  font-weight: 600;
+}
+
+.wmTransition {
+  grid-column: 2 / -1;
+  padding: 3px 0;
+  color: var(--wm-mute);
+  overflow-wrap: anywhere;
+
+  a {
+    display: block;
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  wm-method {
+    margin-right: 6px;
+  }
+}
+
+.wmStubName {
+  display: block;
+}
+
+@include phone {
+  .wmState {
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+  }
+
+  .wmState input {
+    width: 24px;
+    height: 24px;
+    margin: 0;
+  }
+
+  .wmStateName,
+  .wmStateNow {
+    padding-top: 2px;
+  }
+
+  .wmTransition a {
+    min-height: 40px;
+    padding: 9px 0;
+  }
 }

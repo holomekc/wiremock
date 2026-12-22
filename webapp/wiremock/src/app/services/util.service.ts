@@ -387,14 +387,4 @@ export class UtilService {
   public static editorWriteOptions(): CodeEditorOptions {
     return editorOptions(false);
   }
-
-  /** @deprecated use {@link editorReadOnlyOptions}; kept until mappings.component.ts switches over. */
-  public static aceReadOnlyOptions(): CodeEditorOptions {
-    return UtilService.editorReadOnlyOptions();
-  }
-
-  /** @deprecated use {@link editorWriteOptions}; kept until mappings.component.ts switches over. */
-  public static aceWriteOptions(): CodeEditorOptions {
-    return UtilService.editorWriteOptions();
-  }
 }

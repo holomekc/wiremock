@@ -1,9 +1,10 @@
 import {
   AfterViewChecked,
+  ChangeDetectorRef,
   Component,
   ElementRef,
   EventEmitter,
-  HostBinding,
+  inject,
   Input,
   OnChanges,
   Output,
@@ -14,9 +15,17 @@ import {
   ChangeDetectionStrategy,
 } from "@angular/core";
 import { Item } from "../../model/wiremock/item";
+import { flagsOf, ItemFlags, ItemSummary, summaryOf } from "../../model/wiremock/item-summary";
+import { RowCursor } from "../../ui/row-cursor";
 import { UtilService } from "../../services/util.service";
-import { WiremockService } from "../../services/wiremock.service";
+import { ProxySwitchService } from "../../services/proxy-switch.service";
 import { MessageService } from "../message/message.service";
+
+interface ListRow {
+  item: Item;
+  summary: ItemSummary;
+  flags: ItemFlags;
+}
 
 @Component({
   selector: "wm-list-view",
@@ -26,12 +35,13 @@ import { MessageService } from "../message/message.service";
   standalone: false,
 })
 export class ListViewComponent implements OnChanges, AfterViewChecked {
-  @HostBinding("class") classes = "wmHolyGrailBody column";
-
   @Input()
   items?: Item[];
 
   filteredItems?: Item[];
+  /** The items of the page. */
+  rows: ListRow[] = [];
+  readonly cursor = new RowCursor();
 
   @Input()
   activeItem?: Item;
@@ -44,18 +54,25 @@ export class ListViewComponent implements OnChanges, AfterViewChecked {
   @Output()
   activeItemChange: EventEmitter<Item> = new EventEmitter();
 
+  /** The user chose an item, also if it is the active one already. */
+  @Output()
+  itemOpen: EventEmitter<Item> = new EventEmitter();
+
   @ViewChild("childrenContainer")
   childrenContainer!: ElementRef;
 
   @ViewChildren("listChildren")
   listChildren!: QueryList<ElementRef>;
 
-  constructor(
-    private wiremockService: WiremockService,
-    private messageService: MessageService
-  ) {}
+  private readonly changeDetector = inject(ChangeDetectorRef);
+  private readonly proxySwitch = inject(ProxySwitchService);
 
-  selectActiveItem(item: Item) {
+  constructor(private messageService: MessageService) {}
+
+  selectActiveItem(item: Item, open = false) {
+    if (open) {
+      this.itemOpen.emit(item);
+    }
     if (this.activeItem === item) {
       return;
     }
@@ -63,8 +80,30 @@ export class ListViewComponent implements OnChanges, AfterViewChecked {
     this.activeItemChange.emit(this.activeItem);
   }
 
+  onKeydown(event: KeyboardEvent, item: Item) {
+    // not for the buttons in the row
+    if (event.target !== event.currentTarget || event.ctrlKey || event.metaKey || event.altKey) {
+      return;
+    }
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      this.selectActiveItem(item, true);
+      return;
+    }
+    const target = this.cursor.move(this.keys(), event.key);
+    if (target !== undefined) {
+      event.preventDefault();
+      this.listChildren.get(target)?.nativeElement.focus();
+    }
+  }
+
+  private keys(): string[] {
+    return this.rows.map(row => row.item.getId());
+  }
+
   ngOnChanges(changes: SimpleChanges): void {
     let changed = false;
+    const pageBefore = this.page;
 
     if (changes["items"] && this.items) {
       if (this.items.length > this.pageSize) {
@@ -84,7 +123,7 @@ export class ListViewComponent implements OnChanges, AfterViewChecked {
           return item.getId() === this.activeItem?.getId();
         }) + 1;
 
-      this.page = Math.ceil(index / this.pageSize);
+      this.page = Math.max(1, Math.ceil(index / this.pageSize));
 
       changed = true;
     }
@@ -92,12 +131,21 @@ export class ListViewComponent implements OnChanges, AfterViewChecked {
     if (changed) {
       this.setFilteredItems();
     }
-    this.activeItemChanged = true;
+    if (changes["activeItem"] && this.activeItem) {
+      this.cursor.key = this.activeItem.getId();
+      this.cursor.sync(this.keys());
+    }
+    // new items alone must not scroll the list back to the active item
+    const activeChange = changes["activeItem"];
+    const otherActive = activeChange?.previousValue?.getId() !== activeChange?.currentValue?.getId();
+    this.activeItemChanged ||= otherActive || this.page !== pageBefore;
   }
 
   private setFilteredItems() {
     if (this.items) {
       this.filteredItems = this.items.slice((this.page - 1) * this.pageSize, this.page * this.pageSize);
+      this.rows = this.filteredItems.map(item => ({ item, summary: summaryOf(item), flags: flagsOf(item) }));
+      this.cursor.sync(this.keys(), this.activeItem?.getId());
     }
   }
 
@@ -109,38 +157,18 @@ export class ListViewComponent implements OnChanges, AfterViewChecked {
     }
   }
 
-  /** First line of the item's comment, if it has one. */
-  commentOf(item: Item): string | undefined {
-    return UtilService.firstLine(item.getComment?.());
-  }
-
-  enableProxy(item: Item) {
-    this.wiremockService.enableProxy(item.getId()).subscribe({
-      next: () => {
-        // do nothing
-      },
-      error: err => {
-        UtilService.showErrorMessage(this.messageService, err);
-      },
-    });
-  }
-
-  disableProxy(item: Item) {
-    this.wiremockService.disableProxy(item.getId()).subscribe({
-      next: () => {
-        // do nothing
-      },
-      error: err => {
-        UtilService.showErrorMessage(this.messageService, err);
-      },
-    });
-  }
-
   ngAfterViewChecked(): void {
     if (this.activeItemChanged) {
       this.activeItemChanged = false;
       // only once after something changed.
       UtilService.scrollIntoView(this.childrenContainer, this.listChildren, this.activeItem);
     }
+  }
+
+  setProxy(item: Item, enabled: boolean) {
+    this.proxySwitch.switch(item, enabled).subscribe({
+      next: () => this.changeDetector.markForCheck(),
+      error: err => UtilService.showErrorMessage(this.messageService, err),
+    });
   }
 }

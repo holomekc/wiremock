@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2011-2025 Thomas Akehurst
+ * Copyright (C) 2011-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -335,7 +335,7 @@ public class HttpAdminClient implements Admin {
   public void resetScenario(String name) {
     executeRequest(
         adminRoutes.requestSpecForTask(SetScenarioStateTask.class),
-        PathParams.single("name", name),
+        PathParams.single("name", Urls.encodePathSegment(name)),
         Void.class);
   }
 
@@ -343,7 +343,7 @@ public class HttpAdminClient implements Admin {
   public void setScenarioState(String name, String state) {
     executeRequest(
         adminRoutes.requestSpecForTask(SetScenarioStateTask.class),
-        PathParams.single("name", name),
+        PathParams.single("name", Urls.encodePathSegment(name)),
         new ScenarioState(state),
         Void.class);
   }
@@ -639,6 +639,6 @@ public class HttpAdminClient implements Admin {
 
   private String getAdminUrl(String pathSuffix) {
     String portPart = port == NO_PORT_DEFINED ? "" : ":" + port;
-    return String.format(ADMIN_URL_PREFIX + pathSuffix, scheme, host, portPart, urlPathPrefix);
+    return String.format(ADMIN_URL_PREFIX, scheme, host, portPart, urlPathPrefix) + pathSuffix;
   }
 }

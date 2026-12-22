@@ -15,6 +15,7 @@
  */
 package com.github.tomakehurst.wiremock.gui.auth;
 
+import static com.github.tomakehurst.wiremock.common.LocalNotifier.notifier;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
@@ -28,6 +29,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -41,14 +44,20 @@ import java.util.stream.Collectors;
  * Users ({@code users.json}) and API tokens ({@code tokens.json}) of the admin session login,
  * persisted in the auth directory. Files are written atomically and, where supported, readable by
  * the owner only.
+ *
+ * <p>When a token was used is kept in {@code token-usage.json}: it changes with normal requests,
+ * which must never write back tokens that were revoked by someone else.
  */
 public class AuthStore {
 
   static final String USERS_FILE = "users.json";
   static final String TOKENS_FILE = "tokens.json";
+  static final String TOKEN_USAGE_FILE = "token-usage.json";
   static final String TOKEN_PREFIX = "wmt_";
+  static final Duration LAST_USED_INTERVAL = Duration.ofMinutes(1);
   static final int MIN_PASSWORD_LENGTH = 12;
   static final int MAX_PASSWORD_LENGTH = 1024;
+  static final int MAX_PASSKEYS = 20;
 
   private static final Pattern USERNAME = Pattern.compile("^[A-Za-z0-9._@-]{1,64}$");
 
@@ -107,6 +116,15 @@ public class AuthStore {
 
   /** Changes password and/or role; {@code null} keeps the current value. */
   public void updateUser(String username, String password, Role role) {
+    updateUser(username, password, role, false);
+  }
+
+  /** Like {@link #updateUser}, for a password reset: whoever added the passkeys is locked out. */
+  public void updateUserAndRemovePasskeys(String username, String password, Role role) {
+    updateUser(username, password, role, true);
+  }
+
+  private void updateUser(String username, String password, Role role, boolean removePasskeys) {
     if (password != null) {
       validatePassword(password);
     }
@@ -120,9 +138,13 @@ public class AuthStore {
       if (current.role() == Role.ADMIN && newRole != Role.ADMIN && adminCount() == 1) {
         throw AuthException.conflict("The last admin can't be demoted");
       }
+      User updated =
+          current.withPasswordAndRole(hash == null ? current.passwordHash() : hash, newRole);
       users.put(
           username,
-          current.withPasswordAndRole(hash == null ? current.passwordHash() : hash, newRole));
+          removePasskeys
+              ? updated.withPasskeys(updated.userHandle(), Collections.emptyList())
+              : updated);
       saveUsers();
     }
   }
@@ -194,6 +216,100 @@ public class AuthStore {
     return true;
   }
 
+  /** Drops all recovery codes for new ones. {@code false} if TOTP is not enabled. */
+  public synchronized boolean replaceRecoveryCodes(String username, List<String> hashes) {
+    User current = existing(username);
+    if (!current.totpEnabled()) {
+      return false;
+    }
+    users.put(username, current.withTotp(current.totpSecret(), current.totpLastStep(), hashes));
+    saveUsers();
+    return true;
+  }
+
+  public synchronized boolean hasPasskeys() {
+    return users.values().stream().anyMatch(u -> !u.passkeys().isEmpty());
+  }
+
+  /** The user who has the passkey with this (credential) id. */
+  public synchronized Optional<User> findPasskeyOwner(String id) {
+    return users.values().stream().filter(u -> u.passkey(id).isPresent()).findFirst();
+  }
+
+  /**
+   * Adds a passkey to a user.
+   *
+   * @param userHandle the handle the passkey was created for; stored with the first passkey
+   */
+  public synchronized void addPasskey(String username, String userHandle, Passkey passkey) {
+    User current = existing(username);
+    if (findPasskeyOwner(passkey.id()).isPresent()) {
+      throw AuthException.conflict("This passkey is registered already");
+    }
+    requireRoomForPasskey(current);
+    List<Passkey> passkeys = new ArrayList<>(current.passkeys());
+    passkeys.add(passkey);
+    users.put(
+        username,
+        current.withPasskeys(
+            current.userHandle() == null ? userHandle : current.userHandle(), passkeys));
+    saveUsers();
+  }
+
+  static void requireRoomForPasskey(User user) {
+    if (user.passkeys().size() >= MAX_PASSKEYS) {
+      throw AuthException.badRequest("A user can have at most " + MAX_PASSKEYS + " passkeys");
+    }
+  }
+
+  public synchronized void removePasskey(String username, String id) {
+    User current = existing(username);
+    List<Passkey> remaining = new ArrayList<>(current.passkeys());
+    if (!remaining.removeIf(p -> p.id().equals(id))) {
+      throw AuthException.notFound("Passkey not found");
+    }
+    users.put(username, current.withPasskeys(current.userHandle(), remaining));
+    saveUsers();
+  }
+
+  /** Removes all passkeys of a user. {@code false} if there were none. */
+  public synchronized boolean removePasskeys(String username) {
+    User current = existing(username);
+    if (current.passkeys().isEmpty()) {
+      return false;
+    }
+    users.put(username, current.withPasskeys(current.userHandle(), Collections.emptyList()));
+    saveUsers();
+    return true;
+  }
+
+  /**
+   * Records a login with a passkey. {@code false} if its signature counter did not grow, or if it
+   * was removed in the meantime.
+   */
+  public synchronized boolean recordPasskeyUse(String username, String id, long signCount) {
+    User current = users.get(username);
+    if (current == null
+        || current.passkey(id).filter(p -> p.acceptsSignCount(signCount)).isEmpty()) {
+      return false;
+    }
+    String now = clock.instant().toString();
+    users.put(
+        username,
+        current.withPasskeys(
+            current.userHandle(),
+            current.passkeys().stream()
+                .map(p -> p.id().equals(id) ? p.usedAt(now, signCount) : p)
+                .collect(Collectors.toList())));
+    try {
+      saveUsers();
+    } catch (UncheckedIOException e) {
+      // a full or read-only disk must not lock out users; the next login tries again
+      notifier().error("Unable to record the use of a passkey", e);
+    }
+    return true;
+  }
+
   private User existing(String username) {
     User current = username == null ? null : users.get(username);
     if (current == null) {
@@ -219,17 +335,38 @@ public class AuthStore {
             role,
             createdBy,
             clock.instant().toString(),
+            null,
             Secrets.sha256Hex(token));
     tokensByHash.put(stored.tokenHash(), stored);
     saveTokens();
     return new CreatedToken(stored.view(), token);
   }
 
+  /** Finds the token of a request and records its use. */
   public synchronized Optional<ApiToken> findToken(String token) {
     if (token == null || !token.startsWith(TOKEN_PREFIX)) {
       return Optional.empty();
     }
-    return Optional.ofNullable(tokensByHash.get(Secrets.sha256Hex(token)));
+    ApiToken found = tokensByHash.get(Secrets.sha256Hex(token));
+    return Optional.ofNullable(found).map(this::recordUse);
+  }
+
+  /** Every request comes along here, so the file is written only once per interval and token. */
+  private ApiToken recordUse(ApiToken token) {
+    Instant now = clock.instant();
+    if (token.lastUsedAt() != null
+        && now.isBefore(Instant.parse(token.lastUsedAt()).plus(LAST_USED_INTERVAL))) {
+      return token;
+    }
+    ApiToken used = token.usedAt(now.toString());
+    tokensByHash.put(used.tokenHash(), used);
+    try {
+      saveTokenUsage();
+    } catch (UncheckedIOException e) {
+      // a full or read-only disk must not lock out valid tokens; the next interval tries again
+      notifier().error("Unable to record the use of an API token", e);
+    }
+    return used;
   }
 
   public synchronized void revokeToken(String id) {
@@ -290,6 +427,14 @@ public class AuthStore {
         .ifPresent(f -> f.users.forEach(u -> users.put(u.username(), u)));
     read(TOKENS_FILE, TokensFile.class)
         .ifPresent(f -> f.tokens.forEach(t -> tokensByHash.put(t.tokenHash(), t)));
+    read(TOKEN_USAGE_FILE, TokenUsageFile.class)
+        .ifPresent(
+            f ->
+                tokensByHash.replaceAll(
+                    (hash, token) ->
+                        f.lastUsedAt.containsKey(token.id())
+                            ? token.usedAt(f.lastUsedAt.get(token.id()))
+                            : token));
   }
 
   private <T> Optional<T> read(String file, Class<T> type) {
@@ -313,21 +458,49 @@ public class AuthStore {
     write(TOKENS_FILE, new TokensFile(new ArrayList<>(tokensByHash.values())));
   }
 
+  private void saveTokenUsage() {
+    Map<String, String> lastUsedAt = new LinkedHashMap<>();
+    tokensByHash.values().stream()
+        .filter(token -> token.lastUsedAt() != null)
+        .forEach(token -> lastUsedAt.put(token.id(), token.lastUsedAt()));
+    write(TOKEN_USAGE_FILE, new TokenUsageFile(lastUsedAt));
+  }
+
   private void write(String file, Object content) {
     try {
       Files.createDirectories(dir);
       Path target = dir.resolve(file);
       Path tmp = Files.createTempFile(dir, file, ".tmp");
-      OwnerOnlyFiles.restrict(tmp);
-      Files.writeString(tmp, Json.write(content), UTF_8);
       try {
-        Files.move(
-            tmp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-      } catch (AtomicMoveNotSupportedException e) {
-        Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
+        OwnerOnlyFiles.restrict(tmp);
+        Files.writeString(tmp, Json.write(content), UTF_8);
+        move(tmp, target);
+      } finally {
+        Files.deleteIfExists(tmp);
       }
     } catch (IOException e) {
       throw new UncheckedIOException("Unable to write " + file + " in " + dir, e);
+    }
+  }
+
+  private static void move(Path source, Path target) throws IOException {
+    try {
+      Files.move(
+          source, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+    } catch (AtomicMoveNotSupportedException e) {
+      Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
+    }
+  }
+
+  @JsonIgnoreProperties(ignoreUnknown = true)
+  static final class TokenUsageFile {
+    /** By token id. */
+    @JsonProperty("lastUsedAt")
+    final Map<String, String> lastUsedAt;
+
+    @JsonCreator
+    TokenUsageFile(@JsonProperty("lastUsedAt") Map<String, String> lastUsedAt) {
+      this.lastUsedAt = lastUsedAt == null ? Collections.emptyMap() : lastUsedAt;
     }
   }
 

@@ -2,18 +2,22 @@ import { Item } from "./item";
 
 export class File implements Item {
   name!: string;
+  /** Name with "/" on every system. */
+  path!: string;
   fileName!: string;
   folderName?: string;
   extension!: string;
 
-  _content?: any;
-  _language?: string;
+  /** Has changes that are not on the server. */
+  unsaved = false;
 
+  /** @param name as the server knows it. A server on Windows separates folders with a backslash. */
   constructor(name: string) {
     this.name = name;
-    const lastIndexOf = name.lastIndexOf("/");
-    this.fileName = name.substring(lastIndexOf === -1 ? 0 : lastIndexOf + 1, name.length);
-    this.folderName = lastIndexOf === -1 ? undefined : name.substring(0, lastIndexOf);
+    this.path = name.replace(/\\/g, "/");
+    const lastIndexOf = this.path.lastIndexOf("/");
+    this.fileName = this.path.substring(lastIndexOf + 1);
+    this.folderName = lastIndexOf === -1 ? undefined : this.path.substring(0, lastIndexOf);
     this.extension = this.getExtension(this.fileName);
   }
 
@@ -30,11 +34,11 @@ export class File implements Item {
   }
 
   getId(): string {
-    return this.name;
+    return this.path;
   }
 
   getSubtitle(): string {
-    return "";
+    return this.unsaved ? "Unsaved" : "";
   }
 
   getTitle(): string {

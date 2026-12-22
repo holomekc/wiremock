@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, Input, OnChanges, OnDestroy, SimpleChanges } from "@angular/core";
+import {
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
+  Component,
+  inject,
+  Input,
+  OnChanges,
+  OnDestroy,
+  SimpleChanges,
+} from "@angular/core";
 import { Subject, of } from "rxjs";
 import { catchError, map, switchMap, takeUntil } from "rxjs/operators";
 import { LoggedRequest } from "../../model/wiremock/logged-request";
@@ -6,12 +15,19 @@ import { NearMiss } from "../../model/wiremock/near-miss";
 import { DiffSection, NearMissDiff } from "../../services/near-miss-diff";
 import { WiremockService } from "../../services/wiremock.service";
 
+export interface Difference extends DiffSection {
+  /** Of an expected JSON or XML body: shown formatted, without its operator. */
+  expectedBody?: { operator: string; text: string };
+  /** The received value is a body. */
+  receivedBody: boolean;
+}
+
 export interface NearMissView {
   stubId: string;
   title: string;
   distance: number;
   /** Parts that do not match or that only the server can judge. */
-  differences: DiffSection[];
+  differences: Difference[];
   /** Names of the parts that match. */
   matching: string[];
 }
@@ -31,12 +47,16 @@ export class NearMissesComponent implements OnChanges, OnDestroy {
   /** Undefined while loading. */
   nearMisses?: NearMissView[];
   failed = false;
+  /** Id of the mapping whose differences are shown below the closest one. */
+  open?: string;
 
+  private readonly wiremockService = inject(WiremockService);
+  private readonly changeDetector = inject(ChangeDetectorRef);
   private loadedId?: string;
   private load$ = new Subject<LoggedRequest | undefined>();
   private ngUnsubscribe = new Subject<void>();
 
-  constructor(private wiremockService: WiremockService) {
+  constructor() {
     this.load$
       .pipe(
         switchMap(request =>
@@ -52,6 +72,7 @@ export class NearMissesComponent implements OnChanges, OnDestroy {
       .subscribe(views => {
         this.failed = views === null;
         this.nearMisses = views ?? [];
+        this.changeDetector.markForCheck();
       });
   }
 
@@ -65,8 +86,13 @@ export class NearMissesComponent implements OnChanges, OnDestroy {
   refresh() {
     this.loadedId = this.request?.getId();
     this.nearMisses = undefined;
+    this.open = undefined;
     this.failed = false;
     this.load$.next(this.request);
+  }
+
+  mismatches(nearMiss: NearMissView): number {
+    return nearMiss.differences.filter(difference => difference.status === "mismatch").length;
   }
 
   ngOnDestroy(): void {
@@ -80,9 +106,20 @@ export class NearMissesComponent implements OnChanges, OnDestroy {
     return {
       stubId: stub.id || stub.uuid,
       title: stub.name || NearMissesComponent.describe(stub.request || {}),
-      distance: nearMiss.matchResult?.distance,
-      differences: sections.filter(section => section.status !== "match"),
+      distance: Number(nearMiss.matchResult?.distance),
+      differences: sections
+        .filter(section => section.status !== "match")
+        .map(section => NearMissesComponent.toDifference(section, request)),
       matching: sections.filter(section => section.status === "match").map(section => section.part),
+    };
+  }
+
+  private static toDifference(section: DiffSection, request: LoggedRequest): Difference {
+    const [, operator, text] = /^(equalToJson|equalToXml) ([\s\S]*)$/.exec(section.expected) ?? [];
+    return {
+      ...section,
+      expectedBody: operator ? { operator, text: text.replace(/^"([\s\S]*)"$/, "$1") } : undefined,
+      receivedBody: section.part === "Body" && !!request.body,
     };
   }
 

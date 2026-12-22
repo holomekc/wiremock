@@ -69,6 +69,8 @@ class AdminSessionAuthAcceptanceTest {
     assertThat(send("POST", "/__admin/auth/totp/enable", "{}", null, null).statusCode(), is(404));
     assertThat(send("POST", "/__admin/auth/totp/disable", "{}", null, null).statusCode(), is(404));
     assertThat(
+        send("POST", "/__admin/auth/totp/recovery-codes", "{}", null, null).statusCode(), is(404));
+    assertThat(
         send("DELETE", "/__admin/auth/users/admin/totp", null, null, null).statusCode(), is(404));
     assertThat(notifier.joined(), not(containsString("[admin-auth]")));
   }
@@ -280,6 +282,59 @@ class AdminSessionAuthAcceptanceTest {
   }
 
   @Test
+  void userNamesInPathsAreDecoded() throws Exception {
+    Admin admin = adminSession();
+    admin.post(
+        "/__admin/auth/users",
+        "{\"username\":\"bob@home\",\"password\":\"bob password 12\",\"role\":\"READ_ONLY\"}");
+
+    assertThat(
+        admin.send("PUT", "/__admin/auth/users/bob%40home", "{\"role\":\"ADMIN\"}").statusCode(),
+        is(200));
+    assertThat(
+        admin.send("DELETE", "/__admin/auth/users/bob%40home/totp", null).statusCode(), is(204));
+    assertThat(admin.send("DELETE", "/__admin/auth/users/bob%40home", null).statusCode(), is(204));
+    assertThat(admin.send("DELETE", "/__admin/auth/users/%61dmin", null).statusCode(), is(409));
+  }
+
+  @Test
+  void encodedPathsDoNotGetAroundTheAccessRules() throws Exception {
+    Admin admin = adminSession();
+    admin.post(
+        "/__admin/auth/users",
+        "{\"username\":\"viewer\",\"password\":\"viewer password\",\"role\":\"READ_ONLY\"}");
+    HttpResponse<String> login = login("viewer", "viewer password");
+    Admin viewer = new Admin(cookie(login), json(login).get("csrfToken").asText());
+
+    for (String path :
+        List.of(
+            "/__admin/auth/%6de",
+            "/__admin/auth/me%2F..%2Fusers",
+            "/__admin/auth/me/%2e%2e/users",
+            "/__admin/health%2F..%2Fmappings",
+            "/__admin/webapp/%2e%2e/mappings",
+            "/__admin/files/..%2Fauth%2Fusers.json")) {
+      HttpResponse<String> response = send("GET", path, null, null, null);
+      assertThat(path, response.statusCode(), is(401));
+    }
+    for (String path :
+        List.of(
+            "/__admin/%61uth/users",
+            "/__admin/auth%2Fusers",
+            "/__admin/files/%2e%2e/auth/users",
+            "/__admin/files/..%2Fauth%2Fusers.json",
+            "/__admin/files/%2e%2e%5Cauth%5Cusers.json",
+            "/__admin/files/..%2Fauth%2Fsecret.key")) {
+      HttpResponse<String> response = viewer.send("GET", path, null);
+      assertThat(path, response.statusCode(), oneOf(403, 404));
+      assertThat(path, response.body(), not(containsString("argon2")));
+    }
+    assertThat(viewer.send("PUT", "/__admin/files/%61.json", "x").statusCode(), is(403));
+    assertThat(viewer.send("DELETE", "/__admin/auth/users/%61dmin", null).statusCode(), is(403));
+    assertThat(viewer.send("PUT", "/__admin/scenarios/%61/state", null).statusCode(), is(403));
+  }
+
+  @Test
   void usersCanChangeTheirOwnPassword() throws Exception {
     Admin admin = adminSession();
 
@@ -325,6 +380,9 @@ class AdminSessionAuthAcceptanceTest {
 
     JsonNode tokens = json(admin.send("GET", "/__admin/auth/tokens", null));
     assertThat(tokens.get("tokens").size(), is(2));
+    assertThat(
+        java.time.Instant.parse(tokens.get("tokens").get(1).get("lastUsedAt").asText()),
+        lessThanOrEqualTo(java.time.Instant.now()));
     assertThat(tokens.toString(), not(containsString(full.get("token").asText())));
 
     assertThat(
@@ -542,6 +600,94 @@ class AdminSessionAuthAcceptanceTest {
   }
 
   @Test
+  void newRecoveryCodesReplaceTheOldOnesAndKeepTotpOn() throws Exception {
+    Admin admin = adminSession();
+    Enabled enabled = enableTotp(admin);
+
+    HttpResponse<String> renewed =
+        admin.post("/__admin/auth/totp/recovery-codes", password(ADMIN_PW));
+
+    assertThat(renewed.statusCode(), is(200));
+    assertThat(renewed.headers().firstValue("Cache-Control").orElseThrow(), is("no-store"));
+    List<String> codes = new java.util.ArrayList<>();
+    json(renewed).get("recoveryCodes").forEach(c -> codes.add(c.asText()));
+    assertThat(codes, hasSize(10));
+    assertThat(codes, not(hasItem(in(enabled.recoveryCodes))));
+    JsonNode me = json(admin.send("GET", "/__admin/auth/me", null));
+    assertThat(me.get("totpEnabled").asBoolean(), is(true));
+    assertThat(me.get("recoveryCodesLeft").asInt(), is(10));
+
+    String pending = json(login("admin", ADMIN_PW)).get("pendingToken").asText();
+    assertThat(
+        loginTotp(pending, "recoveryCode", enabled.recoveryCodes.get(0)).statusCode(), is(401));
+    assertThat(loginTotp(pending, "recoveryCode", codes.get(0)).statusCode(), is(200));
+    pending = json(login("admin", ADMIN_PW)).get("pendingToken").asText();
+    assertThat(loginTotp(pending, "code", totp(enabled.secret, 1)).statusCode(), is(200));
+
+    assertThat(notifier.joined(), containsString("totp_recovery_codes_renewed user=admin"));
+    assertThat(notifier.joined(), not(containsString(codes.get(1))));
+  }
+
+  @Test
+  void newRecoveryCodesNeedThePasswordCsrfJsonASessionAndTotp() throws Exception {
+    String path = "/__admin/auth/totp/recovery-codes";
+    Admin admin = adminSession();
+    assertThat(admin.post(path, password(ADMIN_PW)).statusCode(), is(409));
+    enableTotp(admin);
+
+    assertThat(admin.post(path, password("wrong password!!")).statusCode(), is(403));
+    assertThat(admin.post(path, "{}").statusCode(), is(403));
+    assertThat(notifier.joined(), containsString("totp_recovery_codes_failed user=admin"));
+    assertThat(send("POST", path, password(ADMIN_PW), admin.cookie, null).statusCode(), is(403));
+    assertThat(send("POST", path, password(ADMIN_PW), null, null).statusCode(), is(401));
+    HttpRequest text =
+        HttpRequest.newBuilder(uri(path))
+            .header("Content-Type", "text/plain")
+            .header("Cookie", admin.cookie)
+            .header("X-WireMock-Csrf", admin.csrf)
+            .POST(HttpRequest.BodyPublishers.ofString(password(ADMIN_PW)))
+            .build();
+    assertThat(http.send(text, HttpResponse.BodyHandlers.ofString()).statusCode(), is(415));
+    String token =
+        json(admin.post("/__admin/auth/tokens", "{\"name\":\"ci\",\"role\":\"ADMIN\"}"))
+            .get("token")
+            .asText();
+    HttpRequest withToken =
+        HttpRequest.newBuilder(uri(path))
+            .header("Content-Type", "application/json")
+            .header("Authorization", "Bearer " + token)
+            .POST(HttpRequest.BodyPublishers.ofString(password(ADMIN_PW)))
+            .build();
+    assertThat(http.send(withToken, HttpResponse.BodyHandlers.ofString()).statusCode(), is(400));
+
+    assertThat(
+        json(admin.send("GET", "/__admin/auth/me", null)).get("recoveryCodesLeft").asInt(), is(10));
+  }
+
+  @Test
+  void newRecoveryCodesShareTheRateLimitOfPasswordChecks() throws Exception {
+    Admin admin = adminSession();
+    enableTotp(admin);
+
+    // adminSession() used one of the ten attempts
+    for (int i = 0; i < 9; i++) {
+      assertThat(
+          admin
+              .post("/__admin/auth/totp/recovery-codes", password("wrong password!!"))
+              .statusCode(),
+          is(403));
+    }
+
+    assertThat(
+        admin.post("/__admin/auth/totp/recovery-codes", password(ADMIN_PW)).statusCode(), is(429));
+    assertThat(admin.post("/__admin/auth/totp/disable", password(ADMIN_PW)).statusCode(), is(429));
+  }
+
+  static String password(String password) {
+    return "{\"password\":\"" + password + "\"}";
+  }
+
+  @Test
   void setupIsRefusedWhileTotpIsEnabledAndNeedsCsrf() throws Exception {
     Admin admin = adminSession();
 
@@ -562,6 +708,9 @@ class AdminSessionAuthAcceptanceTest {
 
     Enabled enabled = enableTotp(viewer);
     assertThat(enabled.recoveryCodes, hasSize(10));
+    assertThat(
+        viewer.post("/__admin/auth/totp/recovery-codes", password("viewer password")).statusCode(),
+        is(200));
     JsonNode users = json(admin.send("GET", "/__admin/auth/users", null));
     assertThat(users.toString(), containsString("\"totpEnabled\":true"));
     assertThat(users.toString(), not(containsString(enabled.secret)));

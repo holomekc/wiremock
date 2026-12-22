@@ -1,47 +1,73 @@
 import {
+  afterNextRender,
+  ChangeDetectionStrategy,
   Component,
+  effect,
+  ElementRef,
   HostBinding,
   HostListener,
-  Optional,
+  inject,
+  Injector,
   OnDestroy,
   OnInit,
   ViewChild,
-  ChangeDetectionStrategy,
 } from "@angular/core";
-import { LoginService } from "../../services/login.service";
-import { WiremockService } from "../../services/wiremock.service";
-import { ListStubMappingsResult } from "../../model/wiremock/list-stub-mappings-result";
-import { UtilService } from "../../services/util.service";
-import { StubMapping } from "../../model/wiremock/stub-mapping";
-import { WebSocketService } from "../../services/web-socket.service";
-import { WebSocketListener } from "../../interfaces/web-socket-listener";
+import { NgbModal } from "@ng-bootstrap/ng-bootstrap";
+import { EMPTY, forkJoin, merge, Observable, of, Subject } from "rxjs";
 import {
   buffer,
   catchError,
   concatMap,
   debounceTime,
+  defaultIfEmpty,
   filter,
+  finalize,
   map,
   share,
+  shareReplay,
   switchMap,
   takeUntil,
   tap,
 } from "rxjs/operators";
-import { EMPTY, forkJoin, from, merge, Observable, of } from "rxjs";
-import { MappingChanges } from "./mapping-changes";
-import { MappingHelperService } from "./mapping-helper.service";
-import { Message, MessageService, MessageType } from "../message/message.service";
-import { Item } from "../../model/wiremock/item";
-import { Subject } from "rxjs/internal/Subject";
-import { ProxyConfig } from "../../model/wiremock/proxy-config";
-import { Tab, TabSelectionService } from "../../services/tab-selection.service";
-import { AutoRefreshService } from "../../services/auto-refresh.service";
-import { CodeEditorComponent } from "../code-editor/code-editor.component";
-import { NgbModal } from "@ng-bootstrap/ng-bootstrap";
-import { FileNameComponent } from "../../dialogs/file-name/file-name.component";
 import { ConfirmDialogComponent } from "../../dialogs/confirm-dialog/confirm-dialog.component";
-import { ImportMappingsComponent } from "../../dialogs/import-mappings/import-mappings.component";
-import { ImportOptions, MappingTransfer } from "../../model/wiremock/mapping-transfer";
+import { UnsavedChanges } from "../../interfaces/unsaved-changes";
+import { copy, ensure, put, read, StubJson } from "../../model/stub-form/json-tree";
+import { getUrl, URL_TYPES } from "../../model/stub-form/request-form";
+import { getOption } from "../../model/stub-form/stub-options";
+import { Item } from "../../model/wiremock/item";
+import { ListStubMappingsResult } from "../../model/wiremock/list-stub-mappings-result";
+import { ProxyConfig } from "../../model/wiremock/proxy-config";
+import { StubMapping } from "../../model/wiremock/stub-mapping";
+import { AutoRefreshService } from "../../services/auto-refresh.service";
+import { LoginService } from "../../services/login.service";
+import { ProxySwitched, ProxySwitchService } from "../../services/proxy-switch.service";
+import { UtilService } from "../../services/util.service";
+import { WebSocketService } from "../../services/web-socket.service";
+import { WiremockService } from "../../services/wiremock.service";
+import { PaneService } from "../../ui/pane.service";
+import { SegComponent } from "../../ui/seg.component";
+import { LayoutComponent } from "../layout/layout.component";
+import { Message, MessageService, MessageType } from "../message/message.service";
+import { MappingChanges } from "./mapping-changes";
+import { EditorView, MappingEditor } from "./mapping-editor";
+import { MappingListActions, serverError } from "./mapping-list-actions.service";
+
+const METHODS = ["ANY", "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
+
+/** Stays after a restart, as everything that is saved in the webapp should. */
+const NEW_MAPPING: StubJson = {
+  request: { method: "GET", urlPath: "" },
+  response: { status: 200 },
+  persistent: true,
+};
+
+type DetailView = EditorView | "Test";
+
+/** A mapping as the server has it, with the state of its proxy. */
+interface Saved {
+  source: StubJson;
+  proxyOn: boolean;
+}
 
 @Component({
   selector: "wm-mappings",
@@ -50,50 +76,73 @@ import { ImportOptions, MappingTransfer } from "../../model/wiremock/mapping-tra
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
-export class MappingsComponent implements OnInit, OnDestroy, WebSocketListener {
-  private static COPY_FAILURE = "Was not able to copy. Details in log";
-  private static ACTION_FAILURE_PREFIX = "Action not possible: ";
-
+export class MappingsComponent implements OnInit, OnDestroy, UnsavedChanges {
   @HostBinding("class") classes = "wmHolyGrailBody column";
 
   /** A file is dragged over the page and would be imported on drop. */
   @HostBinding("class.wmImportDropActive") importDropActive = false;
 
-  @ViewChild("editor") editor!: CodeEditorComponent;
+  @ViewChild(LayoutComponent) private layout?: LayoutComponent;
 
-  private ngUnsubscribe: Subject<boolean> = new Subject();
-  private refresh$: Subject<MappingChanges> = new Subject();
+  protected readonly actions = inject(MappingListActions);
+  private readonly wiremockService = inject(WiremockService);
+  private readonly proxySwitch = inject(ProxySwitchService);
+  private readonly webSocketService = inject(WebSocketService);
+  private readonly messageService = inject(MessageService);
+  private readonly autoRefreshService = inject(AutoRefreshService);
+  private readonly modalService = inject(NgbModal);
+  private readonly loginService = inject(LoginService);
+  private readonly pane = inject(PaneService);
+  private readonly injector = inject(Injector);
+  private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  private readonly ngUnsubscribe = new Subject<void>();
+  private readonly refresh$ = new Subject<MappingChanges>();
+
+  protected readonly views: readonly DetailView[] = ["Form", "JSON"];
+  protected readonly viewsAndTest: readonly DetailView[] = [...this.views, "Test"];
+  protected readonly urlTypes = URL_TYPES;
+  protected readonly codeOptions = UtilService.editorWriteOptions();
+  protected readonly codeReadOnlyOptions = UtilService.editorReadOnlyOptions();
 
   result?: ListStubMappingsResult;
+  /** Undefined when the server does not know the proxy feature. */
+  private proxyConfig?: ProxyConfig;
 
-  activeItemId?: string;
-  bodyFileName?: string;
+  /** The mapping in the detail. */
+  editor?: MappingEditor;
+  protected testOpen = false;
+  /** The test was opened for this mapping. */
+  protected testUsed = false;
+  private saving = false;
+  private leaving$?: Observable<boolean>;
+  /** Where Discard of a new mapping leads. */
+  private previousId?: string;
 
-  editorText?: string;
-  currentMappingText?: string;
+  constructor() {
+    let wasOpen = false;
+    effect(() => {
+      const open = this.pane.detailOpen();
+      if (wasOpen && !open && this.pane.isPhone()) {
+        this.onBackToList();
+      }
+      wasOpen = open;
+    });
+  }
 
-  editMode?: State;
-  State = State;
+  get readOnly(): boolean {
+    return this.loginService.isReadOnly();
+  }
 
-  codeOptions = UtilService.aceWriteOptions();
-  codeReadOnlyOptions = UtilService.aceReadOnlyOptions();
+  get dirty(): boolean {
+    return !!this.editor?.dirty;
+  }
 
-  RAW = Tab.RAW;
+  get detached(): boolean {
+    return !!this.editor && !this.editor.id;
+  }
 
-  NEW = State.NEW;
-  NORMAL = State.NORMAL;
-  EDIT = State.EDIT;
-
-  constructor(
-    private wiremockService: WiremockService,
-    private webSocketService: WebSocketService,
-    private messageService: MessageService,
-    private tabSelectionService: TabSelectionService,
-    private autoRefreshService: AutoRefreshService,
-    private modalService: NgbModal,
-    @Optional() private loginService?: LoginService
-  ) {}
-
+  // ##### LOADING #####
   ngOnInit() {
     const messages$ = this.webSocketService.observeMessages("mappings").pipe(
       filter(() => this.autoRefreshService.isAutoRefreshEnabled()),
@@ -109,17 +158,18 @@ export class MappingsComponent implements OnInit, OnDestroy, WebSocketListener {
       )
       .subscribe();
 
-    this.editMode = State.NORMAL;
-    this.loadMappings();
-  }
+    this.proxySwitch.switched$.pipe(takeUntil(this.ngUnsubscribe)).subscribe(change => this.onProxySwitched(change));
 
-  private loadMappings() {
     this.refresh$.next(MappingChanges.full());
   }
 
+  ngOnDestroy(): void {
+    this.ngUnsubscribe.next();
+    this.ngUnsubscribe.complete();
+  }
+
   private refresh(changes: MappingChanges): Observable<unknown> {
-    const current = this.result;
-    if (changes.full || !current) {
+    if (changes.full || !this.result) {
       return this.loadAllMappings();
     }
 
@@ -137,6 +187,8 @@ export class MappingsComponent implements OnInit, OnDestroy, WebSocketListener {
 
     return loaded$.pipe(
       tap(loaded => {
+        // saving and removing change the list as well while this round is loading
+        const current = this.result!;
         this.result = current.withMappings(changes.apply(current.mappings, loaded));
       }),
       catchError(() => this.loadAllMappings())
@@ -165,251 +217,347 @@ export class MappingsComponent implements OnInit, OnDestroy, WebSocketListener {
       catchError(() => {
         console.log("Could not load proxy config. Proxy feature deactivated");
         return of(undefined);
+      }),
+      tap(proxyConfig => (this.proxyConfig = proxyConfig))
+    );
+  }
+
+  private find(id?: string): StubMapping | undefined {
+    return this.result?.mappings.find(mapping => mapping.getId() === id);
+  }
+
+  protected titleOf = (id: string): string => this.find(id)?.getTitle() || id;
+
+  // ##### SELECTION #####
+  /** From the layout, which asked before if there are unsaved changes. Also after every refresh of the list. */
+  onActiveItemChange(item?: Item): void {
+    const mapping = item as StubMapping | undefined;
+    if (!mapping) {
+      this.editor = undefined;
+      return;
+    }
+    const { source, proxyOn } = this.stateOf(mapping);
+    const same = this.editor?.id === mapping.getId();
+    if (same && (this.editor!.dirty || this.editor!.isSaved(source, proxyOn))) {
+      this.editor!.proxySwitched(proxyOn);
+      return;
+    }
+    if (!same) {
+      this.closeTest();
+    }
+    this.editor = new MappingEditor(source, proxyOn, source, this.editor?.view);
+  }
+
+  /** The server keeps the URL of a switched off proxy apart from the mapping. Saving without it would lose it. */
+  private stateOf(mapping: StubMapping): Saved {
+    const raw = mapping.getRaw();
+    const url = this.proxyConfig?.proxyConfig.get(mapping.getId());
+    if (url === undefined || read(raw, ["response", "proxyBaseUrl"]) !== undefined) {
+      return { source: raw, proxyOn: url === undefined };
+    }
+    const source = copy(raw);
+    const response = ensure(source, ["response"]);
+    if (response) {
+      put(response, "proxyBaseUrl", url);
+    }
+    return { source, proxyOn: false };
+  }
+
+  /** The list switched a proxy. The mapping itself stays the same object, so the list keeps its focus. */
+  private onProxySwitched({ id, on }: ProxySwitched): void {
+    const mapping = this.find(id);
+    if (!mapping) {
+      return;
+    }
+    const { source } = this.stateOf(mapping);
+    this.keepProxy(source, on);
+    mapping.deserialize(source as StubMapping, this.proxyConfig);
+    if (this.editor?.id === id) {
+      this.editor.proxySwitched(on);
+    }
+  }
+
+  /** Remembers what the server knows of the proxy of this mapping. */
+  private keepProxy(source: StubJson, on: boolean): void {
+    const id = source["id"] ?? source["uuid"];
+    const url = read(source, ["response", "proxyBaseUrl"]);
+    if (on || url === undefined) {
+      this.proxyConfig?.proxyConfig.delete(id);
+    } else {
+      this.proxyConfig?.proxyConfig.set(id, url);
+    }
+  }
+
+  protected get canSwitchProxy(): boolean {
+    return !!this.proxyConfig;
+  }
+
+  protected switchView(seg: SegComponent<DetailView>): void {
+    const view = seg.value()!;
+    this.testOpen = view === "Test";
+    if (view === "Test") {
+      this.testUsed = true;
+      return;
+    }
+    this.editor!.setView(view);
+    // the view stays when it has text the other one cannot show
+    seg.value.set(this.editor!.view);
+  }
+
+  private closeTest(): void {
+    this.testOpen = false;
+    this.testUsed = false;
+  }
+
+  /** Back on a phone asks through the pane and through the URL. Both get the answer of one dialog. */
+  confirmLeave(): Observable<boolean> {
+    return (this.leaving$ ??= ConfirmDialogComponent.open(this.modalService, {
+      title: "Unsaved changes",
+      message: this.editor?.form.text("name") || this.editor?.form.url() || "New mapping",
+      confirmLabel: "Discard",
+      cancelLabel: "Keep editing",
+    }).pipe(
+      map(() => true),
+      defaultIfEmpty(false),
+      tap(leave => leave && this.editor?.discard()),
+      finalize(() => (this.leaving$ = undefined)),
+      shareReplay(1)
+    ));
+  }
+
+  private afterLeaving(action: () => void): void {
+    if (this.dirty) {
+      this.confirmLeave()
+        .pipe(filter(leave => leave))
+        .subscribe(action);
+    } else {
+      action();
+    }
+  }
+
+  /** Phone: the list has no row for a new mapping, and hides the save bar. */
+  private onBackToList(): void {
+    if (!this.dirty) {
+      this.leaveNewMapping();
+      return;
+    }
+    this.confirmLeave().subscribe(leave => (leave ? this.leaveNewMapping() : this.pane.openDetail()));
+  }
+
+  private leaveNewMapping(): void {
+    if (this.detached) {
+      this.layout?.onActiveItemChange(this.find(this.previousId) ?? this.result?.mappings[0]);
+    }
+  }
+
+  @HostListener("window:beforeunload", ["$event"])
+  onBeforeUnload(event: Event): void {
+    if (this.dirty) {
+      event.preventDefault();
+    }
+  }
+
+  // ##### ONE MAPPING #####
+  protected newMapping(): void {
+    this.afterLeaving(() => this.start(new MappingEditor(copy(NEW_MAPPING))));
+  }
+
+  protected duplicate(): void {
+    this.afterLeaving(() => {
+      const editor = this.editor!;
+      const { id, uuid, ...stub } = copy(editor.source) as StubJson;
+      const name = `${getOption(stub, "name") || getUrl(stub).value} (copy)`;
+      this.start(new MappingEditor({ ...stub, name }, editor.proxyOn, {}));
+    });
+  }
+
+  private start(editor: MappingEditor): void {
+    this.previousId = this.editor?.id ?? this.previousId;
+    const navigation = this.layout?.onActiveItemChange();
+    this.closeTest();
+    this.editor = editor;
+    this.pane.openDetail(navigation);
+    afterNextRender(
+      () => {
+        const name = this.element.nativeElement.querySelector<HTMLTextAreaElement>("#wmMappingName");
+        name?.focus();
+        name?.select();
+      },
+      { injector: this.injector }
+    );
+  }
+
+  protected discard(): void {
+    const editor = this.editor;
+    if (!editor) {
+      return;
+    }
+    editor.discard();
+    if (!editor.id) {
+      this.leaveNewMapping();
+      this.pane.closeDetail();
+      return;
+    }
+    // it can have changed on the server, or be gone
+    this.layout?.onActiveItemChange(this.find(editor.id));
+  }
+
+  protected save(): void {
+    const editor = this.editor;
+    if (!editor || !editor.dirty || editor.error || this.saving || this.readOnly) {
+      return;
+    }
+    const sent = editor.draft.text;
+    const isNew = !editor.id;
+    this.saving = true;
+    this.send(editor, sent)
+      .pipe(finalize(() => (this.saving = false)))
+      .subscribe({
+        next: ({ source, proxyOn }) => {
+          editor.saved(source, proxyOn, sent);
+          if (isNew && this.editor === editor && this.layout) {
+            this.layout.activeItemId = editor.id;
+          }
+          this.takeOver(source, proxyOn);
+          this.messageService.setMessage(new Message("Saved", MessageType.INFO));
+        },
+        error: err =>
+          this.messageService.setMessage(new Message(`Not saved: ${serverError(err)}`, MessageType.ERROR, 10000)),
+      });
+  }
+
+  private send(editor: MappingEditor, text: string): Observable<Saved> {
+    const proxyOn = editor.proxyOn || !editor.hasProxy;
+    const id = editor.id;
+    if (id && !editor.contentDirty) {
+      const change$ = proxyOn ? this.wiremockService.enableProxy(id) : this.wiremockService.disableProxy(id);
+      return change$.pipe(map(() => ({ source: editor.source, proxyOn })));
+    }
+    // a mapping that was removed in the meantime is created again
+    const saved$ =
+      id && (!this.result || this.find(id))
+        ? this.wiremockService.saveMapping(id, text)
+        : this.wiremockService.saveNewMapping(text);
+    return saved$.pipe(
+      switchMap(mapping => {
+        const source = mapping.getRaw();
+        if (proxyOn) {
+          return of({ source, proxyOn });
+        }
+        // saving switches the proxy on
+        return this.wiremockService.disableProxy(mapping.getId()).pipe(
+          map(() => ({ source, proxyOn })),
+          catchError(err => {
+            UtilService.showErrorMessage(this.messageService, err);
+            return of({ source, proxyOn: true });
+          })
+        );
       })
     );
   }
 
-  editorValueChange(value: string) {
-    this.editorText = value;
-  }
-
-  newMapping() {
-    this.currentMappingText = this.editorText;
-    this.editMode = State.NEW;
-    this.tabSelectionService.selectTab(Tab.RAW);
-    this.editorText = UtilService.prettify(UtilService.itemModelStringify(StubMapping.createEmpty()));
-  }
-
-  saveNewMapping() {
-    if (this.editorText) {
-      this.wiremockService.saveNewMapping(this.editorText).subscribe({
-        next: data => {
-          this.activeItemId = data.getId();
-          this.messageService.setMessage(new Message("save successful", MessageType.INFO));
-        },
-        error: err => {
-          UtilService.showErrorMessage(this.messageService, err);
-        },
-      });
-      this.editMode = State.NORMAL;
+  /** Shows the saved mapping in the list without waiting for a refresh, which can be switched off. */
+  private takeOver(source: StubJson, proxyOn: boolean): void {
+    if (!this.result) {
+      return;
     }
+    this.keepProxy(source, proxyOn);
+    const mapping = new StubMapping().deserialize(source as StubMapping, this.proxyConfig);
+    const mappings = this.result.mappings;
+    this.result = this.result.withMappings(
+      this.find(mapping.getId())
+        ? mappings.map(current => (current.getId() === mapping.getId() ? mapping : current))
+        : [mapping, ...mappings]
+    );
   }
 
-  editMapping(item: Item) {
-    this.currentMappingText = this.editorText;
-    this.editorText = UtilService.prettify(item.getCode());
-    this.editMode = State.EDIT;
-    this.tabSelectionService.selectTab(Tab.RAW);
-  }
-
-  saveEditMapping(item: Item) {
-    if (this.editorText) {
-      this.wiremockService.saveMapping(item.getId(), this.editorText).subscribe({
-        next: data => {
-          this.activeItemId = data.getId();
-          this.messageService.setMessage(new Message("save successful", MessageType.INFO));
-        },
-        error: err => {
-          UtilService.showErrorMessage(this.messageService, err);
-        },
-      });
-      this.editMode = State.NORMAL;
+  protected remove(): void {
+    const id = this.editor?.id;
+    if (!id) {
+      return;
     }
-  }
-
-  onActiveItemChange(item: Item) {
-    if (item) {
-      this.editorText = item.getCode();
-      this.bodyFileName = item.getBodyFileName();
-    } else {
-      this.editorText = "";
-      this.bodyFileName = undefined;
-    }
-    this.editMode = State.NORMAL;
-  }
-
-  removeMapping(item: Item) {
     ConfirmDialogComponent.open(this.modalService, {
       title: "Remove mapping",
-      message: `Remove mapping "${item.getTitle()}"?`,
+      message: `Remove mapping "${this.titleOf(id)}"?`,
       confirmLabel: "Remove",
     })
-      .pipe(switchMap(() => this.wiremockService.deleteMapping(item.getId())))
+      .pipe(switchMap(() => this.wiremockService.deleteMapping(id)))
       .subscribe({
         next: () => {
-          // do nothing
+          if (this.editor?.id === id) {
+            this.editor = undefined;
+          }
+          if (this.result) {
+            this.result = this.result.withMappings(this.result.mappings.filter(mapping => mapping.getId() !== id));
+          }
         },
-        error: err => {
-          UtilService.showErrorMessage(this.messageService, err);
-        },
+        error: err => UtilService.showErrorMessage(this.messageService, err),
       });
   }
 
-  saveMappings() {
-    this.wiremockService.saveMappings().subscribe({
-      next: () => {
-        // do nothing
-      },
-      error: err => {
-        UtilService.showErrorMessage(this.messageService, err);
-      },
-    });
+  protected exportMapping(): void {
+    const id = this.editor?.id;
+    if (id) {
+      this.actions.export(this.titleOf(id), [id]);
+    }
   }
 
-  resetMappings() {
-    ConfirmDialogComponent.open(this.modalService, {
-      title: "Reset mappings",
-      message: "Reset the mappings to the ones in the mapping files? Mappings that only exist in memory are removed.",
-      confirmLabel: "Reset mappings",
-    })
-      .pipe(switchMap(() => this.wiremockService.resetMappings()))
-      .subscribe({
-        next: () => {
-          // do nothing
-        },
-        error: err => {
-          UtilService.showErrorMessage(this.messageService, err);
-        },
-      });
+  // ##### HEAD #####
+  protected get method(): string {
+    return getOption(this.editor!.draft.stub, "method") ?? "ANY";
   }
 
-  removeAllMappings() {
-    const count = this.result?.mappings.length ?? 0;
-    ConfirmDialogComponent.open(this.modalService, {
-      title: "Remove all mappings",
-      message: `Remove all ${count} mapping${count === 1 ? "" : "s"}?`,
-      confirmLabel: "Remove all",
-    })
-      .pipe(switchMap(() => this.wiremockService.deleteAllMappings()))
-      .subscribe({
-        next: () => {
-          this.messageService.setMessage(new Message("All mappings removed", MessageType.INFO));
-        },
-        error: err => {
-          UtilService.showErrorMessage(this.messageService, err);
-        },
-      });
+  protected get methods(): string[] {
+    return METHODS.includes(this.method) ? METHODS : [this.method, ...METHODS];
   }
 
-  resetAllScenarios() {
-    ConfirmDialogComponent.open(this.modalService, {
-      title: "Reset scenarios",
-      message: "Reset all scenarios to their initial state?",
-      confirmLabel: "Reset scenarios",
-    })
-      .pipe(switchMap(() => this.wiremockService.resetScenarios()))
-      .subscribe({
-        next: () => {
-          this.messageService.setMessage(new Message("Reset of all scenarios successful", MessageType.INFO));
-        },
-        error: err => {
-          UtilService.showErrorMessage(this.messageService, err);
-        },
-      });
+  /** The head shows the draft, which would overwrite JSON that is not valid yet. */
+  protected get headReadOnly(): boolean {
+    return this.readOnly || this.editor!.jsonInvalid;
   }
 
-  // ##### IMPORT / EXPORT #####
-  exportAllMappings() {
-    this.downloadMappings("all");
+  private editHead(edit: (editor: MappingEditor) => void): void {
+    const editor = this.editor!;
+    edit(editor);
+    editor.headChanged();
   }
 
-  exportMapping(item: Item) {
-    this.downloadMappings(item.getTitle() || item.getId(), [item.getId()]);
+  protected setName(name: string): void {
+    this.editHead(({ form }) => form.setText("name", name));
   }
 
-  private downloadMappings(scope: string, ids?: string[]) {
-    this.wiremockService.downloadMappings(scope, ids).subscribe({
-      error: err => UtilService.showErrorMessage(this.messageService, err),
-    });
+  protected setMethod(method: string): void {
+    this.editHead(({ form }) => form.setText("method", method));
   }
 
-  onImportFileSelected(event: Event) {
+  protected setUrl(url: string): void {
+    this.editHead(({ form }) => form.setUrl(url));
+  }
+
+  protected setUrlType(type: string): void {
+    this.editHead(({ form }) => form.setUrlType(URL_TYPES.find(known => known === type)));
+  }
+
+  // ##### IMPORT #####
+  onImportFileSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     // allow to choose the same file again
     input.value = "";
     if (file) {
-      this.importMappingsFromFile(file);
+      this.importFile(file);
     }
   }
 
-  /** Preview of the file, options, confirmation if mappings get removed, then POST /__admin/mappings/import. */
-  importMappingsFromFile(file: File) {
-    from(file.text())
-      .pipe(
-        map(text => MappingTransfer.parseImport(text)),
-        catchError(err => {
-          this.messageService.setMessage(
-            new Message(`Cannot import "${file.name}": ${err.message ?? err}`, MessageType.ERROR, 10000)
-          );
-          return EMPTY;
-        }),
-        switchMap(mappings => {
-          const existingIds = (this.result?.mappings ?? []).map(mapping => mapping.getId());
-          return ImportMappingsComponent.open(this.modalService, file.name, mappings, existingIds).pipe(
-            switchMap(options => this.confirmImport(mappings, existingIds, options)),
-            switchMap(options =>
-              this.wiremockService
-                .importMappings(MappingTransfer.importBody(mappings, options))
-                .pipe(map(() => mappings.length))
-            )
-          );
-        })
-      )
-      .subscribe({
-        next: count => {
-          this.messageService.setMessage(
-            new Message(`Imported ${count} mapping${count === 1 ? "" : "s"} from "${file.name}"`, MessageType.INFO)
-          );
-        },
-        error: err => {
-          this.messageService.setMessage(
-            new Message(
-              `Import of "${file.name}" failed: ${MappingsComponent.serverError(err)}`,
-              MessageType.ERROR,
-              10000
-            )
-          );
-        },
-      });
-  }
-
-  private confirmImport(mappings: any[], existingIds: string[], options: ImportOptions): Observable<ImportOptions> {
-    if (!options.deleteAllNotInImport) {
-      return of(options);
-    }
-    const removed = MappingTransfer.preview(mappings, existingIds).notInImport.length;
-    return ConfirmDialogComponent.open(this.modalService, {
-      title: "Import and remove mappings",
-      message: `Import ${mappings.length} mapping${mappings.length === 1 ? "" : "s"} and remove ${removed} existing mapping${
-        removed === 1 ? "" : "s"
-      } that ${removed === 1 ? "is" : "are"} not in the file?`,
-      confirmLabel: "Import and remove",
-    }).pipe(map(() => options));
-  }
-
-  /** The details of a WireMock admin error response ({"errors": [{title, detail}]}) or the plain message. */
-  private static serverError(err: any): string {
-    const errors = err?.error?.errors;
-    if (Array.isArray(errors) && errors.length > 0) {
-      return errors.map((e: any) => [e.title, e.detail].filter(Boolean).join(": ")).join("\n");
-    }
-    if (typeof err?.error === "string" && err.error.length > 0) {
-      return err.error;
-    }
-    return err?.message ?? String(err);
-  }
-
-  private isEditing(): boolean {
-    return this.editMode === State.EDIT || this.editMode === State.NEW;
+  private importFile(file: File): void {
+    this.actions.import(
+      file,
+      (this.result?.mappings ?? []).map(mapping => mapping.getId())
+    );
   }
 
   private acceptsDrop(event: DragEvent): boolean {
-    return !this.isEditing() && !this.loginService?.isReadOnly() && MappingsComponent.hasFiles(event);
-  }
-
-  private static hasFiles(event: DragEvent): boolean {
-    return Array.from(event.dataTransfer?.types ?? []).includes("Files");
+    return !this.dirty && !this.readOnly && Array.from(event.dataTransfer?.types ?? []).includes("Files");
   }
 
   @HostListener("dragover", ["$event"])
@@ -437,238 +585,7 @@ export class MappingsComponent implements OnInit, OnDestroy, WebSocketListener {
     event.preventDefault();
     const file = event.dataTransfer?.files?.[0];
     if (file) {
-      this.importMappingsFromFile(file);
+      this.importFile(file);
     }
   }
-
-  onMessage(): void {
-    this.loadMappings();
-  }
-
-  // ##### HELPER #####
-  private showHelperErrorMessage(err: any) {
-    this.messageService.setMessage(
-      new Message(
-        err.name + ": message=" + err.message + ", lineNumber=" + err.lineNumber + ", columnNumber=" + err.columnNumber,
-        MessageType.ERROR
-      )
-    );
-  }
-
-  getMappingForHelper(): StubMapping | undefined {
-    if (this.editorText) {
-      try {
-        return JSON.parse(this.editorText);
-      } catch (err) {
-        this.showHelperErrorMessage(err);
-      }
-    }
-    return undefined;
-  }
-
-  private setMappingForHelper(mapping?: StubMapping): void {
-    if (UtilService.isUndefined(mapping)) {
-      return;
-    }
-    try {
-      this.editorText = UtilService.prettify(UtilService.itemModelStringify(mapping));
-    } catch (err) {
-      this.showHelperErrorMessage(err);
-    }
-  }
-
-  helpersAddFolder(): void {
-    this.setMappingForHelper(MappingHelperService.helperAddFolder(this.getMappingForHelper()));
-  }
-
-  helpersAddComment(): void {
-    this.setMappingForHelper(MappingHelperService.helperAddComment(this.getMappingForHelper()));
-  }
-
-  helpersAddDelay(): void {
-    this.setMappingForHelper(MappingHelperService.helperAddDelay(this.getMappingForHelper()));
-  }
-
-  helpersAddPriority(): void {
-    this.setMappingForHelper(MappingHelperService.helperAddPriority(this.getMappingForHelper()));
-  }
-
-  helpersAddHeaderRequest(): void {
-    this.setMappingForHelper(MappingHelperService.helperAddHeaderRequest(this.getMappingForHelper()));
-  }
-
-  helpersAddHeaderResponse(): void {
-    this.setMappingForHelper(MappingHelperService.helperAddHeaderResponse(this.getMappingForHelper()));
-  }
-
-  helpersAddScenario() {
-    this.setMappingForHelper(MappingHelperService.helperAddScenario(this.getMappingForHelper()));
-  }
-
-  helpersToJsonBody() {
-    try {
-      this.setMappingForHelper(MappingHelperService.helperToJsonBody(this.getMappingForHelper()));
-    } catch (err) {
-      this.messageService.setMessage(
-        new Message(MappingsComponent.ACTION_FAILURE_PREFIX + "Probably no json", MessageType.ERROR)
-      );
-    }
-  }
-
-  helpersAddProxyUrl() {
-    this.setMappingForHelper(MappingHelperService.helperAddProxyBaseUrl(this.getMappingForHelper()));
-  }
-
-  helpersAddRemoveProxyPathPrefix() {
-    this.setMappingForHelper(MappingHelperService.helperAddRemoveProxyPathPrefix(this.getMappingForHelper()));
-  }
-
-  helpersAddProxyHeader() {
-    this.setMappingForHelper(MappingHelperService.helperAddAdditionalProxyRequestHeaders(this.getMappingForHelper()));
-  }
-
-  helpersAddTransformer() {
-    this.setMappingForHelper(MappingHelperService.helperAddResponseTemplatingTransformer(this.getMappingForHelper()));
-  }
-
-  helpersAddWebhook() {
-    this.setMappingForHelper(MappingHelperService.helperAddWebhook(this.getMappingForHelper()));
-  }
-
-  ngOnDestroy(): void {
-    this.ngUnsubscribe.next(true);
-    this.ngUnsubscribe.complete();
-  }
-
-  helpersCopyJsonPath() {
-    if (UtilService.copyToClipboard("{{jsonPath request.body '$.'}}")) {
-      this.messageService.setMessage(new Message("jsonPath copied to clipboard", MessageType.INFO));
-    } else {
-      this.messageService.setMessage(new Message(MappingsComponent.COPY_FAILURE, MessageType.ERROR));
-    }
-  }
-
-  helpersCopyXpath() {
-    if (UtilService.copyToClipboard("{{xPath request.body '/'}}")) {
-      this.messageService.setMessage(new Message("xPath copied to clipboard", MessageType.INFO));
-    } else {
-      this.messageService.setMessage(new Message(MappingsComponent.COPY_FAILURE, MessageType.ERROR));
-    }
-  }
-
-  helpersCopySoap() {
-    if (UtilService.copyToClipboard("{{soapXPath request.body '/'}}")) {
-      this.messageService.setMessage(new Message("soapXPath copied to clipboard", MessageType.INFO));
-    } else {
-      this.messageService.setMessage(new Message(MappingsComponent.COPY_FAILURE, MessageType.ERROR));
-    }
-  }
-
-  editViaKeyboard($event: Event, activeItem?: Item) {
-    if (activeItem && (!activeItem.isProxy() || activeItem.isProxyEnabled())) {
-      if (this.editMode === State.NORMAL) {
-        this.editMapping(activeItem);
-      }
-    }
-
-    $event.stopPropagation();
-    return false;
-  }
-
-  abortViaKeyboard($event: Event) {
-    if (this.editMode === State.EDIT || this.editMode === State.NEW) {
-      this.editMode = State.NORMAL;
-    }
-
-    $event.stopPropagation();
-    return false;
-  }
-
-  saveViaKeyboard($event: Event, activeItem?: Item) {
-    if (activeItem) {
-      if (this.editMode === State.NEW) {
-        this.saveNewMapping();
-      } else if (this.editMode === State.EDIT) {
-        this.saveEditMapping(activeItem);
-      }
-    }
-
-    $event.stopPropagation();
-    return false;
-  }
-
-  cancelEditing() {
-    this.editMode = State.NORMAL;
-    this.editorText = this.currentMappingText;
-  }
-
-  downloadFile() {
-    if (this.bodyFileName) {
-      this.wiremockService.downloadFile(this.bodyFileName).subscribe({
-        error: err => {
-          this.messageService.setMessage(new Message(`Download failed.\n${err.message}`, MessageType.ERROR));
-        },
-      });
-    }
-  }
-
-  uploadFile(event: any) {
-    const fileList = event.target.files as FileList;
-
-    if (fileList && fileList.length > 0) {
-      const file = fileList[0];
-
-      FileNameComponent.open(this.modalService, file.name)
-        .pipe(
-          switchMap(fileName => this.wiremockService.uploadFile(file, fileName).pipe(map(() => fileName))),
-          tap(fileName => {
-            if (this.editorText) {
-              this.setMappingForHelper(
-                MappingHelperService.helperSetBodyFileName(this.getMappingForHelper(), fileName)
-              );
-            }
-          })
-        )
-        .subscribe({
-          next: () => {
-            this.messageService.setMessage(new Message(`File "${file.name}" uploaded.`, MessageType.INFO));
-          },
-          error: err => {
-            this.messageService.setMessage(
-              new Message(`File upload failed.\n${err.message || err}`, MessageType.ERROR)
-            );
-          },
-        });
-    }
-  }
-
-  deleteFile() {
-    if (this.bodyFileName) {
-      const fileName = this.bodyFileName;
-      ConfirmDialogComponent.open(this.modalService, {
-        title: "Delete file",
-        message: `Delete file "${fileName}"? This cannot be undone.`,
-      })
-        .pipe(switchMap(() => this.wiremockService.deleteFile(fileName)))
-        .subscribe({
-          next: () => {
-            this.messageService.setMessage(new Message(`File "${fileName}" deleted.`, MessageType.INFO));
-            if (this.editorText) {
-              this.setMappingForHelper(MappingHelperService.helperRemoveBodyFileName(this.getMappingForHelper()));
-            }
-          },
-          error: err => {
-            this.messageService.setMessage(
-              new Message(`File deletion failed.\n${err.message || err}`, MessageType.ERROR)
-            );
-          },
-        });
-    }
-  }
-}
-
-export enum State {
-  NORMAL,
-  EDIT,
-  NEW,
 }

@@ -94,17 +94,47 @@ describe("ServeEvent", () => {
       expect(JSON.parse(event.getCode()).stubMapping).toBeUndefined();
     });
   });
+
+  describe("without a match", () => {
+    // the server sends a placeholder mapping with a random id for them
+    const unmatchedEntry = (): any => ({ ...stubbedEntry(), wasMatched: false, response: { status: 404 } });
+
+    it("has no mapping and is no pass-through", () => {
+      const event = new ServeEvent().deserialize(unmatchedEntry());
+
+      expect(event.isUnmatched()).toBeTrue();
+      expect(event.stubMapping).toBeUndefined();
+      expect(event.isPassThrough()).toBeFalse();
+      expect(event.getSummary().noMatch).toBeTrue();
+    });
+
+    it("gives the request the id of the event, which stays the same across reloads", () => {
+      expect(new ServeEvent().deserialize(unmatchedEntry()).request.getId()).toBe(unmatchedEntry().id);
+    });
+  });
 });
 
 describe("GetServeEventsResult", () => {
   it("keeps all matched entries when one of them passed through the browser proxy", () => {
-    const result = new GetServeEventsResult().deserialize(
-      { requests: [stubbedEntry(), passThroughEntry()], meta: { total: 2 }, requestJournalDisabled: false } as any,
-      true
-    );
+    const result = new GetServeEventsResult().deserialize({
+      requests: [stubbedEntry(), passThroughEntry()],
+      meta: { total: 2 },
+      requestJournalDisabled: false,
+    } as any);
 
     expect(result.requests.length).toBe(2);
     expect(result.requests[0].isPassThrough()).toBeFalse();
     expect(result.requests[1].isPassThrough()).toBeTrue();
+  });
+
+  it("reuses known events until the server completes them", () => {
+    const load = (timing: any, known?: any) =>
+      new GetServeEventsResult().deserialize({ requests: [{ ...stubbedEntry(), timing }] } as any, known).requests[0];
+    const first = load({ totalTime: null });
+    const known = new Map([[first.id, first]]);
+
+    expect(load({ totalTime: null }, known)).toBe(first);
+    expect(load({ totalTime: 12 }, known)).not.toBe(first);
+    expect(load({ totalTime: 12 }, known).timing?.totalTime).toBe(12);
   });
 });

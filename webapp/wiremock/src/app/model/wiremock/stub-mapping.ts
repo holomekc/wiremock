@@ -4,6 +4,8 @@ import { Item } from "./item";
 import { UtilService } from "../../services/util.service";
 import { Proxy } from "./proxy";
 import { ProxyConfig } from "./proxy-config";
+import { ItemSummary } from "./item-summary";
+import { StubJson } from "../stub-form/json-tree";
 import { ServeEventListenerDefinition } from "./serve-event-listener-definition";
 
 export class StubMapping extends Proxy implements Item {
@@ -23,30 +25,16 @@ export class StubMapping extends Proxy implements Item {
 
   metadata: any;
 
+  private _raw!: StubJson;
+
   constructor() {
     super();
-  }
-
-  static createEmpty(): StubMapping {
-    const mapping: StubMapping = new StubMapping();
-
-    mapping.request = new RequestPattern();
-    mapping.request.method = "GET";
-    mapping.request.url = "";
-
-    mapping.response = new ResponseDefinition();
-    mapping.response.status = 200;
-    mapping.response.jsonBody = {
-      some: "value",
-    };
-    mapping.response.headers = {
-      "Content-Type": "application/json",
-    };
-
-    return mapping;
+    // not part of the code and the search
+    Object.defineProperty(this, "_raw", { enumerable: false, writable: true });
   }
 
   deserialize(unchecked: StubMapping, proxyConfig?: ProxyConfig): StubMapping {
+    this._raw = unchecked;
     this.uuid = unchecked.uuid;
     this.name = unchecked.name;
     this.persistent = unchecked.persistent;
@@ -104,6 +92,17 @@ export class StubMapping extends Proxy implements Item {
     return result;
   }
 
+  getSummary(): ItemSummary {
+    const request = this.request;
+    return {
+      name: this.name,
+      method: request.method,
+      url: request.url ?? request.urlPattern ?? request.urlPath ?? request.urlPathPattern ?? request.urlPathTemplate,
+      status: this.response.status,
+      note: this.extractSoapResult(),
+    };
+  }
+
   private extractSoapResult(): string {
     let soapResult = "";
     let soap: RegExpExecArray | null;
@@ -126,6 +125,11 @@ export class StubMapping extends Proxy implements Item {
 
   getId(): string {
     return this.uuid;
+  }
+
+  /** The mapping as the server sent it, with the fields this class does not know. Do not change it. */
+  getRaw(): StubJson {
+    return this._raw;
   }
 
   getCode(): string {

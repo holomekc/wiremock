@@ -55,7 +55,7 @@ describe("TreeViewComponent", () => {
     expect(row("a-1").querySelector(".wmListItemSubtitle")!.textContent).toBe("subtitle-a-1");
     expect(row("a/b").classList).toContain("depth-1");
     expect(row("a/b").classList).toContain("wmFolderContainer");
-    expect(row("a/b").querySelectorAll(".line").length).toBe(1);
+    expect(row("a/b").getAttribute("aria-level")).toBe("2");
 
     row("a").click();
     fixture.detectChanges();

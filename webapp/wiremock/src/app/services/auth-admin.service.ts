@@ -7,6 +7,8 @@ export interface AdminUser {
   username: string;
   role: Role;
   totpEnabled?: boolean;
+  /** number of passkeys, missing on older servers */
+  passkeys?: number;
 }
 
 export interface ApiToken {
@@ -15,12 +17,16 @@ export interface ApiToken {
   role: Role;
   createdBy: string;
   createdAt: string;
+  /** missing until the token is used */
+  lastUsedAt?: string;
 }
 
 /** Only returned once, directly after creation. */
 export interface CreatedApiToken extends ApiToken {
   token: string;
 }
+
+const userUrl = (username: string): string => LoginService.url("auth/users/" + encodeURIComponent(username));
 
 /** User and API token management of the admin API (ADMIN only). */
 @Injectable({
@@ -38,16 +44,21 @@ export class AuthAdminService {
   }
 
   updateUser(username: string, change: { password?: string; role?: Role }): Observable<AdminUser> {
-    return this.http.put<AdminUser>(LoginService.url("auth/users/" + encodeURIComponent(username)), change);
+    return this.http.put<AdminUser>(userUrl(username), change);
   }
 
   deleteUser(username: string): Observable<void> {
-    return this.http.delete<void>(LoginService.url("auth/users/" + encodeURIComponent(username)));
+    return this.http.delete<void>(userUrl(username));
   }
 
   /** Turns off the two-factor login of a user, e.g. after a lost phone. */
   resetTotp(username: string): Observable<void> {
-    return this.http.delete<void>(LoginService.url("auth/users/" + encodeURIComponent(username) + "/totp"));
+    return this.http.delete<void>(userUrl(username) + "/totp");
+  }
+
+  /** Removes all passkeys of a user, e.g. after a lost device. */
+  removePasskeys(username: string): Observable<void> {
+    return this.http.delete<void>(userUrl(username) + "/passkeys");
   }
 
   getTokens(): Observable<ApiToken[]> {

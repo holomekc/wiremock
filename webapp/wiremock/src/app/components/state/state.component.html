@@ -1,31 +1,70 @@
-<wm-layout [items]="result ? result : []">
-  <ng-template #actions let-activeItem>
-    <div ngbDropdown class="btn-group" role="group">
-      <button id="wmScenarioStateDrop" type="button" class="btn btn-secondary dropdown-toggle" ngbDropdownToggle>
-        Set Scenario
-      </button>
-      <div ngbDropdownMenu class="dropdown-menu">
-        @for (state of activeItem?.possibleStates ? activeItem.possibleStates : []; track state) {
-          <button
-            [id]="state"
-            type="button"
-            class="dropdown-item"
-            [disabled]="state === activeItem.state"
-            wmWriteAction
-            (click)="setScenarioState(activeItem, state)">
-            {{ state }}
-          </button>
-        }
-      </div>
-    </div>
-    <div id="wmScenarioSection" ngbDropdown class="btn-group" role="group">
-      <button id="wmScenarioDrop" type="button" class="btn btn-secondary" wmWriteAction (click)="resetAllScenarios()">
-        <fa-icon icon="sync-alt"></fa-icon>
-        Reset all Scenarios
-      </button>
-    </div>
+<wm-layout heading="Scenarios" [items]="result ?? []">
+  <ng-template #listActions>
+    <button id="wmScenarioDrop" type="button" class="btn btn-secondary" wmWriteAction (click)="resetAllScenarios()">
+      Reset all
+    </button>
   </ng-template>
-  <ng-template #content let-activeItem>
-    <wm-state-machine [item]="activeItem"></wm-state-machine>
+  <ng-template #content let-scenario>
+    <wm-detail-head>
+      @if (scenario) {
+        <div wmTitle>
+          <div class="wmTitle">{{ scenario.name }}</div>
+          <div class="wmMute">{{ scenario.getSubtitle() }}</div>
+        </div>
+      }
+      @if (scenario) {
+        <ng-container wmActions>
+          <wm-seg label="View" [options]="views" [value]="view" (valueChange)="setView($event!)"></wm-seg>
+          <button type="button" class="btn btn-secondary" wmWriteAction (click)="resetScenario(scenario)">Reset</button>
+        </ng-container>
+      }
+    </wm-detail-head>
+    @if (scenario) {
+      @if (view === "Diagram") {
+        <wm-state-machine [scenario]="scenario" (stateChange)="setScenarioState(scenario, $event)"></wm-state-machine>
+      } @else {
+        <div class="wmScroll">
+          <wm-band heading="States"></wm-band>
+          <div class="wmSection">
+            @for (group of groupsOf(scenario); track group.state) {
+              @let current = group.state === scenario.state;
+              <div class="wmState" [class.wmCurrentState]="current">
+                @if (group.state === undefined) {
+                  <span class="wmStateName">Any state</span>
+                } @else {
+                  <!-- No common name: the arrow keys must not change the state on the way -->
+                  <input
+                    type="radio"
+                    [id]="'wmState' + $index"
+                    [checked]="current"
+                    [disabled]="!scenario.possibleStates.includes(group.state)"
+                    wmWriteAction
+                    (click)="$event.preventDefault(); setScenarioState(scenario, group.state)" />
+                  <label class="wmStateName" [for]="'wmState' + $index">{{ group.state }}</label>
+                  @if (current) {
+                    <span class="wmStateNow">Current</span>
+                  }
+                }
+                @for (transition of group.transitions; track transition.mapping.uuid) {
+                  @let stub = transition.mapping.getSummary();
+                  <div class="wmTransition">
+                    <a routerLink="/mappings" [queryParams]="{ active: transition.mapping.uuid }">
+                      @if (stub.name) {
+                        <span class="wmStubName">{{ stub.name }}</span>
+                      }
+                      <wm-method [value]="stub.method"></wm-method><span class="wmMono">{{ stub.url }}</span>
+                    </a>
+                    <div>
+                      <fa-icon icon="arrow-right"></fa-icon>
+                      {{ transition.to === transition.from ? "Unchanged" : transition.to }}
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        </div>
+      }
+    }
   </ng-template>
 </wm-layout>

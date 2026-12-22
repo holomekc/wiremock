@@ -23,6 +23,18 @@ describe("WiremockService journal", () => {
     http.verify();
   });
 
+  it("counts the unmatched requests without loading them", () => {
+    let count: number | undefined;
+
+    service.getUnmatchedCount().subscribe(result => (count = result));
+
+    const request = http.expectOne(r => r.url === environment.url + "requests");
+    expect(request.request.params.get("unmatched")).toBe("true");
+    expect(request.request.params.get("limit")).toBe("1");
+    request.flush({ requests: [], meta: { total: 42 }, requestJournalDisabled: false });
+    expect(count).toBe(42);
+  });
+
   it("asks the server for the near misses of a logged request", () => {
     const journalJson = {
       id: "r1",
@@ -39,7 +51,7 @@ describe("WiremockService journal", () => {
       protocol: "HTTP/1.1",
       queryParams: { x: { key: "x", values: ["1"] } },
     };
-    const nearMisses: NearMiss[] = [{ request: {}, stubMapping: { id: "s1" }, matchResult: { distance: 0.1 } }];
+    const nearMisses = '[{"request":{},"stubMapping":{"id":"s1","n":1.0},"matchResult":{"distance":0.1}}]';
     let emitted: NearMiss[] | undefined;
 
     service.findNearMisses(new LoggedRequest().deserialize(journalJson as any)).subscribe(result => (emitted = result));
@@ -53,9 +65,9 @@ describe("WiremockService journal", () => {
     expect(sent.bodyAsBase64).toBe("e30=");
     expect(sent.loggedDate).toBe(1700000000000);
     expect(sent.date).toBeUndefined();
-    request.flush({ nearMisses });
+    request.flush(`{"nearMisses":${nearMisses}}`);
 
-    expect(emitted).toEqual(nearMisses);
+    expect(JSON.stringify(emitted)).toBe(nearMisses);
   });
 
   it("asks the server only for matched requests logged after since", () => {
@@ -69,7 +81,7 @@ describe("WiremockService journal", () => {
 
   it("asks the server only for unmatched requests logged after since and keeps the journal total", () => {
     let emitted: any;
-    service.getUnmatched(undefined, new Date("2026-12-21T11:45:00.000Z")).subscribe(result => (emitted = result));
+    service.getRequests(undefined, new Date("2026-12-21T11:45:00.000Z"), true).subscribe(result => (emitted = result));
 
     const request = http.expectOne(req => req.url === environment.url + "requests");
     expect(request.request.params.get("unmatched")).toBe("true");
@@ -78,17 +90,14 @@ describe("WiremockService journal", () => {
     request.flush({ requests: [{ request: { url: "/a" } }], meta: { total: 42 }, requestJournalDisabled: false });
 
     expect(emitted.meta).toEqual({ total: 42 });
-    expect(emitted.requests).toEqual([{ url: "/a" }]);
   });
 
-  it("gives each unmatched request the id of its serve event, which stays the same across reloads", () => {
-    let emitted: any;
-    service.getUnmatched(200).subscribe(result => (emitted = result));
+  it("loads a single request without a retry", () => {
+    let status: number | undefined;
+    service.getRequest("e1").subscribe({ error: err => (status = err.status) });
 
-    http
-      .expectOne(req => req.url === environment.url + "requests")
-      .flush({ requests: [{ id: "e1", request: { url: "/a", method: "GET", loggedDate: 0 } }] });
+    http.expectOne(environment.url + "requests/e1").flush("", { status: 404, statusText: "Not Found" });
 
-    expect(new LoggedRequest().deserialize(emitted.requests[0]).getId()).toBe("e1");
+    expect(status).toBe(404);
   });
 });

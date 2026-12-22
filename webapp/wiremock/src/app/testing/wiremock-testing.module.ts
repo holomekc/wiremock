@@ -11,10 +11,12 @@ import { HighlightModule, provideHighlightOptions } from "ngx-highlightjs";
 import { NEVER } from "rxjs";
 import { AppComponent } from "../app.component";
 import { HomeComponent } from "../components/home/home.component";
+import { MappingFormComponent } from "../components/mappings/mapping-form.component";
 import { MappingsComponent } from "../components/mappings/mappings.component";
 import { ListViewComponent } from "../components/list-view/list-view.component";
-import { MatchedComponent } from "../components/matched/matched.component";
-import { UnmatchedComponent } from "../components/unmatched/unmatched.component";
+import { RequestsComponent } from "../components/requests/requests.component";
+import { RequestDetailComponent } from "../components/requests/request-detail.component";
+import { RequestBodyComponent } from "../components/requests/request-body.component";
 import { LayoutComponent } from "../components/layout/layout.component";
 import { CodeEntryComponent } from "../components/code-entry/code-entry.component";
 import { RawSeparatedComponent } from "../components/raw-separated/raw-separated.component";
@@ -33,7 +35,6 @@ import { DialogRecordingComponent } from "../dialogs/dialog-recording/dialog-rec
 import { CodeEditorComponent } from "../components/code-editor/code-editor.component";
 import { StateComponent } from "../components/state/state.component";
 import { StateMachineComponent } from "../components/state-machine/state-machine.component";
-import { StateMappingInfoComponent } from "../components/state-mapping-info/state-mapping-info.component";
 import { CurlPreviewComponent } from "../components/curl-preview/curl-preview.component";
 import { MappingTestComponent } from "../components/mapping-test/mapping-test.component";
 import { TreeViewComponent } from "../components/tree-view/tree-view.component";
@@ -46,7 +47,12 @@ import { NearMissesComponent } from "../components/near-misses/near-misses.compo
 import { JournalFilterComponent } from "../components/journal-filter/journal-filter.component";
 import { WebSocketService } from "../services/web-socket.service";
 import { WiremockService } from "../services/wiremock.service";
+import { UI } from "../ui";
 import { WriteActionDirective } from "../directives/write-action.directive";
+import * as hljs from "highlight.js/lib/core";
+import * as hljsJson from "highlight.js/lib/languages/json";
+import * as hljsXml from "highlight.js/lib/languages/xml";
+import * as hljsHttp from "highlight.js/lib/languages/http";
 
 // Same declarations as AppModule, so a component under test finds its child components,
 // directives and pipes. Keep in sync with app.module.ts.
@@ -54,9 +60,11 @@ const DECLARATIONS = [
   AppComponent,
   HomeComponent,
   MappingsComponent,
+  MappingFormComponent,
   ListViewComponent,
-  MatchedComponent,
-  UnmatchedComponent,
+  RequestsComponent,
+  RequestDetailComponent,
+  RequestBodyComponent,
   LayoutComponent,
   CodeEntryComponent,
   RawSeparatedComponent,
@@ -75,7 +83,6 @@ const DECLARATIONS = [
   CodeEditorComponent,
   StateComponent,
   StateMachineComponent,
-  StateMappingInfoComponent,
   CurlPreviewComponent,
   MappingTestComponent,
   TreeViewComponent,
@@ -97,6 +104,7 @@ const MODULES = [
   FontAwesomeModule,
   HighlightModule,
   WriteActionDirective,
+  ...UI,
 ];
 
 /**
@@ -113,11 +121,11 @@ const MODULES = [
     provideHttpClientTesting(),
     provideRouter([]),
     provideHighlightOptions({
-      coreLibraryLoader: () => import("highlight.js/lib/core"),
+      coreLibraryLoader: () => Promise.resolve(hljs),
       languages: {
-        json: () => import("highlight.js/lib/languages/json"),
-        xml: () => import("highlight.js/lib/languages/xml"),
-        http: () => import("highlight.js/lib/languages/http"),
+        json: () => Promise.resolve(hljsJson),
+        xml: () => Promise.resolve(hljsXml),
+        http: () => Promise.resolve(hljsHttp),
       },
     }),
     WiremockService,

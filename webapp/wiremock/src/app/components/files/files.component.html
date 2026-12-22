@@ -1,77 +1,81 @@
 <wm-layout
-  [items]="files ? files : []"
+  heading="Files"
+  [items]="files ?? []"
   [activeItemId]="activeItemId"
   (activeItemChange)="onActiveItemChange($event)"
   [supportsTreeView]="true"
   [supportsListView]="false">
-  <ng-template #actions let-activeItem>
-    <div class="btn-group" role="group">
-      @if (state === State.NEW) {
-        <button type="button" class="btn btn-secondary" wmWriteAction (click)="saveNewFile()">
-          <fa-icon icon="save"></fa-icon>
-          Save
-        </button>
-      }
-      @if (state === State.EDIT) {
-        <button type="button" class="btn btn-secondary" wmWriteAction (click)="saveEditFile(activeItem)">
-          <fa-icon icon="save"></fa-icon>
-          Save
-        </button>
-      }
-      @if (state === State.NORMAL) {
-        <button type="button" class="btn btn-secondary" wmWriteAction (click)="addNewFile()">
-          <fa-icon icon="add"></fa-icon>
-          New
-        </button>
-        <button
-          type="button"
-          class="btn btn-secondary"
-          wmWriteAction
-          (click)="editFile(activeItem)"
-          [disabled]="!activeItem">
-          <fa-icon icon="pencil"></fa-icon>
-          Edit
-        </button>
-        <input type="file" class="file-input hidden" (change)="uploadFile($event)" #fileUpload />
-        <button type="button" class="btn btn-secondary" wmWriteAction (click)="fileUpload.click()">
-          <fa-icon icon="upload"></fa-icon>
-          Upload
-        </button>
-        <button type="button" class="btn btn-secondary" (click)="downloadFile(activeItem)" [disabled]="!activeItem">
-          <fa-icon icon="download"></fa-icon>
-          Download
-        </button>
-        <button type="button" class="btn btn-secondary" (click)="copyBodyFileName(activeItem)" [disabled]="!activeItem">
-          <fa-icon icon="copy"></fa-icon>
-          Copy BodyFileName
-        </button>
-        <button
-          type="button"
-          class="btn btn-secondary"
-          wmWriteAction
-          (click)="deleteFile(activeItem)"
-          [disabled]="!activeItem">
-          <fa-icon icon="trash"></fa-icon>
-          Delete
-        </button>
-      }
-      @if (state === State.EDIT || state === State.NEW) {
-        <button type="button" class="btn btn-secondary" (click)="cancelEditing(activeItem)">
-          <fa-icon icon="times"></fa-icon>
-          Cancel
-        </button>
-      }
-    </div>
+  <ng-template #listActions>
+    <input type="file" class="hidden" (change)="uploadFile($event)" #fileUpload />
+    <button type="button" class="btn btn-secondary" wmWriteAction (click)="fileUpload.click()">
+      <fa-icon icon="upload"></fa-icon> Upload
+    </button>
+    <button type="button" class="btn btn-secondary" wmWriteAction (click)="addNewFile()">
+      <fa-icon icon="plus"></fa-icon> New
+    </button>
   </ng-template>
-  <ng-template #content let-activeItem>
-    <div id="wmFileContent" class="container-fluid column">
-      Code
-      <wm-code-editor
-        #editor
-        [code]="editorContent"
-        [language]="editorLanguage"
-        [options]="state === State.NORMAL ? codeReadOnlyOptions : codeOptions"
-        (valueChange)="editorValueChange($event)"></wm-code-editor>
-    </div>
+  <ng-template #content>
+    <wm-detail-head>
+      @if (file) {
+        <div wmTitle>
+          <div class="wmTitle">{{ file.getTitle() }}</div>
+          @if (file.getFolderName()) {
+            <div class="wmFolder">{{ file.getFolderName() }}</div>
+          }
+        </div>
+      }
+      @if (file) {
+        <ng-container wmActions>
+          <button
+            type="button"
+            class="btn btn-secondary wmIconButton"
+            title="Copy name"
+            aria-label="Copy name"
+            (click)="copyBodyFileName(file)">
+            <fa-icon icon="copy"></fa-icon> <span>Copy name</span>
+          </button>
+          <button
+            type="button"
+            class="btn btn-secondary wmIconButton"
+            title="Rename"
+            aria-label="Rename"
+            wmWriteAction
+            (click)="renameFile(file)">
+            <fa-icon icon="pencil"></fa-icon> <span>Rename</span>
+          </button>
+          @if (!draft?.isNew) {
+            <button
+              type="button"
+              class="btn btn-secondary wmIconButton"
+              title="Download"
+              aria-label="Download"
+              (click)="downloadFile(file)">
+              <fa-icon icon="download"></fa-icon> <span>Download</span>
+            </button>
+            <button
+              type="button"
+              class="btn btn-secondary wmIconButton"
+              title="Delete"
+              aria-label="Delete"
+              wmWriteAction
+              (click)="deleteFile(file)">
+              <fa-icon icon="trash"></fa-icon> <span>Delete</span>
+            </button>
+          }
+        </ng-container>
+      }
+    </wm-detail-head>
+    <!-- An editor of its own for each file, so undo never brings back the text of another one -->
+    @for (shown of draft ? [draft] : []; track shown) {
+      <div class="wmFileContent">
+        <wm-code-editor
+          raw
+          [code]="shown.text"
+          [language]="language"
+          [options]="readOnly || shown.binary ? readOptions : writeOptions"
+          (valueChange)="editorValueChange($event)"></wm-code-editor>
+      </div>
+    }
+    <wm-save-bar [visible]="!!draft?.dirty" (save)="save()" (discard)="discard()"></wm-save-bar>
   </ng-template>
 </wm-layout>

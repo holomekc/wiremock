@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2017-2025 Thomas Akehurst
+ * Copyright (C) 2017-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,6 +19,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.proxyAllTo;
 import static com.github.tomakehurst.wiremock.common.LocalNotifier.notifier;
 import static com.github.tomakehurst.wiremock.common.ParameterUtils.indexOf;
 
+import com.github.tomakehurst.wiremock.admin.model.GetServeEventsResult;
 import com.github.tomakehurst.wiremock.common.Json;
 import com.github.tomakehurst.wiremock.core.Admin;
 import com.github.tomakehurst.wiremock.extension.Extensions;
@@ -27,6 +28,7 @@ import com.github.tomakehurst.wiremock.store.BlobStore;
 import com.github.tomakehurst.wiremock.store.RecorderStateStore;
 import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
 import com.github.tomakehurst.wiremock.stubbing.StubMapping;
+import com.github.tomakehurst.wiremock.verification.RequestJournalDisabledException;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -54,13 +56,14 @@ public class Recorder {
       return;
     }
 
+    List<ServeEvent> serveEvents = serveEvents();
+
     StubMapping proxyMapping = null;
     if (spec.getTargetBaseUrl() != null && !spec.getTargetBaseUrl().isEmpty()) {
       proxyMapping = proxyAllTo(spec.getTargetBaseUrl()).build();
       admin.addStubMapping(proxyMapping);
     }
 
-    List<ServeEvent> serveEvents = admin.getServeEvents().getServeEvents();
     UUID initialId = serveEvents.isEmpty() ? null : serveEvents.get(0).getId();
     state = state.start(initialId, proxyMapping, spec);
     stateStore.set(state);
@@ -74,7 +77,7 @@ public class Recorder {
       throw new NotRecordingException();
     }
 
-    List<ServeEvent> serveEvents = admin.getServeEvents().getServeEvents();
+    List<ServeEvent> serveEvents = serveEvents();
 
     UUID lastId = serveEvents.isEmpty() ? null : serveEvents.get(0).getId();
     state = state.stop(lastId);
@@ -99,6 +102,14 @@ public class Recorder {
 
     notifier().info("Stopped recording. Stubs captured:\n" + Json.write(result.getStubMappings()));
     return result;
+  }
+
+  private List<ServeEvent> serveEvents() {
+    GetServeEventsResult result = admin.getServeEvents();
+    if (result.isRequestJournalDisabled()) {
+      throw new RequestJournalDisabledException();
+    }
+    return result.getServeEvents();
   }
 
   private static Predicate<ServeEvent> withId(final UUID id) {

@@ -15,6 +15,7 @@
  */
 package com.github.tomakehurst.wiremock.gui.auth;
 
+import static com.github.tomakehurst.wiremock.http.RequestMethod.DELETE;
 import static com.github.tomakehurst.wiremock.http.RequestMethod.GET;
 import static com.github.tomakehurst.wiremock.http.RequestMethod.HEAD;
 import static com.github.tomakehurst.wiremock.http.RequestMethod.OPTIONS;
@@ -37,6 +38,8 @@ public class AdminAccessPolicy {
           rule(POST, "/auth/login"),
           rule(POST, "/auth/setup"),
           rule(POST, "/auth/login/totp"),
+          rule(POST, "/auth/login/passkey"),
+          rule(POST, "/auth/login/passkey/options"),
           rule(GET, "/health"));
 
   private static final List<Rule> READ_ONLY_ALLOWED =
@@ -72,7 +75,12 @@ public class AdminAccessPolicy {
           rule(POST, "/auth/password"),
           rule(POST, "/auth/totp/setup"),
           rule(POST, "/auth/totp/enable"),
-          rule(POST, "/auth/totp/disable"));
+          rule(POST, "/auth/totp/disable"),
+          rule(POST, "/auth/totp/recovery-codes"),
+          rule(GET, "/auth/passkeys"),
+          rule(POST, "/auth/passkeys"),
+          rule(POST, "/auth/passkeys/options"),
+          rule(DELETE, "/auth/passkeys/{id}"));
 
   public boolean isPublic(RequestMethod method, String path) {
     return matchesAny(PUBLIC, method, path);

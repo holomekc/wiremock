@@ -19,7 +19,10 @@ import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
-/** A stored API token. Only the SHA-256 hash of the token is kept; createdAt is ISO-8601. */
+/**
+ * A stored API token. Only the SHA-256 hash of the token is kept; createdAt and lastUsedAt are
+ * ISO-8601. lastUsedAt is {@code null} for unused tokens.
+ */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public final class ApiToken {
 
@@ -33,9 +36,14 @@ public final class ApiToken {
       @JsonProperty("role") Role role,
       @JsonProperty("createdBy") String createdBy,
       @JsonProperty("createdAt") String createdAt,
+      @JsonProperty("lastUsedAt") String lastUsedAt,
       @JsonProperty("tokenHash") String tokenHash) {
-    this.info = new TokenView(id, name, role, createdBy, createdAt);
+    this.info = new TokenView(id, name, role, createdBy, createdAt, lastUsedAt);
     this.tokenHash = tokenHash;
+  }
+
+  ApiToken usedAt(String lastUsedAt) {
+    return new ApiToken(id(), name(), role(), createdBy(), createdAt(), lastUsedAt, tokenHash);
   }
 
   @JsonProperty("id")
@@ -63,6 +71,11 @@ public final class ApiToken {
     return info.createdAt;
   }
 
+  @JsonProperty("lastUsedAt")
+  public String lastUsedAt() {
+    return info.lastUsedAt;
+  }
+
   @JsonProperty("tokenHash")
   public String tokenHash() {
     return tokenHash;
@@ -80,13 +93,16 @@ public final class ApiToken {
     private final Role role;
     private final String createdBy;
     private final String createdAt;
+    private final String lastUsedAt;
 
-    TokenView(String id, String name, Role role, String createdBy, String createdAt) {
+    TokenView(
+        String id, String name, Role role, String createdBy, String createdAt, String lastUsedAt) {
       this.id = id;
       this.name = name;
       this.role = role;
       this.createdBy = createdBy;
       this.createdAt = createdAt;
+      this.lastUsedAt = lastUsedAt;
     }
 
     @JsonProperty("id")
@@ -112,6 +128,11 @@ public final class ApiToken {
     @JsonProperty("createdAt")
     public String createdAt() {
       return createdAt;
+    }
+
+    @JsonProperty("lastUsedAt")
+    public String lastUsedAt() {
+      return lastUsedAt;
     }
   }
 }

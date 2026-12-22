@@ -66,6 +66,14 @@ describe("LoginService", () => {
       expect(service.state).toEqual(state);
     });
 
+    it("keeps passkeyLogin from auth/me, older servers do not send it", async () => {
+      const withPasskeys = await init(req => req.flush(me({ authenticated: false, passkeyLogin: true })));
+      expect(withPasskeys.passkeyLogin).toBeTrue();
+
+      const older = await init(req => req.flush(me({ authenticated: false })));
+      expect(older.passkeyLogin).toBeFalse();
+    });
+
     it("keeps setupRequired from auth/me", async () => {
       const state = await init(req =>
         req.flush(me({ authenticated: false, setupRequired: true, user: null, role: null, csrfToken: null }))
@@ -250,6 +258,13 @@ describe("LoginService", () => {
       expect(disableReq.request.body).toEqual({ password: "a-long-password" });
       disableReq.flush(null, { status: 204, statusText: "No Content" });
       await disable;
+
+      const renew = firstValueFrom(service.renewRecoveryCodes("a-long-password"));
+      const renewReq = http.expectOne(environment.url + "auth/totp/recovery-codes");
+      expect(renewReq.request.method).toBe("POST");
+      expect(renewReq.request.body).toEqual({ password: "a-long-password" });
+      renewReq.flush({ recoveryCodes: ["c", "d"] });
+      expect(await renew).toEqual(["c", "d"]);
     });
 
     it("changes the password via POST auth/password", async () => {

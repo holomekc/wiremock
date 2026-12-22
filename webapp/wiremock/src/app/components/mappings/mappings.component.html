@@ -1,272 +1,162 @@
+<input
+  type="file"
+  class="hidden"
+  id="wmImportFile"
+  accept=".json,application/json"
+  aria-label="Import file"
+  (change)="onImportFileSelected($event)"
+  #importInput />
 <wm-layout
+  heading="Mappings"
   [items]="result ? result.mappings : []"
-  [activeItemId]="activeItemId"
-  (activeItemChange)="onActiveItemChange($event)"
-  [supportsTreeView]="true">
-  <ng-template #actions let-activeItem>
-    <input
-      type="file"
-      class="file-input hidden"
-      accept=".json,application/json"
-      (change)="onImportFileSelected($event)"
-      #importFile />
-    <div class="btn-group" role="group">
-      @if (editMode === State.NEW) {
-        <button type="button" class="btn btn-secondary" wmWriteAction (click)="saveNewMapping()">
-          <fa-icon icon="save"></fa-icon>
-          Save
-        </button>
-      }
-      @if (editMode === State.EDIT) {
-        <button type="button" class="btn btn-secondary" wmWriteAction (click)="saveEditMapping(activeItem)">
-          <fa-icon icon="save"></fa-icon>
-          Save
-        </button>
-      }
-      @if (editMode === State.EDIT || editMode === State.NEW) {
-        <div ngbDropdown class="btn-group" role="group">
-          <button id="wmGeneralDrop" type="button" class="btn btn-secondary dropdown-toggle" ngbDropdownToggle>
-            General functions
-          </button>
-          <div ngbDropdownMenu class="dropdown-menu">
-            <button type="button" class="dropdown-item" (click)="helpersAddFolder()">
-              <fa-icon icon="folder"></fa-icon>
-              Add Folder
-            </button>
-            <button type="button" class="dropdown-item" (click)="helpersAddComment()">
-              <fa-icon icon="comment"></fa-icon>
-              Add Comment
-            </button>
-            <button type="button" class="dropdown-item" (click)="helpersAddDelay()">
-              <fa-icon icon="clock"></fa-icon>
-              Add Delay
-            </button>
-            <button type="button" class="dropdown-item" (click)="helpersAddPriority()">
-              <fa-icon icon="angle-double-up"></fa-icon>
-              Add Priority
-            </button>
-            <button type="button" class="dropdown-item" (click)="helpersAddHeaderRequest()">
-              <fa-icon icon="align-justify"></fa-icon>
-              Add Request Header
-            </button>
-            <button type="button" class="dropdown-item" (click)="helpersAddHeaderResponse()">
-              <fa-icon icon="align-justify"></fa-icon>
-              Add Response Header
-            </button>
-            <button type="button" class="dropdown-item" (click)="helpersAddScenario()">
-              <fa-icon icon="file-alt"></fa-icon>
-              Add Scenario
-            </button>
-            <button type="button" class="dropdown-item" (click)="helpersToJsonBody()">
-              <span style="font-weight: bold">{{ "{ }" }}</span>
-              To Json Body
-            </button>
-          </div>
-        </div>
-        <div ngbDropdown class="btn-group" role="group">
-          <button id="wmProxyingDrop" type="button" class="btn btn-secondary dropdown-toggle" ngbDropdownToggle>
-            Proxying
-          </button>
-          <div ngbDropdownMenu class="dropdown-menu">
-            <button type="button" class="dropdown-item" (click)="helpersAddProxyUrl()">
-              <fa-icon icon="link"></fa-icon>
-              Add Proxy URL
-            </button>
-            <button type="button" class="dropdown-item" (click)="helpersAddRemoveProxyPathPrefix()">
-              <fa-icon icon="folder"></fa-icon>
-              Add Remove Proxy Path Prefix
-            </button>
-            <button type="button" class="dropdown-item" (click)="helpersAddProxyHeader()">
-              <fa-icon icon="align-justify"></fa-icon>
-              Add Proxy Header
-            </button>
-          </div>
-        </div>
-        <div ngbDropdown class="btn-group" role="group">
-          <button
-            id="wmResponseTemplatingDrop"
-            type="button"
-            class="btn btn-secondary dropdown-toggle"
-            ngbDropdownToggle>
-            Response Templating
-          </button>
-          <div ngbDropdownMenu class="dropdown-menu">
-            <button type="button" class="dropdown-item" (click)="helpersAddTransformer()">
-              <fa-icon icon="exchange-alt"></fa-icon>
-              Add Transformer
-            </button>
-            <div class="dropdown-divider"></div>
-            <button type="button" class="dropdown-item" (click)="helpersCopyJsonPath()">
-              <fa-icon icon="copy"></fa-icon>
-              Copy jsonPath Helper
-            </button>
-            <button type="button" class="dropdown-item" (click)="helpersCopyXpath()">
-              <fa-icon icon="copy"></fa-icon>
-              Copy xPath Helper
-            </button>
-            <button type="button" class="dropdown-item" (click)="helpersCopySoap()">
-              <fa-icon icon="copy"></fa-icon>
-              Copy soapXPath Helper
-            </button>
-          </div>
-        </div>
-        <div ngbDropdown class="btn-group" role="group">
-          <button id="wmWebhooksDrop" type="button" class="btn btn-secondary dropdown-toggle" ngbDropdownToggle>
-            Webhooks
-          </button>
-          <div ngbDropdownMenu class="dropdown-menu">
-            <button type="button" class="dropdown-item" (click)="helpersAddWebhook()">
-              <fa-icon icon="link"></fa-icon>
-              Add Webhook
-            </button>
-          </div>
-        </div>
-        <div ngbDropdown class="btn-group" role="group">
-          <button id="wmFileEditDrop" type="button" class="btn btn-secondary dropdown-toggle" ngbDropdownToggle>
-            File
-          </button>
-          <div ngbDropdownMenu class="dropdown-menu">
-            <button type="button" class="dropdown-item" (click)="downloadFile()" [disabled]="!bodyFileName">
-              <fa-icon icon="download"></fa-icon>
-              Download
-            </button>
-            <input type="file" class="file-input hidden" (change)="uploadFile($event)" #fileUpload />
-            <button type="button" class="dropdown-item" wmWriteAction (click)="fileUpload.click()">
-              <fa-icon icon="upload"></fa-icon>
-              Upload
-            </button>
-            <button type="button" class="dropdown-item" wmWriteAction (click)="deleteFile()" [disabled]="!bodyFileName">
-              <fa-icon icon="trash"></fa-icon>
-              Delete
-            </button>
-          </div>
-        </div>
-        <button type="button" class="btn btn-secondary" (click)="cancelEditing()">
-          <fa-icon icon="times"></fa-icon>
-          Cancel
-        </button>
-      }
-
-      @if (editMode === State.NORMAL) {
-        <button type="button" class="btn btn-secondary" wmWriteAction (click)="newMapping()">
-          <fa-icon icon="plus"></fa-icon>
-          New
-        </button>
-        <button
-          type="button"
-          class="btn btn-secondary"
-          wmWriteAction
-          (click)="editMapping(activeItem)"
-          [disabled]="!activeItem || (activeItem.isProxy() && !activeItem.isProxyEnabled())">
-          <fa-icon icon="pencil-alt"></fa-icon>
-          Edit
-        </button>
-        <button
-          type="button"
-          class="btn btn-secondary"
-          wmWriteAction
-          (click)="removeMapping(activeItem)"
-          [disabled]="!activeItem">
-          <fa-icon icon="trash"></fa-icon>
-          Remove
-        </button>
-        <div ngbDropdown class="btn-group" role="group">
-          <button id="wmMappingsDrop" type="button" class="btn btn-secondary dropdown-toggle" ngbDropdownToggle>
-            Mappings
-          </button>
-          <div ngbDropdownMenu class="dropdown-menu">
-            <button type="button" class="dropdown-item" wmWriteAction (click)="saveMappings()">
-              <fa-icon icon="save"></fa-icon>
-              Save Mappings
-            </button>
-            <button type="button" class="dropdown-item" wmWriteAction (click)="resetMappings()">
-              <fa-icon icon="sync-alt"></fa-icon>
-              Reset Mappings
-            </button>
-            <div class="dropdown-divider"></div>
-            <button
-              type="button"
-              class="dropdown-item"
-              id="wmImportMappings"
-              wmWriteAction
-              (click)="importFile.click()">
-              <fa-icon icon="upload"></fa-icon>
-              Import Mappings…
-            </button>
-            <button type="button" class="dropdown-item" id="wmExportAllMappings" (click)="exportAllMappings()">
-              <fa-icon icon="download"></fa-icon>
-              Export all Mappings
-            </button>
-            <button
-              type="button"
-              class="dropdown-item"
-              id="wmExportMapping"
-              (click)="exportMapping(activeItem)"
-              [disabled]="!activeItem">
-              <fa-icon icon="download"></fa-icon>
-              Export selected Mapping
-            </button>
-            <div class="dropdown-divider"></div>
-            <button type="button" class="dropdown-item" wmWriteAction (click)="removeAllMappings()">
-              <fa-icon icon="trash"></fa-icon>
-              Remove all Mappings
-            </button>
-          </div>
-        </div>
-        <div ngbDropdown class="btn-group" role="group">
-          <button id="wmScenarioDrop" type="button" class="btn btn-secondary dropdown-toggle" ngbDropdownToggle>
-            Scenarios
-          </button>
-          <div ngbDropdownMenu class="dropdown-menu">
-            <button type="button" class="dropdown-item" wmWriteAction (click)="resetAllScenarios()">
-              <fa-icon icon="sync-alt"></fa-icon>
-              Reset all Scenarios
-            </button>
-          </div>
-        </div>
-        <div ngbDropdown class="btn-group" role="group">
-          <button id="wmFileDrop" type="button" class="btn btn-secondary dropdown-toggle" ngbDropdownToggle>
-            File
-          </button>
-          <div ngbDropdownMenu class="dropdown-menu">
-            <button type="button" class="dropdown-item" (click)="downloadFile()" [disabled]="!bodyFileName">
-              <fa-icon icon="download"></fa-icon>
-              Download
-            </button>
-          </div>
-        </div>
-      }
-    </div>
+  [supportsTreeView]="true"
+  [unsaved]="this"
+  (activeItemChange)="onActiveItemChange($event)">
+  <ng-template #listActions>
+    <button type="button" id="wmNewMapping" class="btn btn-secondary" wmWriteAction (click)="newMapping()">
+      <fa-icon icon="plus"></fa-icon> New
+    </button>
+  </ng-template>
+  <ng-template #listMenu>
+    <button type="button" class="dropdown-item" id="wmImportMappings" wmWriteAction (click)="importInput.click()">
+      <fa-icon icon="upload"></fa-icon> Import
+    </button>
+    <button type="button" class="dropdown-item" id="wmExportAllMappings" (click)="actions.export()">
+      <fa-icon icon="download"></fa-icon> Export
+    </button>
+    <button type="button" class="dropdown-item" id="wmSaveMappings" wmWriteAction (click)="actions.saveToFiles()">
+      <fa-icon icon="save"></fa-icon> Save all to files
+    </button>
+    <button type="button" class="dropdown-item" id="wmResetMappings" wmWriteAction (click)="actions.resetMappings()">
+      <fa-icon icon="sync-alt"></fa-icon> Reset mappings
+    </button>
+    <button type="button" class="dropdown-item" id="wmResetScenarios" wmWriteAction (click)="actions.resetScenarios()">
+      <fa-icon icon="map-signs"></fa-icon> Reset scenarios
+    </button>
+    <button
+      type="button"
+      class="dropdown-item"
+      id="wmRemoveAllMappings"
+      wmWriteAction
+      (click)="actions.removeAll(result?.mappings?.length ?? 0)">
+      <fa-icon icon="trash"></fa-icon> Remove all
+    </button>
   </ng-template>
 
-  <ng-template #content let-activeItem>
-    <wm-raw-separated
-      [separatedDisabled]="!activeItem || editMode !== NORMAL"
-      [testDisabled]="!activeItem || editMode !== NORMAL"
-      [testHidden]="editMode === NEW"
-      (activeIdChanged)="RAW ? editor.refresh() : ''">
-      <wm-raw-separated-raw>
-        <wm-code-editor
-          #editor
-          [code]="editorText"
-          [language]="'json'"
-          [schema]="'stub-mapping'"
-          [options]="editMode === State.NORMAL ? codeReadOnlyOptions : codeOptions"
-          (valueChange)="editorValueChange($event)"
-          (window:keydown.control.s)="saveViaKeyboard($event, activeItem)"
-          (window:keydown.control.e)="editViaKeyboard($event, activeItem)"
-          (window:keydown.esc)="abortViaKeyboard($event)"></wm-code-editor>
-      </wm-raw-separated-raw>
-      <wm-raw-separated-separated>
-        @if (activeItem) {
-          <wm-separated [activeItem]="activeItem"></wm-separated>
+  <ng-template #content>
+    @if (editor; as editor) {
+      <div class="wmScroll wmDetail">
+        <wm-detail-head>
+          <textarea
+            wmTitle
+            wmAutoGrow
+            singleLine
+            id="wmMappingName"
+            class="wmField wmTitle"
+            placeholder="Name"
+            aria-label="Name"
+            [readOnly]="headReadOnly"
+            [value]="editor.form.text('name')"
+            (input)="setName($any($event.target).value)"></textarea>
+          <ng-container ngProjectAs="[wmActions]">
+            <wm-seg
+              label="View"
+              [options]="editor.id ? viewsAndTest : views"
+              [value]="testOpen ? 'Test' : editor.view"
+              (valueChange)="switchView(viewSeg)"
+              #viewSeg></wm-seg>
+            @if (editor.id) {
+              <div ngbDropdown class="d-inline-block" placement="bottom-end bottom-start">
+                <button
+                  type="button"
+                  class="btn btn-ghost wmNoCaret"
+                  id="wmMappingMenu"
+                  ngbDropdownToggle
+                  title="More"
+                  aria-label="More">
+                  <fa-icon icon="ellipsis"></fa-icon>
+                </button>
+                <div ngbDropdownMenu>
+                  <button type="button" ngbDropdownItem id="wmDuplicate" wmWriteAction (click)="duplicate()">
+                    <fa-icon icon="copy"></fa-icon> Duplicate
+                  </button>
+                  <button type="button" ngbDropdownItem id="wmExportMapping" (click)="exportMapping()">
+                    <fa-icon icon="download"></fa-icon> Export
+                  </button>
+                  <button type="button" ngbDropdownItem id="wmRemoveMapping" wmWriteAction (click)="remove()">
+                    <fa-icon icon="trash"></fa-icon> Remove
+                  </button>
+                </div>
+              </div>
+            }
+          </ng-container>
+        </wm-detail-head>
+        @if (!testOpen) {
+          <div class="wmUrlLine">
+            <select
+              class="wmField wmMethod"
+              id="wmMappingMethod"
+              aria-label="Method"
+              [attr.data-method]="method"
+              [disabled]="headReadOnly"
+              (change)="setMethod($any($event.target).value)">
+              @for (option of methods; track option) {
+                <option [value]="option" [selected]="option === method">{{ option }}</option>
+              }
+            </select>
+            <textarea
+              wmAutoGrow
+              singleLine
+              id="wmMappingUrl"
+              class="wmField wmUrl"
+              placeholder="URL"
+              aria-label="URL"
+              [readOnly]="headReadOnly"
+              [value]="editor.form.url()"
+              (input)="setUrl($any($event.target).value)"></textarea>
+            <select
+              class="wmField"
+              id="wmMappingUrlType"
+              aria-label="URL match"
+              [disabled]="headReadOnly"
+              (change)="setUrlType($any($event.target).value)">
+              <option value="" [selected]="!editor.form.urlType()">any URL</option>
+              @for (type of urlTypes; track type) {
+                <option [value]="type" [selected]="type === editor.form.urlType()">{{ type }}</option>
+              }
+            </select>
+          </div>
+          @if (editor.view === "JSON") {
+            <div class="wmJson">
+              <wm-code-editor
+                raw
+                [code]="editor.json"
+                language="json"
+                schema="stub-mapping"
+                [options]="readOnly ? codeReadOnlyOptions : codeOptions"
+                (valueChange)="editor.setJson($event)"></wm-code-editor>
+            </div>
+          } @else {
+            <wm-mapping-form
+              [editor]="editor"
+              [readOnly]="readOnly"
+              [canSwitchProxy]="canSwitchProxy"></wm-mapping-form>
+          }
         }
-      </wm-raw-separated-separated>
-      <wm-raw-separated-test>
-        @if (activeItem) {
-          <wm-mapping-test [mapping]="activeItem"></wm-mapping-test>
+        @if (testUsed && editor.id) {
+          <!-- stays while the mapping is edited, so the same request can be sent again -->
+          <wm-mapping-test
+            [hidden]="!testOpen"
+            [stub]="editor.source"
+            [mappingId]="editor.id"
+            [unsaved]="editor.dirty"
+            [titleOf]="titleOf"></wm-mapping-test>
         }
-      </wm-raw-separated-test>
-    </wm-raw-separated>
+      </div>
+      <wm-save-bar [visible]="editor.dirty" [error]="editor.error" (save)="save()" (discard)="discard()"></wm-save-bar>
+    } @else {
+      <wm-detail-head></wm-detail-head>
+      <wm-empty [text]="result ? 'No mapping selected' : 'Loading'"></wm-empty>
+    }
   </ng-template>
 </wm-layout>

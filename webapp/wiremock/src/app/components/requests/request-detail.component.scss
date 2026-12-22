@@ -1,0 +1,26 @@
+:host {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.wmRequestState {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  padding-top: 5px;
+}
+
+.wmRequestLine {
+  padding: 0 16px 14px;
+}
+
+.wmRequestMapping {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}

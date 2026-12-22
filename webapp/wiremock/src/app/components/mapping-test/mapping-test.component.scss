@@ -1,47 +1,92 @@
-.wmEditorContainer {
+@import "../../../variables";
+
+:host {
+  display: block;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.wmTestLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 10px;
+  padding: 0 16px 14px;
+
+  .wmUrl {
+    flex: 1 1 200px;
+    width: auto;
+  }
+}
+
+.wmFieldName {
+  flex: 0 1 180px;
+}
+
+.wmTestBody {
+  display: grid;
+  gap: 6px;
+  padding: 7px 0;
+}
+
+.wmTestEditor {
   position: relative;
-  display: flex;
-  flex: 1;
-  height: 200px;
+  height: 170px;
 }
 
-.wmEditorResponseContainer {
-  height: 400px;
-}
-
-.wmContainer {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-}
-
-.wmMatches {
-  align-self: center;
-  padding: 5px;
-}
-
-.wmMatchContainer {
-  display: flex;
-  flex-direction: row;
-  justify-content: flex-start;
-  align-items: baseline;
-}
-
-.wmMappingId {
-  font-size: 75%;
-  margin-left: 10px;
-}
-
-form {
-  margin-bottom: 0;
-}
-
-.http-method-wrapper {
+.wmChecks {
+  margin: 8px 0 0;
   padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 3px 0;
+    overflow-wrap: anywhere;
+
+    > span {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 2px 8px;
+      min-width: 0;
+    }
+  }
+
+  fa-icon {
+    flex: none;
+    width: 14px;
+    text-align: center;
+  }
 }
 
-.http-method {
-  border-bottom-right-radius: 0;
-  border-top-right-radius: 0;
-  font-weight: bolder;
+.wmExpected {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font: 13px/1.55 var(--bs-font-monospace);
+}
+
+.wmResult {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 8px 0;
+
+  > * {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+@include phone {
+  .wmFieldName {
+    flex-basis: 100%;
+  }
 }

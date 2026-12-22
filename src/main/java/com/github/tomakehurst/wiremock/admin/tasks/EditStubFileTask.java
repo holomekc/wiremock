@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2016-2023 Thomas Akehurst
+ * Copyright (C) 2016-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,28 +15,21 @@
  */
 package com.github.tomakehurst.wiremock.admin.tasks;
 
-import com.github.tomakehurst.wiremock.admin.AdminTask;
-import com.github.tomakehurst.wiremock.common.url.PathParams;
-import com.github.tomakehurst.wiremock.core.Admin;
 import com.github.tomakehurst.wiremock.http.ResponseDefinition;
+import com.github.tomakehurst.wiremock.store.BlobStore;
 import com.github.tomakehurst.wiremock.store.Stores;
 import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
 
-public class EditStubFileTask implements AdminTask {
-
-  private final Stores stores;
+public class EditStubFileTask extends AbstractStubFileTask {
 
   public EditStubFileTask(Stores stores) {
-    this.stores = stores;
+    super(stores);
   }
 
   @Override
-  public ResponseDefinition execute(Admin admin, ServeEvent serveEvent, PathParams pathParams) {
-    String filename = pathParams.get("0");
+  ResponseDefinition execute(BlobStore files, String filename, ServeEvent serveEvent) {
     byte[] fileContent = serveEvent.getRequest().getBody();
-
-    stores.getFilesBlobStore().put(filename, fileContent);
-
+    files.put(filename, fileContent);
     return ResponseDefinition.okForJson(fileContent);
   }
 }

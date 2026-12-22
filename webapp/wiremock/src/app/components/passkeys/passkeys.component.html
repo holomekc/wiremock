@@ -1,0 +1,73 @@
+<div class="wmLine">
+  <div>
+    Passkeys
+    @if (!available) {
+      <div class="wmMute">Needs HTTPS and a host name</div>
+    }
+    @if (passkeys?.length === 0) {
+      <div class="wmMute">None</div>
+    }
+  </div>
+  @if (!adding) {
+    <button id="wmPasskeyAdd" type="button" class="btn btn-secondary" [disabled]="!available" (click)="openForm()">
+      Add
+    </button>
+  }
+</div>
+@if (adding) {
+  <form id="wmNewPasskey" class="wmForm" ngNativeValidate (ngSubmit)="add()">
+    <input type="text" autocomplete="username" hidden readonly [value]="loginService.state.user ?? ''" />
+    <label>
+      Name
+      <input
+        type="text"
+        class="form-control"
+        id="wmPasskeyName"
+        name="name"
+        maxlength="100"
+        autocomplete="off"
+        [(ngModel)]="name"
+        required />
+    </label>
+    <label>
+      Password
+      <input
+        type="password"
+        class="form-control"
+        id="wmPasskeyPassword"
+        name="password"
+        autocomplete="current-password"
+        [(ngModel)]="password"
+        required />
+    </label>
+    @if (addError) {
+      <p role="alert" class="wmBad">{{ addError }}</p>
+    }
+    <div class="wmButtons">
+      <button id="wmPasskeySave" type="submit" class="btn btn-primary" [disabled]="busy">Add</button>
+      <button id="wmPasskeyCancel" type="button" class="btn btn-secondary" [disabled]="busy" (click)="closeForm()">
+        Cancel
+      </button>
+    </div>
+  </form>
+}
+@if (error) {
+  <p role="alert" class="wmBad">{{ error }}</p>
+}
+@for (passkey of passkeys; track passkey.id) {
+  <div class="wmLine wm-passkey-row">
+    <div>
+      {{ passkey.name }}
+      <div class="wmMute wm-passkey-used">
+        {{ passkey.lastUsedAt ? "Last used " + (passkey.lastUsedAt | date: "d MMM y, HH:mm") : "Never used" }}
+      </div>
+    </div>
+    <button
+      type="button"
+      class="btn btn-secondary wm-remove-passkey"
+      [attr.aria-label]="'Remove ' + passkey.name"
+      (click)="remove(passkey)">
+      Remove
+    </button>
+  </div>
+}

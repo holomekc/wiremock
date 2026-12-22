@@ -1,69 +1,98 @@
-<div class="d-flex align-items-center gap-2 mb-1">
-  <strong>Near misses</strong>
+@let closest = nearMisses?.[0];
+@if (closest) {
+  <div class="wmClosest">
+    <span class="wmMute">Closest</span>
+    <ng-container [ngTemplateOutlet]="link" [ngTemplateOutletContext]="{ $implicit: closest }"></ng-container>
+  </div>
+}
+
+<wm-band heading="Differences">
+  @if (closest) {
+    <b class="wmBad wmMono">{{ mismatches(closest) }}</b>
+  }
   <button
+    wmActions
     type="button"
-    class="btn btn-sm btn-link p-0"
-    title="Reload the near misses"
-    aria-label="Reload the near misses"
+    class="btn btn-ghost"
+    title="Compare again"
+    aria-label="Compare again"
     [disabled]="!request"
     (click)="refresh()">
     <fa-icon icon="sync-alt"></fa-icon>
   </button>
+</wm-band>
+<div class="wmSection">
+  @if (failed) {
+    <span class="wmBad">Could not load</span>
+  } @else if (!nearMisses) {
+    <span class="wmMute">Loading…</span>
+  } @else if (closest) {
+    <ng-container [ngTemplateOutlet]="details" [ngTemplateOutletContext]="{ $implicit: closest }"></ng-container>
+  } @else {
+    <span class="wmMute">No mapping comes close</span>
+  }
 </div>
 
-@if (failed) {
-  <div class="text-danger small">Could not load near misses.</div>
-} @else if (!nearMisses) {
-  <div class="text-body-secondary small">Loading…</div>
-} @else if (nearMisses.length === 0) {
-  <div class="text-body-secondary small">No stub comes close.</div>
-} @else {
-  @for (nearMiss of nearMisses; track nearMiss.stubId) {
-    <div class="wmNearMiss border rounded px-2 py-1 mb-1">
-      <div class="d-flex align-items-center gap-2">
-        <a
-          class="wmNearMissStub text-truncate"
-          routerLink="/mappings"
-          [queryParams]="{ active: nearMiss.stubId }"
-          title="Open the stub in the mappings">
-          {{ nearMiss.title }}
-        </a>
-        <span class="badge text-bg-secondary ms-auto" title="0 matches exactly, 1 matches nothing">
-          distance {{ nearMiss.distance | number: "1.2-2" }}
-        </span>
+@if (nearMisses && nearMisses.length > 1) {
+  <wm-band heading="Other near misses"></wm-band>
+  <div class="wmSection">
+    @for (nearMiss of nearMisses.slice(1); track nearMiss.stubId) {
+      <div class="wmOtherNearMiss">
+        <button
+          type="button"
+          class="btn btn-ghost wmNearMissToggle"
+          [attr.aria-expanded]="open === nearMiss.stubId"
+          (click)="open = open === nearMiss.stubId ? undefined : nearMiss.stubId">
+          <fa-icon [icon]="open === nearMiss.stubId ? 'chevron-down' : 'chevron-right'"></fa-icon>
+          <span>{{ nearMiss.title }}</span>
+          <b class="wmBad wmMono">{{ mismatches(nearMiss) }}</b>
+        </button>
+        @if (open === nearMiss.stubId) {
+          <div class="wmOtherLink">
+            <span class="wmMute">Mapping</span>
+            <ng-container [ngTemplateOutlet]="link" [ngTemplateOutletContext]="{ $implicit: nearMiss }"></ng-container>
+          </div>
+          <ng-container [ngTemplateOutlet]="details" [ngTemplateOutletContext]="{ $implicit: nearMiss }"></ng-container>
+        }
       </div>
-      @if (nearMiss.differences.length > 0) {
-        <table class="table table-sm mb-0 small wmNearMissDiff">
-          <tbody>
-            @for (difference of nearMiss.differences; track $index) {
-              <tr [class.table-danger]="difference.status === 'mismatch'">
-                <td class="wmNearMissIcon">
-                  @if (difference.status === "mismatch") {
-                    <fa-icon icon="times" title="does not match"></fa-icon>
-                  } @else {
-                    <span class="fw-bold" title="only the server can tell">?</span>
-                  }
-                </td>
-                <td class="text-nowrap">{{ difference.part }}</td>
-                <td class="wmNearMissValue" [title]="difference.expected">
-                  <span class="text-body-secondary">expected</span> {{ difference.expected }}
-                </td>
-                <td class="wmNearMissValue" [title]="difference.actual">
-                  @if (difference.actual) {
-                    <span class="text-body-secondary">actual</span> {{ difference.actual }}
-                  }
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
+    }
+  </div>
+}
+
+<ng-template #link let-nearMiss>
+  <a class="wmNearMissStub" routerLink="/mappings" [queryParams]="{ active: nearMiss.stubId }">{{ nearMiss.title }}</a>
+  <span class="wmMute">distance {{ nearMiss.distance | number: "1.2-2" }}</span>
+</ng-template>
+
+<ng-template #details let-nearMiss>
+  @for (difference of nearMiss.differences; track $index) {
+    <div class="wmDifference">
+      <b>{{ difference.part }}</b>
+      @if (difference.status === "unknown") {
+        <span class="wmMute">not compared here</span>
       }
-      @if (nearMiss.matching.length > 0) {
-        <div class="small text-body-secondary">
-          <fa-icon icon="check"></fa-icon>
-          {{ nearMiss.matching.join(", ") }}
-        </div>
+      <wm-fact label="Expected" [value]="difference.expectedBody ? undefined : difference.expected">
+        @if (difference.expectedBody; as body) {
+          {{ body.operator }}
+          <wm-request-body [body]="body.text" [lines]="12"></wm-request-body>
+        }
+      </wm-fact>
+      @if (difference.actual) {
+        <wm-fact
+          label="Received"
+          [value]="difference.receivedBody ? undefined : difference.actual"
+          [tone]="difference.status === 'mismatch' ? 'bad' : undefined">
+          @if (difference.receivedBody) {
+            <wm-request-body [body]="difference.actual" [lines]="12"></wm-request-body>
+          }
+        </wm-fact>
       }
     </div>
   }
-}
+  @if (nearMiss.matching.length > 0) {
+    <div class="wmGood wmMatching">
+      <fa-icon icon="check"></fa-icon>
+      {{ nearMiss.matching.join(", ") }}
+    </div>
+  }
+</ng-template>

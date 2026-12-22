@@ -1,15 +1,16 @@
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { provideHttpClient, withXhr } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
-import { provideRouter } from "@angular/router";
+import { provideRouter, Router } from "@angular/router";
 import { FaIconLibrary } from "@fortawesome/angular-fontawesome";
 import { fas } from "@fortawesome/free-solid-svg-icons";
-import { of } from "rxjs";
+import { EMPTY, of } from "rxjs";
 
 import { UsersComponent } from "./users.component";
 import { LoginService } from "../../services/login.service";
 import { MessageService } from "../message/message.service";
 import { ConfirmDialogComponent } from "../../dialogs/confirm-dialog/confirm-dialog.component";
+import { UtilService } from "../../services/util.service";
 import { environment } from "../../../environments/environment";
 
 const AUTH = environment.url + "auth/";
@@ -50,11 +51,15 @@ describe("UsersComponent", () => {
       .expectOne(r => r.method === "GET" && r.url === AUTH + "users")
       .flush({
         users: [
-          { username: "alice", role: "ADMIN", totpEnabled: false },
-          { username: "bob", role: "READ_ONLY", totpEnabled: true },
+          { username: "alice", role: "ADMIN", totpEnabled: false, passkeys: 0 },
+          { username: "bob", role: "READ_ONLY", totpEnabled: true, passkeys: 2 },
         ],
       });
-    http.expectOne(r => r.method === "GET" && r.url === AUTH + "tokens").flush({ tokens: [TOKEN] });
+    http
+      .expectOne(r => r.method === "GET" && r.url === AUTH + "tokens")
+      .flush({
+        tokens: [TOKEN, { ...TOKEN, id: "t2", name: "used", lastUsedAt: "2026-12-22T09:30:00Z" }],
+      });
     fixture.detectChanges();
   });
 
@@ -66,7 +71,13 @@ describe("UsersComponent", () => {
 
   it("lists users and tokens", () => {
     expect(element().querySelectorAll(".wm-user-row").length).toBe(2);
-    expect(element().querySelectorAll(".wm-token-row").length).toBe(1);
+    expect(element().querySelectorAll(".wm-token-row").length).toBe(2);
+  });
+
+  it("shows when a token was used last", () => {
+    const used = element().querySelectorAll(".wm-token-row .wm-token-used");
+    expect(used[0].textContent?.trim()).toBe("Never used");
+    expect(used[1].textContent?.trim()).toMatch(/^Last used 22 Dec 2026, \d\d:30$/);
   });
 
   it("does not offer to delete the own user", () => {
@@ -143,8 +154,33 @@ describe("UsersComponent", () => {
     expect(messageService.setMessage).toHaveBeenCalled();
   });
 
-  it("shows a new token once and copies it", async () => {
-    const writeText = spyOn(navigator.clipboard, "writeText").and.resolveTo();
+  it("shows the number of passkeys and offers to remove them only where there are any", () => {
+    const rows = element().querySelectorAll(".wm-user-row");
+    expect(rows[0].textContent).not.toContain("Passkeys");
+    expect(rows[0].querySelector(".wm-remove-passkeys")).toBeNull();
+    expect(rows[1].querySelector(".wm-passkey-status")?.textContent?.trim()).toBe("Passkeys: 2");
+    expect(rows[1].querySelector(".wm-remove-passkeys")?.textContent?.trim()).toBe("Remove passkeys");
+  });
+
+  it("removes the passkeys of a user after confirmation", () => {
+    const open = spyOn(ConfirmDialogComponent, "open").and.returnValue(EMPTY);
+    const remove = element().querySelector<HTMLButtonElement>(".wm-remove-passkeys");
+
+    remove?.click();
+    expect(open.calls.mostRecent().args[1].message).toContain("bob");
+    http.expectNone(r => r.method === "DELETE");
+
+    open.and.returnValue(of(undefined));
+    remove?.click();
+    http
+      .expectOne(r => r.method === "DELETE" && r.url === AUTH + "users/bob/passkeys")
+      .flush(null, { status: 204, statusText: "No Content" });
+    http.expectOne(AUTH + "users").flush({ users: [] });
+    expect(messageService.setMessage).toHaveBeenCalled();
+  });
+
+  it("shows a new token once and copies it", () => {
+    const copy = spyOn(UtilService, "copyToClipboard").and.returnValue(true);
     component.newToken = { name: "deploy", role: "ADMIN" };
 
     component.createToken();
@@ -154,12 +190,11 @@ describe("UsersComponent", () => {
     http.expectOne(AUTH + "tokens").flush({ tokens: [] });
     fixture.detectChanges();
 
-    const shown = element().querySelector<HTMLInputElement>("#wmCreatedToken input");
-    expect(shown?.value).toBe("wmt_secret");
+    const shown = element().querySelector("#wmCreatedToken code");
+    expect(shown?.textContent).toBe("wmt_secret");
 
     component.copyToken();
-    await fixture.whenStable();
-    expect(writeText).toHaveBeenCalledWith("wmt_secret");
+    expect(copy).toHaveBeenCalledWith("wmt_secret");
 
     component.dismissToken();
     fixture.detectChanges();
@@ -178,6 +213,67 @@ describe("UsersComponent", () => {
         statusText: "No Content",
       });
     http.expectOne(AUTH + "tokens").flush({ tokens: [] });
+  });
+
+  it("shows the old role again when the server refuses the new one", async () => {
+    await fixture.whenStable();
+    const select = element().querySelector<HTMLSelectElement>(".wm-user-row select")!;
+    expect(select.value).toBe("ADMIN");
+    select.value = "READ_ONLY";
+    select.dispatchEvent(new Event("change"));
+    fixture.detectChanges();
+
+    http.expectOne(r => r.method === "PUT").flush({}, { status: 409, statusText: "Conflict" });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    http.expectOne(AUTH + "users").flush({ users: [{ username: "alice", role: "ADMIN" }] });
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(element().querySelector<HTMLSelectElement>(".wm-user-row select")?.value).toBe("ADMIN");
+  });
+
+  it("leaves the page after giving up the own admin role", () => {
+    const navigate = spyOn(TestBed.inject(Router), "navigate").and.resolveTo(true);
+    component.changeRole(component.users[0], "READ_ONLY");
+
+    http.expectOne(r => r.method === "PUT").flush({ username: "alice", role: "READ_ONLY" });
+    http.expectOne(AUTH + "me").flush({
+      mode: "session",
+      authenticated: true,
+      setupRequired: false,
+      user: "alice",
+      role: "READ_ONLY",
+      csrfToken: "csrf",
+    });
+
+    expect(navigate).toHaveBeenCalledWith(["mappings"]);
+  });
+
+  it("opens the form for a new user, shows an error in it and closes it with cancel", () => {
+    expect(element().querySelector("#wmNewUser")).toBeNull();
+    element().querySelector<HTMLButtonElement>("#wmAddUser")?.click();
+    fixture.detectChanges();
+    component.newUser = { username: "bob", password: "a-long-password", role: "READ_ONLY" };
+
+    component.createUser();
+    http.expectOne(r => r.method === "POST").flush({}, { status: 409, statusText: "Conflict" });
+    fixture.detectChanges();
+
+    expect(element().querySelector("#wmNewUser [role=alert]")?.textContent).toContain("already exists");
+    component.closeNewUser();
+    fixture.detectChanges();
+    expect(element().querySelector("#wmNewUser")).toBeNull();
+    expect(component.newUser.password).toBe("");
+  });
+
+  it("does not send a user name the server refuses", () => {
+    component.newUser = { username: "bo b", password: "a-long-password", role: "READ_ONLY" };
+
+    component.createUser();
+
+    http.expectNone(r => r.method === "POST");
+    expect(component.userError).toContain("Only letters");
   });
 
   it("shows server errors", () => {

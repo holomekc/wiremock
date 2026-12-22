@@ -1,7 +1,89 @@
-<div
-  tabindex="0"
-  #canvas
-  id="wmStateMachine"
-  [class.grid]="grid"
-  [class.move]="space"
-  (mousemove)="onMove($event)"></div>
+@let d = diagram();
+@let view = panZoom.view();
+<ng-template #mappings let-links>
+  @for (link of links; track link.id) {
+    <a
+      class="wmLink"
+      routerLink="/mappings"
+      [queryParams]="{ active: link.id }"
+      draggable="false"
+      [title]="titleOf(link)">
+      @if (link.stub.name) {
+        <span class="wmName">{{ link.stub.name }}</span>
+      }
+      <span class="wmUrlLine">
+        <wm-method [value]="link.stub.method"></wm-method>
+        @let path = pathParts(link.stub.url);
+        <span class="wmHead">{{ path[0] }}</span><span class="wmTail">{{ path[1] }}</span>
+      </span>
+    </a>
+  }
+</ng-template>
+<div class="wmStage" [style.transform]="'translate(' + view.x + 'px,' + view.y + 'px) scale(' + view.scale + ')'">
+  <svg aria-hidden="true">
+    @for (edge of d.edges; track edge.id) {
+      <path class="wmEdge" [class.wmNext]="isNext(edge)" [class.wmActive]="isActive(edge)" [attr.d]="edge.path" />
+    }
+  </svg>
+  @for (node of d.nodes; track node.key) {
+    @let current = node.state === scenario().state;
+    <div
+      class="wmNode"
+      [class.wmCurrentState]="current"
+      [class.wmAnyState]="node.state === undefined"
+      [style.left.px]="node.x"
+      [style.top.px]="node.y"
+      [style.width.px]="node.width"
+      [style.height.px]="node.height"
+      (pointerdown)="startDrag(node)"
+      (pointerenter)="active.set(node.key)"
+      (pointerleave)="active.set(undefined)"
+      (focusin)="active.set(node.key)"
+      (focusout)="active.set(undefined)">
+      <div class="wmState" [title]="node.state ?? 'Any state'">
+        @if (node.state !== undefined) {
+          <label class="wmRadio">
+            <input
+              type="radio"
+              [checked]="current"
+              [disabled]="!scenario().possibleStates.includes(node.state)"
+              [attr.aria-label]="node.state"
+              wmWriteAction
+              (click)="$event.preventDefault(); stateChange.emit(node.state)" />
+          </label>
+        }
+        <span class="wmClamp">{{ node.state ?? "Any state" }}</span>
+        @if (current) {
+          <span class="wmNow">Current</span>
+        }
+      </div>
+      @if (node.links.length > 0) {
+        <div class="wmKept">
+          <ng-container *ngTemplateOutlet="mappings; context: { $implicit: node.links }"></ng-container>
+        </div>
+      }
+    </div>
+  }
+  @for (edge of d.edges; track edge.id) {
+    <div
+      class="wmLabel"
+      [class.wmNext]="isNext(edge)"
+      [class.wmActive]="isActive(edge)"
+      [style.left.px]="edge.x"
+      [style.top.px]="edge.y"
+      [style.max-width.px]="edge.width"
+      (pointerenter)="active.set(edge.id)"
+      (pointerleave)="active.set(undefined)"
+      (focusin)="active.set(edge.id)"
+      (focusout)="active.set(undefined)">
+      <ng-container *ngTemplateOutlet="mappings; context: { $implicit: edge.links }"></ng-container>
+    </div>
+  }
+</div>
+<div class="wmZoom" (pointerdown)="$event.stopPropagation()">
+  <button type="button" class="btn btn-secondary" aria-label="Zoom out" (click)="panZoom.zoom(1 / ZOOM_STEP)">
+    &minus;
+  </button>
+  <button type="button" class="btn btn-secondary" aria-label="Zoom in" (click)="panZoom.zoom(ZOOM_STEP)">+</button>
+  <button type="button" class="btn btn-secondary" (click)="panZoom.fit()">Fit</button>
+</div>

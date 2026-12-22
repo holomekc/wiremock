@@ -125,6 +125,28 @@ class TotpServiceTest {
   }
 
   @Test
+  void newRecoveryCodesReplaceTheOldOnesAndKeepTheSecret() {
+    TotpService.Enrollment enrollment = service.begin("alice");
+    List<String> old = service.enable("alice", code(enrollment.secret(), 0));
+    User before = user();
+
+    List<String> renewed = service.renewRecoveryCodes("alice");
+
+    assertThat(new HashSet<>(renewed), hasSize(10));
+    assertThat(user().recoveryCodes(), not(hasItem(in(renewed))));
+    assertThat(service.verifyRecoveryCode(user(), old.get(0)), is(false));
+    assertThat(service.verifyRecoveryCode(before, old.get(0)), is(false));
+    assertThat(service.verifyRecoveryCode(user(), renewed.get(0)), is(true));
+    assertThat(service.verifyCode(user(), code(enrollment.secret(), 1)), is(true));
+  }
+
+  @Test
+  void newRecoveryCodesNeedTotp() {
+    AuthException e = assertThrows(AuthException.class, () -> service.renewRecoveryCodes("alice"));
+    assertThat(e.status(), is(409));
+  }
+
+  @Test
   void disablingRemovesSecretAndRecoveryCodes() {
     enable();
 

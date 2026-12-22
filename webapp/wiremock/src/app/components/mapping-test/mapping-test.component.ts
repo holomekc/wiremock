@@ -1,16 +1,68 @@
-import { Component, HostBinding, Input, OnChanges, ViewChild, ChangeDetectionStrategy } from "@angular/core";
-import { StubMapping } from "../../model/wiremock/stub-mapping";
-import { FormControl } from "@angular/forms";
-import { debounceTime, distinctUntilChanged } from "rxjs/operators";
-import mimeDb from "mime-db";
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  inject,
+  Injector,
+  Input,
+  OnChanges,
+  OnDestroy,
+  SimpleChanges,
+  ViewChild,
+} from "@angular/core";
+import { HttpErrorResponse, HttpHeaders, HttpResponse } from "@angular/common/http";
+import { EMPTY, merge, Observable, of, Subject, Subscription, throwError } from "rxjs";
+import { catchError, debounceTime, filter, switchMap, takeUntil, tap } from "rxjs/operators";
+import { LoggedRequest } from "../../model/wiremock/logged-request";
+import { StubJson, toText } from "../../model/stub-form/json-tree";
 import { WiremockService } from "../../services/wiremock.service";
-import { HttpErrorResponse, HttpEvent, HttpEventType, HttpHeaders } from "@angular/common/http";
-import { Item } from "../../model/wiremock/item";
-import { ServeEvent } from "../../model/wiremock/serve-event";
-import { BehaviorSubject } from "rxjs";
-import { CodeEditorComponent } from "../code-editor/code-editor.component";
+import { CodeEditorOptions } from "../code-editor/code-editor-options";
+import { DiffSection, NearMissDiff } from "../../services/near-miss-diff";
 import { UtilService } from "../../services/util.service";
+import { WebSocketService } from "../../services/web-socket.service";
+import { MessageService } from "../message/message.service";
+import { contentTypeOf, RawRequest, rawRequestOf, requestFor, TestField, TestRequest } from "./test-request";
 
+interface TestResult {
+  /** 0 without an answer. */
+  status: number;
+  /** The mapping that answered. */
+  mappingId?: string;
+  /** False when it is unknown which mapping answered. */
+  known: boolean;
+  duration: number;
+  headers: { name: string; value: string }[];
+  body: string;
+  language: string;
+  /** Another mapping answered although this one matches as well. */
+  outranked: boolean;
+}
+
+/** One thing the mapping asks for. */
+interface Check extends DiffSection {
+  /** The scenario has to be in this state first. */
+  neededState?: string;
+}
+
+/** As the browser sends it. */
+const encodedUrl = (path: string): string => {
+  const { pathname, search } = new URL(location.origin + (path.startsWith("/") ? path : "/" + path));
+  return pathname + search;
+};
+
+/** The browser sends these without a body. */
+const WITHOUT_BODY = ["GET", "HEAD"];
+
+const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
+
+const languageOf = (contentType: string | null): string =>
+  ["json", "xml"].find(language => (contentType || "json").includes(language)) ?? "text";
+
+/** Other requests can arrive between the answer and the look into the journal. */
+const JOURNAL_LIMIT = 20;
+
+/** Helps to write a request that matches, sends it to WireMock and shows what came back. */
 @Component({
   selector: "wm-mapping-test",
   templateUrl: "./mapping-test.component.html",
@@ -18,258 +70,230 @@ import { UtilService } from "../../services/util.service";
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
-export class MappingTestComponent implements OnChanges {
-  @HostBinding("class") classes = "wmHolyGrailBody";
+export class MappingTestComponent implements OnChanges, OnDestroy {
+  /** The mapping as the server has it. */
+  @Input({ required: true }) stub!: StubJson;
+  @Input({ required: true }) mappingId!: string;
+  @Input() titleOf: (id: string) => string = id => id;
+  /** The mapping has changes the server does not know. */
+  @Input() unsaved = false;
 
-  codeOptions = UtilService.editorWriteOptions();
+  @ViewChild("answer") private answer!: ElementRef<HTMLElement>;
 
-  codeReadOnlyOptions = UtilService.editorReadOnlyOptions();
+  private readonly wiremockService = inject(WiremockService);
+  private readonly webSocketService = inject(WebSocketService);
+  private readonly messageService = inject(MessageService);
+  private readonly injector = inject(Injector);
 
-  @Input()
-  mapping?: StubMapping;
+  protected readonly bodyOptions: CodeEditorOptions = { ...UtilService.editorWriteOptions(), showLineNumbers: false };
 
-  @ViewChild("headerContent") headerEditor!: CodeEditorComponent;
-  @ViewChild("bodyContent") bodyEditor!: CodeEditorComponent;
+  request!: TestRequest;
+  /** What the mapping suggested. Anything else is typed and stays. */
+  private suggested = "";
+  error?: string;
+  result?: TestResult;
+  private sending?: Subscription;
 
-  headerCode?: string;
+  /** Undefined while it is unknown. */
+  private scenarioState?: string;
+  private readonly loadScenario$ = new Subject<void>();
+  private readonly ngUnsubscribe = new Subject<void>();
 
-  method: string | undefined = "GET";
-  url = new FormControl();
-  language = "json";
+  private checked: { key: string; stub?: StubJson; checks: Check[] } = { key: "", checks: [] };
+  /** The mapping matched this request, so everything it asks for was there. */
+  private confirmed?: string;
 
-  response = "";
-  responseBody = "";
-  responseLanguage = "json";
-  responseIsMapping = false;
-  responseMappingId = "";
-
-  $headerValueChanges = new BehaviorSubject("");
-
-  supportedMethods = [
-    "GET",
-    "POST",
-    "PUT",
-    "PATCH",
-    "DELETE",
-    "COPY",
-    "HEAD",
-    "OPTIONS",
-    "LINK",
-    "UNLINK",
-    "PURGE",
-    "LOCK",
-    "UNLOCK",
-    "PROPFIND",
-    "VIEW",
-  ];
-
-  private static contentTypeToLanguage(cT: string) {
-    // text/plain;charset=UTF-8
-
-    let result = "text";
-
-    if (cT.includes("json")) {
-      result = "json";
-    } else if (cT.includes("xml")) {
-      result = "xml";
-    }
-
-    return result;
+  constructor() {
+    merge(this.loadScenario$, this.webSocketService.observe("scenario").pipe(debounceTime(100)))
+      .pipe(
+        filter(() => !!this.neededState),
+        switchMap(() => this.wiremockService.getScenarios().pipe(catchError(() => of(undefined)))),
+        takeUntil(this.ngUnsubscribe)
+      )
+      .subscribe(result => {
+        this.scenarioState = result?.scenarios.find(({ name }) => name === this.stub["scenarioName"])?.state;
+      });
   }
 
-  constructor(private wiremockService: WiremockService) {}
-
-  ngOnChanges(): void {
-    if (!this.mapping) {
+  ngOnChanges({ stub }: SimpleChanges): void {
+    if (!stub) {
       return;
     }
+    this.confirmed = undefined;
+    this.scenarioState = undefined;
+    this.loadScenario$.next();
+    if (!this.changed) {
+      this.reset();
+    }
+  }
 
-    this.method = this.mapping.request.method;
+  ngOnDestroy(): void {
+    this.sending?.unsubscribe();
+    this.ngUnsubscribe.next();
+    this.ngUnsubscribe.complete();
+  }
 
-    this.url.setValue(this.getUrl());
+  private get neededState(): string | undefined {
+    return this.stub["scenarioName"] ? this.stub["requiredScenarioState"] : undefined;
+  }
 
-    const cT = this.guessRequestContentType();
-    this.responseBody = "";
-    this.response = "";
-    this.responseLanguage = "json";
-    this.responseIsMapping = false;
-
-    this.$headerValueChanges.pipe(debounceTime(400), distinctUntilChanged()).subscribe(nextCT => {
-      this.language = MappingTestComponent.contentTypeToLanguage(nextCT);
+  protected setScenario(state: string): void {
+    this.wiremockService.setScenario(this.stub["scenarioName"], state).subscribe({
+      next: () => (this.scenarioState = state),
+      error: err => UtilService.showErrorMessage(this.messageService, err),
     });
-
-    this.setContentType(cT);
   }
 
-  private getUrl() {
-    if (this.mapping && this.mapping.request) {
-      return (
-        this.mapping.request.url ??
-        this.mapping.request.urlPath ??
-        this.mapping.request.urlPattern ??
-        this.mapping.request.urlPathPattern ??
-        this.mapping.request.urlPathTemplate
-      );
-    } else {
-      return "";
+  /** What the mapping asks for, compared with the fields. */
+  private get checks(): Check[] {
+    const request = JSON.stringify(this.request);
+    const key = [request, this.scenarioState, this.confirmed].join("\n");
+    if (this.checked.key !== key || this.checked.stub !== this.stub) {
+      this.checked = { key, stub: this.stub, checks: this.compare(this.confirmed === request) };
     }
+    return this.checked.checks;
   }
 
-  private guessRequestContentType() {
-    let result = "application/json";
-
-    let cT = { default: "application/json" };
-    if (this.mapping && this.mapping.request && this.mapping.request.headers) {
-      cT = this.mapping.request.headers["Content-Type"] ?? this.mapping.request.headers["content-type"] ?? cT;
+  private compare(confirmed: boolean): Check[] {
+    const raw = rawRequestOf(this.request);
+    if ("error" in raw) {
+      return [];
     }
-
-    for (const value of Object.values(cT)) {
-      if (typeof value === "string") {
-        if (value in mimeDb) {
-          // we stop when we find the first valid one.
-          result = value;
-          break;
-        } else {
-          // check what every string we read if we can extract something.
-          if (value.includes("json")) {
-            result = "application/json";
-          } else if (value.includes("xml")) {
-            result = "application/xml";
-          }
-        }
+    const { method, url, headers, body } = raw;
+    const request = Object.assign(new LoggedRequest(), {
+      method,
+      url: encodedUrl(url),
+      headers,
+      body: WITHOUT_BODY.includes(method) ? undefined : body,
+    });
+    return NearMissDiff.of(this.stub, request).map((section): Check => {
+      if (section.part === "Scenario") {
+        return this.scenarioCheck(section);
       }
-    }
-    return result;
+      return confirmed ? { ...section, status: "match" } : section;
+    });
   }
 
-  run() {
-    let body = this.bodyEditor.getCode();
-    if (body && body.trim().length === 0) {
-      body = undefined;
+  private scenarioCheck(section: DiffSection): Check {
+    const [state, needed] = [this.scenarioState, this.neededState];
+    if (!state || !needed) {
+      return section;
     }
+    return state === needed
+      ? { ...section, status: "match" }
+      : { ...section, status: "mismatch", actual: state, neededState: needed };
+  }
 
-    const headers: { [header: string]: string | string[] } = this.getHeaders();
+  protected get openChecks(): Check[] {
+    return this.checks.filter(({ status }) => status !== "match");
+  }
 
-    const method = this.method || "GET";
+  protected get fulfilled(): string {
+    return this.checks
+      .filter(({ status }) => status === "match")
+      .map(({ part }) => part)
+      .join(", ");
+  }
 
-    this.wiremockService.test(this.url.value, method, body, headers).subscribe(
-      resp => {
-        this.handleResponse(resp);
-      },
-      (error: Error) => {
-        this.handleErrorResponse(error);
-      }
+  protected get changed(): boolean {
+    return !!this.request && JSON.stringify(this.request) !== this.suggested;
+  }
+
+  protected newField = (): TestField => ({ name: "", value: "" });
+
+  /** Back to the request that fits the mapping. */
+  protected reset(): void {
+    this.request = requestFor(this.stub);
+    this.suggested = JSON.stringify(this.request);
+  }
+
+  protected get methods(): string[] {
+    const { method } = this.request;
+    return METHODS.includes(method) ? METHODS : [method, ...METHODS];
+  }
+
+  protected get bodyLanguage(): string {
+    return languageOf(contentTypeOf(this.request));
+  }
+
+  get matched(): boolean {
+    return this.result?.mappingId === this.mappingId;
+  }
+
+  send(): void {
+    const request = rawRequestOf(this.request);
+    this.sending?.unsubscribe();
+    this.result = undefined;
+    this.error = "error" in request ? request.error : undefined;
+    if ("error" in request) {
+      this.showAnswer();
+      return;
+    }
+    const start = performance.now();
+    const sent = JSON.stringify(this.request);
+    const allMatch = this.openChecks.length === 0;
+    this.sending = this.wiremockService
+      .test(request.url, request.method, request.body, request.headers)
+      .pipe(
+        filter(event => event instanceof HttpResponse),
+        catchError((err: HttpErrorResponse) =>
+          err instanceof HttpErrorResponse && err.status ? of(err) : throwError(() => err)
+        ),
+        switchMap(response => {
+          this.result = this.resultOf(response, Math.round(performance.now() - start));
+          this.result.outranked = allMatch;
+          this.showAnswer();
+          return this.result.mappingId ? of(null) : this.lookUp(this.result, request);
+        }),
+        tap(() => {
+          this.confirmed = this.matched ? sent : undefined;
+          this.loadScenario$.next();
+        })
+      )
+      .subscribe({
+        error: err => {
+          this.error = err.message;
+          this.showAnswer();
+        },
+      });
+  }
+
+  /** On a small screen it is below the request. */
+  private showAnswer(): void {
+    afterNextRender(() => this.answer.nativeElement.scrollIntoView({ block: "nearest" }), { injector: this.injector });
+  }
+
+  private resultOf(response: HttpResponse<unknown> | HttpErrorResponse, duration: number): TestResult {
+    const body = response instanceof HttpResponse ? response.body : (response.error?.text ?? response.error);
+    const mappingId = response.headers.get("matched-stub-id") ?? undefined;
+    return {
+      status: response.status,
+      mappingId,
+      known: !!mappingId,
+      duration,
+      headers: this.headersOf(response.headers),
+      body: typeof body === "string" ? body : body ? toText(body) : "",
+      language: languageOf(response.headers.get("content-type")),
+      outranked: false,
+    };
+  }
+
+  /** The answer of a proxied service does not name the mapping, the journal does. */
+  private lookUp(result: TestResult, { url, method }: RawRequest): Observable<unknown> {
+    const encoded = encodedUrl(url);
+    return this.wiremockService.getRequests(JOURNAL_LIMIT).pipe(
+      tap(({ requests }) => {
+        const event = requests.find(({ request }) => request.method === method && encodedUrl(request.url) === encoded);
+        result.known = !!event;
+        // an unmatched request has a mapping there as well, one that does not exist
+        result.mappingId = event?.wasMatched ? event.stubMapping?.uuid : undefined;
+      }),
+      // without the journal it stays unknown
+      catchError(() => EMPTY)
     );
   }
 
-  private handleResponse(resp: HttpEvent<any>) {
-    if (!resp) {
-      this.responseBody = "";
-      this.response = "";
-    }
-
-    const data: any = {};
-    data.type = HttpEventType[resp.type];
-    switch (resp.type) {
-      case HttpEventType.Response:
-        data.status = resp.status;
-        data.statusText = resp.statusText;
-        data.headers = this.parseHeaders(resp.headers);
-        this.checkIfIsMapping(data.headers);
-        this.responseLanguage = MappingTestComponent.contentTypeToLanguage(
-          data.headers["Content-Type"] ?? data.headers["content-type"] ?? "json"
-        );
-
-        this.responseBody = resp.body ?? "";
-        break;
-      case HttpEventType.DownloadProgress:
-      case HttpEventType.UploadProgress:
-        data.loaded = resp.loaded;
-        data.total = resp.total;
-
-        this.responseBody = "";
-        break;
-      default:
-        this.responseBody = "";
-    }
-
-    this.response = JSON.stringify(data);
-  }
-
-  private handleErrorResponse(error: Error | HttpErrorResponse) {
-    const data: any = {};
-    data.type = error.name;
-    data.message = error.message;
-
-    if (error instanceof HttpErrorResponse) {
-      data.status = error.status;
-      data.statusText = error.statusText;
-      data.headers = this.parseHeaders(error.headers);
-
-      this.responseLanguage = MappingTestComponent.contentTypeToLanguage(
-        data.headers["Content-Type"] ?? data.headers["content-type"] ?? "json"
-      );
-      this.checkIfIsMapping(data.headers);
-
-      this.responseBody = error.error ?? "";
-    }
-
-    this.response = JSON.stringify(data);
-  }
-
-  private checkIfIsMapping(headers: { [key: string]: string }) {
-    const matchingMapping = headers["matched-stub-id"];
-    this.responseIsMapping = matchingMapping === this.mapping?.getId();
-    this.responseMappingId = matchingMapping;
-  }
-
-  private parseHeaders(headers: HttpHeaders): { [key: string]: string | null } {
-    const result: { [key: string]: string | null } = {};
-    if (headers) {
-      const keys = headers.keys();
-
-      keys.forEach(key => {
-        result[key] = headers.get(key);
-      });
-
-      // result = keys.map(key =>
-      //   `${key}: ${headers.get(key)}`);
-    }
-    return result;
-  }
-
-  asServeEvent(item: Item): ServeEvent {
-    return <ServeEvent>item;
-  }
-
-  headerValueChange(text: string) {
-    this.$headerValueChanges.next(text);
-  }
-
-  private getHeaders(): { [key: string]: string } {
-    try {
-      const code = this.headerEditor.getCode();
-      if (code) {
-        return JSON.parse(code);
-      }
-    } catch (error) {
-      // something went wrong. We do not care.
-    }
-    return {};
-  }
-
-  private setContentType(cT: string) {
-    const headers = this.getHeaders();
-    headers["content-type"] = cT;
-
-    try {
-      this.headerCode = JSON.stringify(headers);
-    } catch (error) {
-      // Do nothing
-    }
-  }
-
-  setMethod($event: MouseEvent) {
-    this.method = ($event.target as HTMLButtonElement).innerHTML;
+  private headersOf(headers: HttpHeaders): TestResult["headers"] {
+    return headers.keys().map(name => ({ name, value: headers.getAll(name)!.join(", ") }));
   }
 }

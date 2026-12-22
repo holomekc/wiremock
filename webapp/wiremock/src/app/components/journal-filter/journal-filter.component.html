@@ -1,35 +1,32 @@
-<div class="wmJournalFilter d-flex flex-wrap align-items-center gap-2">
-  <div ngbDropdown class="d-inline-block" [autoClose]="'outside'">
-    <button
-      type="button"
-      class="btn btn-sm btn-outline-secondary"
-      ngbDropdownToggle
-      title="Show only these methods"
-      [class.active]="selectedMethods.length > 0">
+<div class="wmFilterRow">
+  <span class="wmMute">Method</span>
+  <div ngbDropdown [autoClose]="'outside'">
+    <button type="button" class="btn btn-ghost wmMethods" ngbDropdownToggle aria-label="Methods">
       {{ methodsLabel() }}
     </button>
-    <div ngbDropdownMenu class="px-3">
+    <div ngbDropdownMenu>
       @for (method of methods; track method) {
-        <div class="form-check">
-          <input
-            class="form-check-input"
-            type="checkbox"
-            [id]="'wmJournalFilterMethod' + method"
-            [checked]="isMethodSelected(method)"
-            (change)="toggleMethod(method)" />
-          <label class="form-check-label" [for]="'wmJournalFilterMethod' + method">{{ method }}</label>
-        </div>
+        <button
+          type="button"
+          ngbDropdownItem
+          role="menuitemcheckbox"
+          [attr.aria-checked]="isMethodSelected(method)"
+          (click)="toggleMethod(method)">
+          <fa-icon icon="check" [class.invisible]="!isMethodSelected(method)"></fa-icon> {{ method }}
+        </button>
       }
     </div>
   </div>
+</div>
 
-  @if (showStatus) {
+@if (showStatus) {
+  <label class="wmFilterRow">
+    <span class="wmMute">Status</span>
     <input
       type="text"
-      class="form-control form-control-sm wmJournalFilterStatus"
-      placeholder="Status: 2xx, 404"
+      class="wmField wmJournalFilterStatus"
+      placeholder="2xx, 404"
       aria-label="Status classes or codes"
-      title="Status classes (2xx) or codes (404), comma separated"
       list="wmJournalFilterStatusClasses"
       [ngModel]="status"
       (ngModelChange)="changeStatus($event)" />
@@ -39,12 +36,14 @@
       <option value="4xx"></option>
       <option value="5xx"></option>
     </datalist>
-  }
+  </label>
+}
 
+<div class="wmFilterRow">
+  <span class="wmMute">Since</span>
   <select
-    class="form-select form-select-sm wmJournalFilterSince"
+    class="wmField wmJournalFilterSince"
     aria-label="Logged since"
-    title="Show only requests logged since"
     [ngModel]="sinceChoice"
     (ngModelChange)="changeSince($event)">
     @for (choice of sinceChoices; track choice.value) {
@@ -54,47 +53,36 @@
   @if (sinceChoice === CUSTOM) {
     <input
       type="datetime-local"
-      class="form-control form-control-sm wmJournalFilterCustomSince"
+      class="wmField wmJournalFilterCustomSince"
       aria-label="Logged since date"
       [ngModel]="customSince"
       (ngModelChange)="changeCustomSince($event)" />
   }
+</div>
 
-  <div class="input-group input-group-sm wmJournalFilterUrlGroup">
-    <input
-      type="text"
-      class="form-control wmJournalFilterUrl"
-      [placeholder]="urlRegex ? 'URL regex' : 'URL contains'"
-      aria-label="URL filter"
-      [class.is-invalid]="isUrlInvalid()"
-      [ngModel]="url"
-      (ngModelChange)="changeUrl($event)" />
-    <input
-      type="checkbox"
-      class="btn-check"
-      id="wmJournalFilterUrlRegex"
-      autocomplete="off"
-      [ngModel]="urlRegex"
-      (ngModelChange)="changeUrlRegex($event)" />
-    <label class="btn btn-outline-secondary" for="wmJournalFilterUrlRegex" title="URL filter is a regex">.*</label>
-  </div>
-
+<div class="wmFilterRow">
+  <span class="wmMute">URL</span>
+  <input
+    type="text"
+    class="wmField wmJournalFilterUrl"
+    [placeholder]="urlRegex ? 'Regex' : 'Contains'"
+    aria-label="URL filter"
+    [class.is-invalid]="isUrlInvalid()"
+    [attr.aria-invalid]="isUrlInvalid()"
+    [ngModel]="url"
+    (ngModelChange)="changeUrl($event)" />
   <button
     type="button"
-    class="btn btn-sm btn-outline-secondary wmJournalFilterReset"
-    title="Remove all filters"
-    [disabled]="!filter.isActive()"
-    (click)="reset()">
-    <fa-icon icon="times"></fa-icon>
-    Reset
+    class="btn btn-ghost wmJournalFilterRegex"
+    title="Regex"
+    aria-label="Regex"
+    [class.wmOn]="urlRegex"
+    [attr.aria-pressed]="urlRegex"
+    (click)="changeUrlRegex(!urlRegex)">
+    .*
   </button>
-
-  @if (loaded !== undefined) {
-    <small class="text-body-secondary text-nowrap wmJournalFilterCount">
-      {{ shown ?? loaded }} of {{ loaded }} loaded
-      @if (total !== undefined) {
-        · {{ total }} in journal
-      }
-    </small>
-  }
 </div>
+
+@if (filter.isActive()) {
+  <button type="button" class="btn btn-ghost wmJournalFilterReset" (click)="reset()">Clear filter</button>
+}

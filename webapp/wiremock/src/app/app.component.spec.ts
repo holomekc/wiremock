@@ -24,4 +24,14 @@ describe("AppComponent", () => {
     const compiled = fixture.debugElement.nativeElement;
     expect(compiled.querySelector("router-outlet")).not.toBeNull();
   });
+
+  it("uses the chosen theme on every page, also before the login", () => {
+    localStorage.setItem("theme", "light");
+    document.documentElement.setAttribute("data-bs-theme", "dark");
+
+    TestBed.createComponent(AppComponent);
+
+    expect(document.documentElement.getAttribute("data-bs-theme")).toBe("light");
+    localStorage.removeItem("theme");
+  });
 });

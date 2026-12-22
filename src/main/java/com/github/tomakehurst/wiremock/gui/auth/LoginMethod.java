@@ -20,10 +20,11 @@ import java.util.Optional;
 
 /**
  * A way to log in (first factor). Phase 1 only has {@link PasswordLoginMethod}; further providers
- * (passkeys, OIDC) are meant to be added as additional implementations, with {@code POST
- * /__admin/auth/login} selecting the method via the {@code method} field of the body. The optional
- * second factor (TOTP or recovery code, see {@link TotpService}) is not a login method: users with
- * TOTP get a pending login from {@code /auth/login} and finish it at {@code /auth/login/totp}.
+ * (OIDC) are meant to be added as additional implementations, with {@code POST /__admin/auth/login}
+ * selecting the method via the {@code method} field of the body. The optional second factor (TOTP
+ * or recovery code, see {@link TotpService}) is not a login method: users with TOTP get a pending
+ * login from {@code /auth/login} and finish it at {@code /auth/login/totp}. Passkeys need a
+ * challenge first and no second factor, so they have their own routes ({@link PasskeyService}).
  */
 public interface LoginMethod {
 

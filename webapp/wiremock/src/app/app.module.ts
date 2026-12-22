@@ -5,10 +5,10 @@ import { firstValueFrom } from "rxjs";
 import { AppRoutingModule } from "./app-routing.module";
 import { AppComponent } from "./app.component";
 import { HomeComponent } from "./components/home/home.component";
+import { MappingFormComponent } from "./components/mappings/mapping-form.component";
 import { MappingsComponent } from "./components/mappings/mappings.component";
 import {
   NgbAlertModule,
-  NgbCollapseModule,
   NgbDropdownModule,
   NgbModal,
   NgbModalModule,
@@ -22,48 +22,64 @@ import { FaIconLibrary, FontAwesomeModule } from "@fortawesome/angular-fontaweso
 import {
   faAlignJustify,
   faAngleDoubleUp,
+  faAnglesLeft,
+  faAnglesRight,
   faArrowDown,
+  faArrowLeft,
+  faArrowRight,
   faArrowUp,
-  faBars,
   faCamera,
   faCheck,
   faChevronDown,
   faChevronRight,
-  faCircleHalfStroke,
+  faCircleXmark,
   faClock,
+  faCode,
   faCog,
   faComment,
+  faCookie,
   faCopy,
   faDoorOpen,
   faDotCircle,
   faDownload,
+  faEllipsis,
   faExchangeAlt,
   faFileAlt,
+  faFingerprint,
   faFolder,
+  faHashtag,
   faKey,
   faMobileScreen,
   faLink,
   faList,
-  faMoon,
+  faMapSigns,
+  faPaperPlane,
   faPaperclip,
+  faPause,
   faPencilAlt,
   faPlay,
   faPlus,
   faPowerOff,
+  faQuestion,
   faSave,
+  faScissors,
   faSearch,
+  faSitemap,
   faStop,
-  faSun,
   faSyncAlt,
+  faTableColumns,
   faTimes,
+  faTowerBroadcast,
   faTrash,
   faUpload,
   faUser,
   faUsers,
+  faWandMagicSparkles,
 } from "@fortawesome/free-solid-svg-icons";
 import { ListViewComponent } from "./components/list-view/list-view.component";
-import { MatchedComponent } from "./components/matched/matched.component";
-import { UnmatchedComponent } from "./components/unmatched/unmatched.component";
+import { RequestsComponent } from "./components/requests/requests.component";
+import { RequestDetailComponent } from "./components/requests/request-detail.component";
+import { RequestBodyComponent } from "./components/requests/request-body.component";
 import { LayoutComponent } from "./components/layout/layout.component";
 import { HTTP_INTERCEPTORS, provideHttpClient, withInterceptorsFromDi, withXhr } from "@angular/common/http";
 import { WiremockService } from "./services/wiremock.service";
@@ -87,7 +103,6 @@ import { SearchService } from "./services/search.service";
 import { CodeEditorComponent } from "./components/code-editor/code-editor.component";
 import { StateComponent } from "./components/state/state.component";
 import { StateMachineComponent } from "./components/state-machine/state-machine.component";
-import { StateMappingInfoComponent } from "./components/state-mapping-info/state-mapping-info.component";
 import { CurlPreviewComponent } from "./components/curl-preview/curl-preview.component";
 import { MappingTestComponent } from "./components/mapping-test/mapping-test.component";
 import { TestDirective } from "./components/raw-separated/test.directive";
@@ -102,6 +117,7 @@ import { ImportMappingsComponent } from "./dialogs/import-mappings/import-mappin
 import { ConfirmDialogComponent } from "./dialogs/confirm-dialog/confirm-dialog.component";
 import { AuthInterceptor } from "./interceptors/auth-interceptor";
 import { LoginService } from "./services/login.service";
+import { UI } from "./ui";
 import { WriteActionDirective } from "./directives/write-action.directive";
 
 @NgModule({
@@ -109,9 +125,11 @@ import { WriteActionDirective } from "./directives/write-action.directive";
     AppComponent,
     HomeComponent,
     MappingsComponent,
+    MappingFormComponent,
     ListViewComponent,
-    MatchedComponent,
-    UnmatchedComponent,
+    RequestsComponent,
+    RequestDetailComponent,
+    RequestBodyComponent,
     LayoutComponent,
     CodeEntryComponent,
     RawSeparatedComponent,
@@ -130,7 +148,6 @@ import { WriteActionDirective } from "./directives/write-action.directive";
     CodeEditorComponent,
     StateComponent,
     StateMachineComponent,
-    StateMappingInfoComponent,
     CurlPreviewComponent,
     MappingTestComponent,
     TreeViewComponent,
@@ -150,7 +167,6 @@ import { WriteActionDirective } from "./directives/write-action.directive";
     FormsModule,
     // ng-bootstrap
     NgbNavModule,
-    NgbCollapseModule,
     NgbModalModule,
     NgbDropdownModule,
     NgbAlertModule,
@@ -160,6 +176,7 @@ import { WriteActionDirective } from "./directives/write-action.directive";
     NgbToastModule,
     HighlightModule,
     WriteActionDirective,
+    ...UI,
   ],
   providers: [
     WiremockService,
@@ -195,7 +212,16 @@ import { WriteActionDirective } from "./directives/write-action.directive";
 export class AppModule {
   constructor(library: FaIconLibrary) {
     // add icons. Only remove if not used anymore otherwise app will crash!
-    library.addIcons(faBars);
+    library.addIcons(faAnglesLeft);
+    library.addIcons(faAnglesRight);
+    library.addIcons(faArrowLeft);
+    library.addIcons(faArrowRight);
+    library.addIcons(faCircleXmark);
+    library.addIcons(faEllipsis);
+    library.addIcons(faMapSigns);
+    library.addIcons(faPause);
+    library.addIcons(faSitemap);
+    library.addIcons(faTableColumns);
     library.addIcons(faSearch);
     library.addIcons(faPlus);
     library.addIcons(faPencilAlt);
@@ -222,9 +248,6 @@ export class AppModule {
     library.addIcons(faChevronRight);
     library.addIcons(faChevronDown);
     library.addIcons(faList);
-    library.addIcons(faSun);
-    library.addIcons(faMoon);
-    library.addIcons(faCircleHalfStroke);
     library.addIcons(faPaperclip);
     library.addIcons(faUpload);
     library.addIcons(faDownload);
@@ -232,8 +255,18 @@ export class AppModule {
     library.addIcons(faArrowDown);
     library.addIcons(faDoorOpen);
     library.addIcons(faKey);
+    library.addIcons(faFingerprint);
     library.addIcons(faMobileScreen);
     library.addIcons(faUser);
     library.addIcons(faUsers);
+    library.addIcons(faArrowRight);
+    library.addIcons(faCode);
+    library.addIcons(faCookie);
+    library.addIcons(faHashtag);
+    library.addIcons(faPaperPlane);
+    library.addIcons(faQuestion);
+    library.addIcons(faScissors);
+    library.addIcons(faTowerBroadcast);
+    library.addIcons(faWandMagicSparkles);
   }
 }

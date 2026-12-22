@@ -1,156 +1,145 @@
-<nav id="wmNavBar" class="navbar navbar-expand-sm">
-  <a class="navbar-brand" href="https://wiremock.org" target="_blank">
-    <img id="wmLogo" alt="WireMock" [src]="'assets/img/wiremock-concept-icon-01.png'" />Wiremock</a
-  >
-  <button
-    #navBarToggler
-    class="navbar-toggler"
-    type="button"
-    (click)="isCollapsed = !isCollapsed"
-    aria-controls="navbarSupportedContent"
-    [attr.aria-expanded]="!isCollapsed"
-    aria-label="Toggle navigation">
-    <fa-icon icon="bars"></fa-icon>
-  </button>
-
-  <div class="collapse navbar-collapse" id="navbarSupportedContent" [ngbCollapse]="isCollapsed">
-    <ul id="wmNavigation" class="navbar-nav">
-      <li class="nav-item">
-        <a class="nav-link" routerLink="/mappings" routerLinkActive="active">Mappings</a>
-      </li>
-      <li class="nav-item">
-        <a class="nav-link" routerLink="/files" routerLinkActive="active">Files</a>
-      </li>
-      <li class="nav-item">
-        <a class="nav-link" routerLink="/matched" routerLinkActive="active">Matched</a>
-      </li>
-      <li class="nav-item">
-        <a class="nav-link" routerLink="/unmatched" routerLinkActive="active">Unmatched</a>
-      </li>
-      <li class="nav-item">
-        <a class="nav-link" routerLink="/state" routerLinkActive="active">StateMachine</a>
-      </li>
-    </ul>
-    @if (currentRecordingStatus === RecordingStatus.Recording) {
-      <div id="wmRecordingIndicator" class="navbar-text text-danger font-weight-bold blinkMe d-flex">
-        <fa-icon icon="dot-circle"></fa-icon>
-        Recording
-      </div>
+<nav id="wmNavigation" class="wmNav" aria-label="Main" [class.wmCollapsed]="navCollapsed">
+  <div class="wmLogo">
+    <img src="assets/img/wiremock-concept-icon-01.png" alt="WireMock" width="38" height="17" /><span
+      class="wmNavText"
+      aria-hidden="true"
+      >WireMock</span
+    >
+  </div>
+  <a
+    class="wmNavItem"
+    routerLink="/mappings"
+    routerLinkActive="wmOn"
+    ariaCurrentWhenActive="page"
+    aria-label="Mappings"
+    title="Mappings">
+    <fa-icon icon="sitemap"></fa-icon><span class="wmNavText">Mappings</span>
+  </a>
+  <a
+    class="wmNavItem"
+    routerLink="/requests"
+    routerLinkActive="wmOn"
+    ariaCurrentWhenActive="page"
+    [attr.aria-label]="unmatchedCount ? 'Requests, ' + unmatchedCount + ' without match' : 'Requests'"
+    title="Requests">
+    <fa-icon icon="exchange-alt"></fa-icon><span class="wmNavText">Requests</span>
+    @if (unmatchedCount) {
+      <span id="wmUnmatchedCount" class="wmDot">{{ unmatchedCount > 99 ? "99+" : unmatchedCount }}</span>
     }
-    <div
-      id="wmThemeSwitcherButton"
-      ngbDropdown
-      [placement]="window.innerWidth < 576 ? 'bottom-left' : 'bottom-right'"
-      class="nav-item dropdown"
-      display="dynamic">
-      <a id="wmThemeSwitcher" class="nav-link dropdown-toggle" ngbDropdownToggle>
-        <fa-icon [icon]="theme === 'auto' ? 'circle-half-stroke' : theme === 'dark' ? 'moon' : 'sun'"></fa-icon>
-      </a>
-      <div ngbDropdownMenu id="wmThemeSwitcherMenu">
-        <button type="button" class="dropdown-item" (click)="changeTheme('auto')">
-          <fa-icon class="fa-sm" icon="circle-half-stroke"></fa-icon>
-          Auto
+  </a>
+  <a
+    class="wmNavItem"
+    routerLink="/files"
+    routerLinkActive="wmOn"
+    ariaCurrentWhenActive="page"
+    aria-label="Files"
+    title="Files">
+    <fa-icon icon="folder"></fa-icon><span class="wmNavText">Files</span>
+  </a>
+  <a
+    class="wmNavItem"
+    routerLink="/state"
+    routerLinkActive="wmOn"
+    ariaCurrentWhenActive="page"
+    aria-label="Scenarios"
+    title="Scenarios">
+    <fa-icon icon="map-signs"></fa-icon><span class="wmNavText">Scenarios</span>
+  </a>
+
+  <div class="wmNavGap"></div>
+
+  @if (currentRecordingStatus === RecordingStatus.Recording) {
+    <button
+      id="wmRecordingIndicator"
+      type="button"
+      class="wmNavItem"
+      title="Stop recording"
+      aria-label="Stop recording"
+      wmWriteAction
+      (click)="stopRecording()">
+      <fa-icon icon="dot-circle"></fa-icon><span class="wmNavText">Recording</span>
+    </button>
+  }
+
+  <div ngbDropdown class="wmNavMenu" placement="right-bottom top-end top-start" display="dynamic">
+    <button id="wmSettings" type="button" class="wmNavItem" ngbDropdownToggle aria-label="Settings" title="Settings">
+      <fa-icon icon="cog"></fa-icon><span class="wmNavText">Settings</span>
+    </button>
+    <div ngbDropdownMenu id="wmSettingsMenu">
+      <wm-seg
+        id="wmThemeSwitcher"
+        label="Theme"
+        [options]="themes"
+        [value]="theme"
+        (valueChange)="changeTheme($event!)"></wm-seg>
+      <div class="dropdown-divider"></div>
+      @if (currentRecordingStatus === RecordingStatus.Recording) {
+        <button id="wmStopRecording" type="button" ngbDropdownItem wmWriteAction (click)="stopRecording()">
+          <fa-icon icon="stop"></fa-icon> Stop recording
         </button>
-        <button type="button" class="dropdown-item" (click)="changeTheme('light')">
-          <fa-icon class="fa-sm" icon="sun"></fa-icon>
-          Light
+      } @else {
+        <button id="wmStartRecording" type="button" ngbDropdownItem wmWriteAction (click)="startRecording()">
+          <fa-icon icon="dot-circle"></fa-icon> Start recording
         </button>
-        <button type="button" class="dropdown-item" (click)="changeTheme('dark')">
-          <fa-icon class="fa-sm" icon="moon"></fa-icon>
-          Dark
-        </button>
-      </div>
-    </div>
-    <div
-      id="wmSettingsButton"
-      ngbDropdown
-      [placement]="window.innerWidth < 576 ? 'bottom-left' : 'bottom-right'"
-      class="nav-item dropdown"
-      display="dynamic">
-      <a id="wmSettings" class="nav-link dropdown-toggle" ngbDropdownToggle>
-        <fa-icon icon="cog"></fa-icon>
-      </a>
-      <div ngbDropdownMenu class="dropdown-menu dropdown-menu-right">
-        <button type="button" class="dropdown-item" wmWriteAction (click)="resetAll()">
-          <fa-icon icon="trash"></fa-icon>
-          Reset all
-        </button>
+      }
+      <button type="button" ngbDropdownItem wmWriteAction (click)="snapshot()">
+        <fa-icon icon="camera"></fa-icon> Snapshot
+      </button>
+      <button type="button" ngbDropdownItem (click)="setAutoRefresh(!autoRefreshEnabled)">
+        <fa-icon [icon]="autoRefreshEnabled ? 'pause' : 'play'"></fa-icon>
+        {{ autoRefreshEnabled ? "Pause auto refresh" : "Resume auto refresh" }}
+      </button>
+      @if (authState?.authenticated && authState?.user) {
         <div class="dropdown-divider"></div>
-        <button
-          type="button"
-          class="dropdown-item"
-          wmWriteAction
-          (click)="startRecording()"
-          [disabled]="currentRecordingStatus === RecordingStatus.Recording">
-          <fa-icon icon="dot-circle"></fa-icon>
-          Start recording
-        </button>
-        <button
-          type="button"
-          class="dropdown-item"
-          wmWriteAction
-          (click)="stopRecording()"
-          [disabled]="currentRecordingStatus !== RecordingStatus.Recording">
-          <fa-icon icon="stop"></fa-icon>
-          Stop recording
-        </button>
-        <button type="button" class="dropdown-item" wmWriteAction (click)="snapshot()">
-          <fa-icon icon="camera"></fa-icon>
-          Snapshot
-        </button>
-        <div class="dropdown-divider"></div>
-        <button
-          type="button"
-          class="dropdown-item"
-          (click)="setAutoRefresh(!autoRefreshEnabled)"
-          ngbTooltip="En/disable reload of mappings/requests which allows to read content more easily when e.g. a test is running">
-          <fa-icon icon="sync-alt"></fa-icon>
-          {{ autoRefreshEnabled ? "Disable auto refresh" : "Enable auto refresh" }}
-        </button>
-        @if (authState?.authenticated && authState?.user) {
-          <div class="dropdown-divider"></div>
-          <h6 id="wmCurrentUser" class="dropdown-header">
-            <fa-icon icon="user"></fa-icon>
-            {{ authState?.user }}
-            @if (authState?.role) {
-              <span class="badge text-bg-secondary ms-1">{{
-                authState?.role === "ADMIN" ? "Admin" : "Read-only"
-              }}</span>
-            }
-          </h6>
-        }
-        @if (authState?.mode === "session" && authState?.authenticated && authState?.role === "ADMIN") {
-          <a id="wmUsersAndTokens" class="dropdown-item" routerLink="/users">
-            <fa-icon icon="users"></fa-icon>
-            Users &amp; Tokens
-          </a>
-        }
-        @if (authState?.mode === "session" && authState?.authenticated) {
-          <a id="wmChangePassword" class="dropdown-item" routerLink="/password">
-            <fa-icon icon="key"></fa-icon>
-            Password &amp; two-factor login
-          </a>
-        }
-        @if (canLogout) {
-          @if (!authState?.user) {
-            <div class="dropdown-divider"></div>
+        <h6 id="wmCurrentUser" class="dropdown-header">
+          {{ authState?.user }}
+          @if (authState?.role) {
+            <span>{{ authState?.role === "ADMIN" ? "Admin" : "Read-only" }}</span>
           }
-          <button id="wmLogout" type="button" class="dropdown-item" (click)="logout()">
-            <fa-icon icon="door-open"></fa-icon>
-            Logout
-          </button>
-        }
+        </h6>
+      } @else if (canLogout) {
         <div class="dropdown-divider"></div>
-        <button type="button" class="dropdown-item" wmWriteAction (click)="shutdown()">
-          <fa-icon icon="power-off"></fa-icon>
-          Shutdown
+      }
+      @if (authState?.mode === "session" && authState?.authenticated && authState?.role === "ADMIN") {
+        <a id="wmUsersAndTokens" ngbDropdownItem routerLink="/users"><fa-icon icon="users"></fa-icon> Users</a>
+      }
+      @if (authState?.mode === "session" && authState?.authenticated) {
+        <a id="wmChangePassword" ngbDropdownItem routerLink="/password"><fa-icon icon="user"></fa-icon> Account</a>
+      }
+      @if (canLogout) {
+        <button id="wmLogout" type="button" ngbDropdownItem (click)="logout()">
+          <fa-icon icon="door-open"></fa-icon> Log out
         </button>
-        <div class="dropdown-divider"></div>
-        <h6 class="dropdown-header">{{ version }}</h6>
-        <h6 class="dropdown-header">{{ guiVersion }}</h6>
-      </div>
+      }
+      <div class="dropdown-divider"></div>
+      <button type="button" ngbDropdownItem wmWriteAction (click)="resetAll()">
+        <fa-icon icon="sync-alt"></fa-icon> Reset all
+      </button>
+      <button type="button" ngbDropdownItem wmWriteAction (click)="shutdown()">
+        <fa-icon icon="power-off"></fa-icon> Shut down
+      </button>
+      <div class="dropdown-divider"></div>
+      <a class="wmVersion" href="https://wiremock.org" target="_blank" rel="noopener">
+        <span>WireMock {{ version }}</span>
+        @if (guiVersion) {
+          <span>GUI {{ guiVersion }}</span>
+        }
+      </a>
     </div>
   </div>
+
+  <button
+    id="wmToggleNavigation"
+    type="button"
+    class="wmNavItem"
+    title="Toggle menu"
+    aria-label="Toggle menu"
+    [attr.aria-expanded]="!navCollapsed"
+    (click)="toggleNavigation()">
+    <fa-icon [icon]="navCollapsed ? 'angles-right' : 'angles-left'"></fa-icon><span class="wmNavText">Collapse</span>
+  </button>
 </nav>
-<wm-message></wm-message>
-<router-outlet></router-outlet>
+<main>
+  <wm-message></wm-message>
+  <router-outlet></router-outlet>
+</main>

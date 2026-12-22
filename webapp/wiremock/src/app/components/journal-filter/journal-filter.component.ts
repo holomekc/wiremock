@@ -14,7 +14,7 @@ import { JournalFilter } from "../../model/journal-filter";
 
 const CUSTOM = "custom";
 
-/** Structured filter for Matched and Unmatched. Emits a new filter, the parent puts it into the route. */
+/** Structured filter of the request journal. Emits a new filter, the parent puts it into the route. */
 @Component({
   selector: "wm-journal-filter",
   templateUrl: "./journal-filter.component.html",
@@ -35,12 +35,6 @@ export class JournalFilterComponent implements OnChanges, OnDestroy {
   @Input() filter = new JournalFilter();
   /** Unmatched requests all got the same no-match answer: no status to filter by. */
   @Input() showStatus = true;
-  /** Requests in the list after all filters and the search. */
-  @Input() shown?: number;
-  /** Requests loaded from the server. */
-  @Input() loaded?: number;
-  /** Requests in the journal. */
-  @Input() total?: number;
   @Output() filterChange = new EventEmitter<JournalFilter>();
 
   methods = JournalFilterComponent.METHODS;

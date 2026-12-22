@@ -1,231 +1,228 @@
-<div class="container-fluid py-3" id="wmUsers">
-  <div class="row g-3">
-    <div class="col-lg-6">
-      <div class="card">
-        <div class="card-header">Users</div>
-        <div class="card-body">
-          <table class="table table-sm align-middle mb-3">
-            <thead>
-              <tr>
-                <th>Username</th>
-                <th>Role</th>
-                <th>Two-factor</th>
-                <th class="text-end">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (user of users; track user.username) {
-                <tr class="wm-user-row">
-                  <td>
-                    {{ user.username }}
-                    @if (user.username === currentUser) {
-                      <span class="badge text-bg-secondary ms-1">you</span>
-                    }
-                  </td>
-                  <td>
-                    <select
-                      class="form-select form-select-sm"
-                      [attr.aria-label]="'Role of ' + user.username"
-                      [ngModel]="user.role"
-                      (ngModelChange)="changeRole(user, $event)">
-                      @for (role of roles; track role) {
-                        <option [value]="role">{{ roleLabel(role) }}</option>
-                      }
-                    </select>
-                  </td>
-                  <td class="wm-totp-status">
-                    @if (user.totpEnabled) {
-                      <span class="badge text-bg-success">On</span>
-                    } @else {
-                      <span class="text-body-secondary">Off</span>
-                    }
-                  </td>
-                  <td class="text-end text-nowrap">
-                    @if (user.totpEnabled) {
-                      <button
-                        type="button"
-                        class="btn btn-sm btn-outline-secondary me-1 wm-reset-totp"
-                        title="Reset two-factor login"
-                        (click)="resetTotp(user)">
-                        <fa-icon icon="mobile-screen"></fa-icon>
-                      </button>
-                    }
-                    <button
-                      type="button"
-                      class="btn btn-sm btn-outline-secondary me-1"
-                      title="Set password"
-                      (click)="startSetPassword(user)">
-                      <fa-icon icon="key"></fa-icon>
-                    </button>
-                    <button
-                      type="button"
-                      class="btn btn-sm btn-outline-danger wm-delete-user"
-                      title="Delete user"
-                      [disabled]="user.username === currentUser"
-                      (click)="deleteUser(user)">
-                      <fa-icon icon="trash"></fa-icon>
-                    </button>
-                  </td>
-                </tr>
-                @if (passwordFor === user.username) {
-                  <tr>
-                    <td colspan="4">
-                      <form class="d-flex gap-2" (ngSubmit)="savePassword()">
-                        <input
-                          type="password"
-                          class="form-control form-control-sm"
-                          name="password"
-                          autocomplete="new-password"
-                          [placeholder]="'New password for ' + user.username"
-                          [(ngModel)]="password"
-                          required
-                          [minlength]="passwordMinLength" />
-                        <button type="submit" class="btn btn-sm btn-primary">Save</button>
-                        <button type="button" class="btn btn-sm btn-secondary" (click)="cancelSetPassword()">
-                          Cancel
-                        </button>
-                      </form>
-                    </td>
-                  </tr>
-                }
-              }
-            </tbody>
-          </table>
-
-          <h6>Add user</h6>
-          <form class="row g-2" #userForm="ngForm" (ngSubmit)="createUser()">
-            <div class="col-sm-4">
-              <input
-                type="text"
-                class="form-control form-control-sm"
-                name="username"
-                placeholder="Username"
-                aria-label="Username"
-                autocomplete="off"
-                [(ngModel)]="newUser.username"
-                required
-                [pattern]="usernamePattern" />
-            </div>
-            <div class="col-sm-4">
-              <input
-                type="password"
-                class="form-control form-control-sm"
-                name="password"
-                [placeholder]="'Password (min. ' + passwordMinLength + ')'"
-                aria-label="Password"
-                autocomplete="new-password"
-                [(ngModel)]="newUser.password"
-                required
-                [minlength]="passwordMinLength" />
-            </div>
-            <div class="col-sm-2">
-              <select class="form-select form-select-sm" name="role" aria-label="Role" [(ngModel)]="newUser.role">
-                @for (role of roles; track role) {
-                  <option [value]="role">{{ roleLabel(role) }}</option>
-                }
-              </select>
-            </div>
-            <div class="col-sm-2">
-              <button type="submit" class="btn btn-sm btn-primary w-100" [disabled]="userForm.invalid">
-                <fa-icon icon="plus"></fa-icon>
-                Add
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
-    </div>
-
-    <div class="col-lg-6">
-      <div class="card">
-        <div class="card-header">API tokens</div>
-        <div class="card-body">
-          @if (createdToken) {
-            <div id="wmCreatedToken" class="alert alert-success">
-              <div class="mb-2">
-                Token <strong>{{ createdToken.name }}</strong> created. Copy it now, it will not be shown again.
-              </div>
-              <div class="input-group input-group-sm">
-                <input
-                  type="text"
-                  class="form-control font-monospace"
-                  readonly
-                  aria-label="New token"
-                  [value]="createdToken.token" />
-                <button type="button" class="btn btn-outline-secondary" (click)="copyToken()">
-                  <fa-icon [icon]="copied ? 'check' : 'copy'"></fa-icon>
-                  {{ copied ? "Copied" : "Copy" }}
-                </button>
-                <button type="button" class="btn btn-outline-secondary" (click)="dismissToken()">Done</button>
-              </div>
-            </div>
+<wm-band heading="Users">
+  <button
+    wmActions
+    id="wmAddUser"
+    type="button"
+    class="btn btn-ghost"
+    wmWriteAction
+    [attr.aria-expanded]="addingUser"
+    (click)="openNewUser()">
+    <fa-icon icon="plus"></fa-icon> Add
+  </button>
+</wm-band>
+<div class="wmSection">
+  @if (addingUser) {
+    <form id="wmNewUser" class="wmForm" ngNativeValidate (ngSubmit)="createUser()">
+      <label>
+        Username
+        <input
+          type="text"
+          class="form-control"
+          id="wmNewUsername"
+          name="username"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+          maxlength="64"
+          [(ngModel)]="newUser.username"
+          required />
+      </label>
+      <label>
+        Password ({{ passwordMinLength }}+ characters)
+        <input
+          type="password"
+          class="form-control"
+          id="wmNewUserPassword"
+          name="password"
+          autocomplete="new-password"
+          [(ngModel)]="newUser.password"
+          required />
+      </label>
+      <label>
+        Role
+        <select class="form-select" name="role" [(ngModel)]="newUser.role">
+          @for (role of roles; track role) {
+            <option [value]="role">{{ roleLabel(role) }}</option>
           }
-          <table class="table table-sm align-middle mb-3">
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Role</th>
-                <th>Created</th>
-                <th class="text-end">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (token of tokens; track token.id) {
-                <tr class="wm-token-row">
-                  <td>{{ token.name }}</td>
-                  <td>{{ roleLabel(token.role) }}</td>
-                  <td class="small">{{ token.createdAt | date: "short" }} by {{ token.createdBy }}</td>
-                  <td class="text-end">
-                    <button
-                      type="button"
-                      class="btn btn-sm btn-outline-danger wm-revoke-token"
-                      title="Revoke token"
-                      (click)="revokeToken(token)">
-                      <fa-icon icon="trash"></fa-icon>
-                    </button>
-                  </td>
-                </tr>
-              } @empty {
-                <tr>
-                  <td colspan="4" class="text-body-secondary">No API tokens</td>
-                </tr>
-              }
-            </tbody>
-          </table>
-
-          <h6>Create token</h6>
-          <form class="row g-2" #tokenForm="ngForm" (ngSubmit)="createToken()">
-            <div class="col-sm-6">
-              <input
-                type="text"
-                class="form-control form-control-sm"
-                name="name"
-                placeholder="Name, e.g. CI pipeline"
-                aria-label="Token name"
-                autocomplete="off"
-                [(ngModel)]="newToken.name"
-                required />
-            </div>
-            <div class="col-sm-3">
-              <select
-                class="form-select form-select-sm"
-                name="role"
-                aria-label="Token role"
-                [(ngModel)]="newToken.role">
-                @for (role of roles; track role) {
-                  <option [value]="role">{{ roleLabel(role) }}</option>
-                }
-              </select>
-            </div>
-            <div class="col-sm-3">
-              <button type="submit" class="btn btn-sm btn-primary w-100" [disabled]="tokenForm.invalid">
-                <fa-icon icon="plus"></fa-icon>
-                Create
-              </button>
-            </div>
-          </form>
+        </select>
+      </label>
+      @if (userError) {
+        <p role="alert" class="wmBad">{{ userError }}</p>
+      }
+      <div class="wmButtons">
+        <button type="submit" class="btn btn-primary" wmWriteAction>Add</button>
+        <button type="button" class="btn btn-secondary" (click)="closeNewUser()">Cancel</button>
+      </div>
+    </form>
+  }
+  @for (user of users; track user.username) {
+    <div class="wmLine wm-user-row">
+      <div>
+        {{ user.username }}{{ user.username === currentUser ? " (you)" : "" }}
+        <div>
+          <span class="wm-totp-status me-2" [class]="user.totpEnabled ? 'wmGood' : 'wmMute'">
+            {{ user.totpEnabled ? "Two-factor: On" : "Two-factor: Off" }}
+          </span>
+          @if (user.passkeys) {
+            <span class="wm-passkey-status wmMute">Passkeys: {{ user.passkeys }}</span>
+          }
+        </div>
+      </div>
+      <select
+        class="wmField"
+        [attr.aria-label]="'Role of ' + user.username"
+        wmWriteAction
+        [ngModel]="user.role"
+        (ngModelChange)="changeRole(user, $event)">
+        @for (role of roles; track role) {
+          <option [value]="role">{{ roleLabel(role) }}</option>
+        }
+      </select>
+      <div ngbDropdown placement="bottom-end top-end">
+        <button
+          type="button"
+          class="btn btn-ghost wmMore"
+          ngbDropdownToggle
+          [id]="'wmMore-' + $index"
+          title="More"
+          [attr.aria-label]="'More for ' + user.username">
+          <fa-icon icon="ellipsis"></fa-icon>
+        </button>
+        <div ngbDropdownMenu>
+          <button type="button" ngbDropdownItem class="wm-set-password" wmWriteAction (click)="startSetPassword(user)">
+            <fa-icon icon="key"></fa-icon> Set password
+          </button>
+          @if (user.totpEnabled) {
+            <button type="button" ngbDropdownItem class="wm-reset-totp" wmWriteAction (click)="resetTotp(user)">
+              <fa-icon icon="mobile-screen"></fa-icon> Reset two-factor
+            </button>
+          }
+          @if (user.passkeys) {
+            <button
+              type="button"
+              ngbDropdownItem
+              class="wm-remove-passkeys"
+              wmWriteAction
+              (click)="removePasskeys(user)">
+              <fa-icon icon="fingerprint"></fa-icon> Remove passkeys
+            </button>
+          }
+          <button
+            type="button"
+            ngbDropdownItem
+            class="wm-delete-user"
+            wmWriteAction
+            [disabled]="user.username === currentUser"
+            (click)="deleteUser(user)">
+            <fa-icon icon="trash"></fa-icon> Delete
+          </button>
         </div>
       </div>
     </div>
-  </div>
+    @if (passwordFor === user.username) {
+      <form id="wmSetPassword" class="wmForm" ngNativeValidate (ngSubmit)="savePassword()">
+        <input type="text" autocomplete="username" hidden readonly [value]="user.username" />
+        <label>
+          New password for {{ user.username }} ({{ passwordMinLength }}+ characters)
+          <input
+            type="password"
+            class="form-control"
+            id="wmUserPassword"
+            name="password"
+            autocomplete="new-password"
+            [(ngModel)]="password"
+            required />
+        </label>
+        @if (passwordError) {
+          <p role="alert" class="wmBad">{{ passwordError }}</p>
+        }
+        <div class="wmButtons">
+          <button type="submit" class="btn btn-primary" wmWriteAction>Save</button>
+          <button type="button" class="btn btn-secondary" (click)="cancelSetPassword()">Cancel</button>
+        </div>
+      </form>
+    }
+  }
+</div>
+
+<wm-band heading="API tokens">
+  <button
+    wmActions
+    id="wmAddToken"
+    type="button"
+    class="btn btn-ghost"
+    wmWriteAction
+    [attr.aria-expanded]="addingToken"
+    (click)="openNewToken()">
+    <fa-icon icon="plus"></fa-icon> Create
+  </button>
+</wm-band>
+<div class="wmSection">
+  @if (createdToken) {
+    <div id="wmCreatedToken" class="wmForm">
+      <b>{{ createdToken.name }}</b>
+      <span role="status">Copy the token now, it is shown only once.</span>
+      <code class="user-select-all">{{ createdToken.token }}</code>
+      <div class="wmButtons">
+        <button id="wmCopyToken" type="button" class="btn btn-primary" (click)="copyToken()">
+          {{ copied ? "Copied" : "Copy" }}
+        </button>
+        <button type="button" class="btn btn-secondary" (click)="dismissToken()">Done</button>
+      </div>
+    </div>
+  }
+  @if (addingToken) {
+    <form id="wmNewToken" class="wmForm" ngNativeValidate (ngSubmit)="createToken()">
+      <label>
+        Name
+        <input
+          type="text"
+          class="form-control"
+          id="wmNewTokenName"
+          name="name"
+          maxlength="100"
+          autocomplete="off"
+          [(ngModel)]="newToken.name"
+          required />
+      </label>
+      <label>
+        Role
+        <select class="form-select" name="role" [(ngModel)]="newToken.role">
+          @for (role of roles; track role) {
+            <option [value]="role">{{ roleLabel(role) }}</option>
+          }
+        </select>
+      </label>
+      @if (tokenError) {
+        <p role="alert" class="wmBad">{{ tokenError }}</p>
+      }
+      <div class="wmButtons">
+        <button type="submit" class="btn btn-primary" wmWriteAction>Create</button>
+        <button type="button" class="btn btn-secondary" (click)="closeNewToken()">Cancel</button>
+      </div>
+    </form>
+  }
+  @for (token of tokens; track token.id) {
+    <div class="wmLine wm-token-row">
+      <div>
+        {{ token.name }}
+        <div class="wmMute">
+          {{ roleLabel(token.role) }}, {{ token.createdAt | date: "d MMM y, HH:mm" }} by {{ token.createdBy }}
+        </div>
+        <div class="wmMute wm-token-used">
+          {{ token.lastUsedAt ? "Last used " + (token.lastUsedAt | date: "d MMM y, HH:mm") : "Never used" }}
+        </div>
+      </div>
+      <button
+        type="button"
+        class="btn btn-secondary wm-revoke-token"
+        wmWriteAction
+        [attr.aria-label]="'Revoke ' + token.name"
+        (click)="revokeToken(token)">
+        Revoke
+      </button>
+    </div>
+  } @empty {
+    <div class="wmMute">No API tokens</div>
+  }
 </div>

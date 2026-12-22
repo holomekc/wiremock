@@ -2,19 +2,25 @@ import { Component, inject, ChangeDetectionStrategy, OnInit } from "@angular/cor
 import { FormsModule } from "@angular/forms";
 import { Router } from "@angular/router";
 import { HttpErrorResponse } from "@angular/common/http";
+import { FontAwesomeModule } from "@fortawesome/angular-fontawesome";
 import { AuthState, isMfaChallenge, LoginService, SecondFactor } from "../../services/login.service";
 import { authErrorMessage } from "../../services/auth-errors";
+import { isPasskeyCancelled, passkeyErrorMessage, PasskeyService } from "../../services/passkey.service";
+import { injectFocus } from "./focus";
 
 @Component({
   selector: "wm-login",
-  imports: [FormsModule],
+  imports: [FormsModule, FontAwesomeModule],
   templateUrl: "./login.component.html",
   changeDetection: ChangeDetectionStrategy.Eager,
-  styleUrl: "./login.component.scss",
+  styleUrl: "./auth-form.scss",
+  host: { class: "flex-fill" },
 })
 export class LoginComponent implements OnInit {
   private readonly loginService = inject(LoginService);
+  private readonly passkeyService = inject(PasskeyService);
   private readonly router = inject(Router);
+  private readonly focus = injectFocus();
 
   username: string = "";
   password: string = "";
@@ -31,13 +37,19 @@ export class LoginComponent implements OnInit {
 
   readonly setupLink = `${window.location.origin}/__admin/webapp/setup#token=…`;
 
+  get passkeyLogin(): boolean {
+    return this.state?.passkeyLogin === true && this.passkeyService.worksHere();
+  }
+
   ngOnInit() {
     // detect the mode again: the session may have expired or the server may have been restarted with other options
     this.loginService.init().subscribe(state => {
       this.state = state;
       if (state.authenticated) {
         this.router.navigate(["mappings"]);
+        return;
       }
+      this.focus("#username");
     });
   }
 
@@ -50,6 +62,7 @@ export class LoginComponent implements OnInit {
         this.password = "";
         if (isMfaChallenge(result)) {
           this.pendingToken = result.pendingToken;
+          this.focus("#totpCode");
           return;
         }
         this.router.navigate(["mappings"]);
@@ -60,6 +73,25 @@ export class LoginComponent implements OnInit {
           401: "Invalid username or password",
           429: "Too many failed attempts. Please try again later.",
         });
+        this.focus("#password");
+      },
+    });
+  }
+
+  loginWithPasskey() {
+    this.error = undefined;
+    this.busy = true;
+    this.passkeyService.login().subscribe({
+      next: () => {
+        this.busy = false;
+        this.router.navigate(["mappings"]);
+      },
+      error: err => {
+        this.busy = false;
+        if (!isPasskeyCancelled(err)) {
+          this.error = passkeyErrorMessage(err, "use");
+        }
+        this.focus("#wmPasskeyLogin");
       },
     });
   }
@@ -87,6 +119,9 @@ export class LoginComponent implements OnInit {
         this.error = authErrorMessage(err, { 429: "Too many failed attempts. Please try again later." });
         if (LoginComponent.isExpired(err)) {
           this.resetSecondFactor();
+          this.focus("#password");
+        } else {
+          this.focus(this.useRecoveryCode ? "#recoveryCode" : "#totpCode");
         }
       },
     });
@@ -95,11 +130,13 @@ export class LoginComponent implements OnInit {
   toggleRecoveryCode() {
     this.useRecoveryCode = !this.useRecoveryCode;
     this.error = undefined;
+    this.focus(this.useRecoveryCode ? "#recoveryCode" : "#totpCode");
   }
 
   cancelSecondFactor() {
     this.error = undefined;
     this.resetSecondFactor();
+    this.focus("#password");
   }
 
   private resetSecondFactor() {
