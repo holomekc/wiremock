@@ -3,7 +3,7 @@ import { Router } from "@angular/router";
 import { WiremockService } from "./wiremock.service";
 import { Message, MessageService, MessageType } from "../components/message/message.service";
 import { LoggedRequest } from "../model/wiremock/logged-request";
-import { RequestStubBuilder, RequestStubOptions } from "./request-stub-builder";
+import { RequestStubBuilder } from "./request-stub-builder";
 import { UtilService } from "./util.service";
 
 /** Creates a mapping from a journal request and opens it. */
@@ -17,8 +17,8 @@ export class RequestStubService {
     private router: Router
   ) {}
 
-  createAndOpen(request: LoggedRequest, options: RequestStubOptions = {}) {
-    const stub = RequestStubBuilder.stubFor(request, options);
+  createAndOpen(request: LoggedRequest) {
+    const stub = RequestStubBuilder.stubFor(request);
     this.wiremockService.saveNewMapping(RequestStubBuilder.toJson(stub)).subscribe({
       next: created => {
         this.messageService.setMessage(new Message("Mapping created", MessageType.INFO));

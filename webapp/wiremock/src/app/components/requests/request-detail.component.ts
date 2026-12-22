@@ -37,8 +37,6 @@ export class RequestDetailComponent {
 
   protected readonly views = ["Overview", "JSON"] as const;
   protected readonly view = signal<string | undefined>("Overview");
-  /** Create mapping also matches a JSON body with equalToJson. */
-  protected readonly includeJsonBody = signal(false);
 
   protected readonly requestFacts = computed(() => RequestDetailComponent.factsOf(this.event()?.request));
   protected readonly responseHeaders = computed(() => RequestDetailComponent.entriesOf(this.event()?.response.headers));
@@ -96,7 +94,7 @@ export class RequestDetailComponent {
   }
 
   protected createMapping(request: LoggedRequest) {
-    this.requestStubService.createAndOpen(request, { includeJsonBody: this.includeJsonBody() });
+    this.requestStubService.createAndOpen(request);
   }
 
   protected downloadBodyFile(name: string) {

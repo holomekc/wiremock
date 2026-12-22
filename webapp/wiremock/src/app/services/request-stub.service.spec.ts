@@ -30,7 +30,7 @@ describe("RequestStubService", () => {
   it("creates the stub built from the request and opens it in the mappings", () => {
     wiremockService.saveNewMapping.and.returnValue(of({ uuid: "stub-1" } as StubMapping));
 
-    service.createAndOpen(request, { includeJsonBody: true });
+    service.createAndOpen(request);
 
     const sent = JSON.parse(wiremockService.saveNewMapping.calls.mostRecent().args[0]);
     expect(sent.request).toEqual({

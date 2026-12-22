@@ -158,25 +158,19 @@ describe("RequestDetailComponent", () => {
     expect(root().querySelector("#wmRequest")).toBeNull();
   });
 
-  it("creates a mapping from any request, with the JSON body only when asked to", () => {
+  it("creates a mapping from any request", () => {
     const create = spyOn(TestBed.inject(RequestStubService), "createAndOpen");
     for (const selected of [event(), noMatch({ method: "POST", body: "{}" })]) {
       show(selected);
       button("Create mapping").click();
-      expect(create.calls.mostRecent().args).toEqual([selected.request, { includeJsonBody: false }]);
+      expect(create.calls.mostRecent().args).toEqual([selected.request]);
     }
-
-    button("Match JSON body").click();
-    button("Create mapping").click();
-    expect(create.calls.mostRecent().args[1]).toEqual({ includeJsonBody: true });
   });
 
   it("treats creating a mapping as a write action", () => {
     show(event());
 
-    for (const b of [button("Create mapping"), root().querySelector('[aria-label="Create mapping options"]')!]) {
-      expect(b.hasAttribute("wmWriteAction")).withContext(b.outerHTML).toBeTrue();
-    }
+    expect(button("Create mapping").hasAttribute("wmWriteAction")).toBeTrue();
   });
 
   it("copies a mapping template that stays valid JSON for urls with quotes", () => {

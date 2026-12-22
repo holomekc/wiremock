@@ -25,36 +25,16 @@
           <button type="button" ngbDropdownItem [disabled]="!isSoap()" (click)="copySoap(event.request)">SOAP</button>
         </div>
       </div>
-      <div ngbDropdown class="btn-group" placement="bottom-end bottom-start">
-        <button
-          id="wmCreateMapping"
-          type="button"
-          class="btn"
-          [class.btn-primary]="event.isUnmatched()"
-          [class.btn-secondary]="!event.isUnmatched()"
-          wmWriteAction
-          (click)="createMapping(event.request)">
-          Create mapping
-        </button>
-        <button
-          type="button"
-          class="btn dropdown-toggle-split"
-          [class.btn-primary]="event.isUnmatched()"
-          [class.btn-secondary]="!event.isUnmatched()"
-          ngbDropdownToggle
-          aria-label="Create mapping options"
-          wmWriteAction></button>
-        <div ngbDropdownMenu>
-          <button
-            type="button"
-            ngbDropdownItem
-            role="menuitemcheckbox"
-            [attr.aria-checked]="includeJsonBody()"
-            (click)="includeJsonBody.set(!includeJsonBody())">
-            <fa-icon icon="check" [class.invisible]="!includeJsonBody()"></fa-icon> Match JSON body
-          </button>
-        </div>
-      </div>
+      <button
+        id="wmCreateMapping"
+        type="button"
+        class="btn"
+        [class.btn-primary]="event.isUnmatched()"
+        [class.btn-secondary]="!event.isUnmatched()"
+        wmWriteAction
+        (click)="createMapping(event.request)">
+        Create mapping
+      </button>
     }
   </ng-container>
 </wm-detail-head>
@@ -83,7 +63,7 @@
         <wm-near-misses [request]="event.request"></wm-near-misses>
       }
 
-      <wm-band heading="Request"></wm-band>
+      <wm-band heading="Request" tone="request"></wm-band>
       <div class="wmSection" id="wmRequest">
         @for (fact of requestFacts(); track $index) {
           <wm-fact [label]="fact.label" [value]="fact.value"></wm-fact>
@@ -93,7 +73,7 @@
         }
       </div>
 
-      <wm-band heading="Response">
+      <wm-band heading="Response" tone="response">
         <b class="wmMono" [class.wmGood]="event.response.status < 400" [class.wmBad]="event.response.status >= 400">{{
           event.response.status
         }}</b>

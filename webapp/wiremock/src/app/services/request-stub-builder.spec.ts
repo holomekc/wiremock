@@ -46,37 +46,34 @@ describe("RequestStubBuilder", () => {
       expect(stub.request.queryParameters).toEqual({ x: { equalTo: "1" }, y: { equalTo: "a/b" } });
     });
 
-    it("leaves the body out unless asked to", () => {
-      const stub = RequestStubBuilder.stubFor(request({ method: "POST", body: '{"a":1}' }));
+    const bodyPatternsOf = (overrides: Partial<LoggedRequest>) =>
+      RequestStubBuilder.stubFor(request({ method: "POST", ...overrides })).request.bodyPatterns;
 
-      expect(stub.request.bodyPatterns).toBeUndefined();
+    it("matches a body by what it is", () => {
+      expect(bodyPatternsOf({ body: '{"a":[1,"x"]}' })).toEqual([{ equalToJson: { a: [1, "x"] } }]);
+      expect(bodyPatternsOf({ body: " [1] " })).toEqual([{ equalToJson: [1] }]);
+      expect(bodyPatternsOf({ body: "<a><b/></a>" })).toEqual([{ equalToXml: "<a><b/></a>" }]);
+      expect(bodyPatternsOf({ body: "a=1" })).toEqual([{ equalTo: "a=1" }]);
+      expect(bodyPatternsOf({ body: "42" })).toEqual([{ equalTo: "42" }]);
+      expect(bodyPatternsOf({ body: "<a>" })).toEqual([{ equalTo: "<a>" }]);
+      expect(bodyPatternsOf({ body: "{a" })).toEqual([{ equalTo: "{a" }]);
+      expect(bodyPatternsOf({ body: "\uFFFDPNG", bodyAsBase64: "iVBO" })).toEqual([{ binaryEqualTo: "iVBO" }]);
     });
 
-    it("matches a JSON body with equalToJson when asked to", () => {
-      const stub = RequestStubBuilder.stubFor(request({ method: "POST", body: '{"a":[1,"x"]}' }), {
-        includeJsonBody: true,
-      });
+    it("matches no body when there is none, or when it is another one in every request", () => {
+      const headers = { "content-Type": "multipart/form-data; boundary=x" };
 
-      expect(stub.request.bodyPatterns).toEqual([{ equalToJson: { a: [1, "x"] } }]);
+      expect(bodyPatternsOf({ body: "" })).toBeUndefined();
+      expect(bodyPatternsOf({})).toBeUndefined();
+      expect(bodyPatternsOf({ body: "--x", headers })).toBeUndefined();
     });
 
-    it("leaves a body that is no JSON out even when asked to", () => {
-      const stub = RequestStubBuilder.stubFor(request({ method: "POST", body: "a=1" }), { includeJsonBody: true });
+    it("keeps the numbers of a JSON body as they are", () => {
+      const body = '{"id":12345678901234567890}';
 
-      expect(stub.request.bodyPatterns).toBeUndefined();
-    });
-  });
+      const json = RequestStubBuilder.toJson(RequestStubBuilder.stubFor(request({ method: "POST", body })));
 
-  describe("isJsonBody", () => {
-    it("knows JSON objects and arrays", () => {
-      expect(RequestStubBuilder.isJsonBody(request({ body: '{"a":1}' }))).toBeTrue();
-      expect(RequestStubBuilder.isJsonBody(request({ body: " [1] " }))).toBeTrue();
-    });
-
-    it("does not take plain values or missing bodies for JSON", () => {
-      expect(RequestStubBuilder.isJsonBody(request({ body: "42" }))).toBeFalse();
-      expect(RequestStubBuilder.isJsonBody(request({ body: "" }))).toBeFalse();
-      expect(RequestStubBuilder.isJsonBody(request({}))).toBeFalse();
+      expect(json).toContain("12345678901234567890");
     });
   });
 
