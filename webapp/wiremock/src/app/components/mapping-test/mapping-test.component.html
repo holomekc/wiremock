@@ -1,93 +1,49 @@
-<div class="wmContainer wmHolyGrailBody p-1">
-  <div class="card mb-2">
-    <div class="card-header bg-info text-black">Request</div>
-    <div class="card-body">
-      <form class="wmHolyGrailBody column">
-        <div class="input-group mb-2">
-          <span class="input-group-text http-method-wrapper">
-            <div ngbDropdown class="btn-group" role="group">
-              <button
-                class="btn btn-secondary dropdown-toggle http-method"
-                type="button"
-                ngbDropdownToggle
-                aria-expanded="false">
-                {{ method }}
-              </button>
-              <div ngbDropdownMenu class="dropdown-menu">
-                @for (m of supportedMethods; track m) {
-                  <button type="button" class="dropdown-item" (click)="setMethod($event)">
-                    {{ m }}
-                  </button>
-                }
-              </div>
-            </div>
-          </span>
-          <span class="input-group-text">Url</span>
-          <input [formControl]="url" type="url" class="form-control" id="play-url" />
-        </div>
-        <div class="form-group mb-2">
-          <label class="form-label">Headers</label>
-          <div class="wmEditorContainer">
-            <wm-code-editor
-              #headerContent
-              [code]="headerCode"
-              [language]="'json'"
-              [options]="codeOptions"
-              (valueChange)="headerValueChange($event)"></wm-code-editor>
-          </div>
-        </div>
-        <div class="form-group mb-2">
-          <label class="form-label">Body</label>
-          <div class="wmEditorContainer">
-            <wm-code-editor #bodyContent [code]="''" [language]="language" [options]="codeOptions"></wm-code-editor>
-          </div>
-        </div>
-        <button type="submit" class="btn btn-primary" (click)="run()">
-          <fa-icon icon="play"></fa-icon>
-          Run
-        </button>
-      </form>
-    </div>
+<wm-band heading="Test">
+  <ng-container ngProjectAs="[wmActions]">
+    <button type="button" class="btn btn-secondary" id="wmSend" (click)="send()">
+      <fa-icon icon="paper-plane"></fa-icon> Send
+    </button>
+    <button type="button" class="btn btn-ghost" title="Close" aria-label="Close test" (click)="closed.emit()">
+      <fa-icon icon="times"></fa-icon>
+    </button>
+  </ng-container>
+</wm-band>
+<div class="wmSection">
+  <div role="status">
+    @if (error) {
+      <p class="wmResult wmBad">{{ error }}</p>
+    }
+    @if (result; as result) {
+      <p class="wmResult">
+        <b class="wmMono" [class.wmGood]="result.status < 400" [class.wmBad]="result.status >= 400">{{
+          result.status
+        }}</b>
+        @if (matched) {
+          <span class="wmGood"><fa-icon icon="check"></fa-icon> Matched</span>
+        } @else if (result.known) {
+          <span class="wmBad"><fa-icon icon="times"></fa-icon> No match</span>
+          @if (result.mappingId) {
+            <a routerLink="/mappings" [queryParams]="{ active: result.mappingId }">{{ titleOf(result.mappingId) }}</a>
+          }
+        }
+        <span class="wmMute">{{ result.duration }} ms</span>
+      </p>
+    }
   </div>
-  @if (response) {
-    <div class="card mb-1">
-      <div class="card-header bg-primary text-black">Response</div>
-      <div class="card-body">
-        <form class="wmHolyGrailBody column">
-          <div class="wmMatchContainer">
-            <h4>
-              <span class="badge" [class.bg-success]="responseIsMapping" [class.bg-danger]="!responseIsMapping"
-                >{{ responseIsMapping ? "Matches" : "No Match" }}
-                <fa-icon class="wmMatches" [icon]="responseIsMapping ? 'check' : 'times'"></fa-icon
-              ></span>
-            </h4>
-            @if (!responseIsMapping && responseMappingId) {
-              <h4>
-                <a
-                  [routerLink]="['/mappings']"
-                  [queryParams]="{ active: responseMappingId }"
-                  class="wmMappingId wmStubMappingLink"
-                  >{{ responseMappingId }}</a
-                >
-              </h4>
-            }
-          </div>
-          <div class="form-group mb-2">
-            <div class="wmEditorContainer wmEditorResponseContainer">
-              <wm-code-editor [code]="response" [language]="'json'" [options]="codeReadOnlyOptions"></wm-code-editor>
-            </div>
-          </div>
-          <div class="form-group">
-            <label>Body</label>
-            <div class="wmEditorContainer wmEditorResponseContainer">
-              <wm-code-editor
-                [code]="responseBody"
-                [language]="responseLanguage"
-                [options]="codeReadOnlyOptions"></wm-code-editor>
-            </div>
-          </div>
-        </form>
-      </div>
-    </div>
+  @if (result; as result) {
+    @if (result.body) {
+      <wm-code-entry [code]="result.body" [language]="result.language"></wm-code-entry>
+    }
+    @for (header of result.headers; track header.name) {
+      <wm-fact [label]="header.name" [value]="header.value"></wm-fact>
+    }
   }
+  <textarea
+    wmAutoGrow
+    class="wmField"
+    id="wmTestRequest"
+    placeholder="GET /"
+    aria-label="Request"
+    [value]="request"
+    (input)="request = $any($event.target).value"></textarea>
 </div>

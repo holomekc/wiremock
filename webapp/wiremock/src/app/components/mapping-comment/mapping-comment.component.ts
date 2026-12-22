@@ -3,6 +3,7 @@ import { StubMapping } from "../../model/wiremock/stub-mapping";
 import { WiremockService } from "../../services/wiremock.service";
 import { Message, MessageService, MessageType } from "../message/message.service";
 import { UtilService } from "../../services/util.service";
+import { copy } from "../../model/stub-form/json-tree";
 import { MappingHelperService } from "../mappings/mapping-helper.service";
 
 /** Edits the free text comment of a mapping and saves it with the whole mapping (PUT /__admin/mappings/{id}). */
@@ -53,7 +54,7 @@ export class MappingCommentComponent implements OnChanges {
       return;
     }
     // work on a copy, the shown mapping changes only with the reload after the save
-    const json = MappingHelperService.helperSetComment(JSON.parse(this.mapping.getCode()), this.draft);
+    const json = MappingHelperService.helperSetComment(copy(this.mapping.getRaw()) as StubMapping, this.draft);
     this.saving = true;
     this.wiremockService.saveMapping(this.mapping.getId(), JSON.stringify(json)).subscribe({
       next: () => {

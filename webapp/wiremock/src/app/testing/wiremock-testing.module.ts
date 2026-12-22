@@ -11,6 +11,7 @@ import { HighlightModule, provideHighlightOptions } from "ngx-highlightjs";
 import { NEVER } from "rxjs";
 import { AppComponent } from "../app.component";
 import { HomeComponent } from "../components/home/home.component";
+import { MappingFormComponent } from "../components/mappings/mapping-form.component";
 import { MappingsComponent } from "../components/mappings/mappings.component";
 import { ListViewComponent } from "../components/list-view/list-view.component";
 import { MatchedComponent } from "../components/matched/matched.component";
@@ -55,6 +56,7 @@ const DECLARATIONS = [
   AppComponent,
   HomeComponent,
   MappingsComponent,
+  MappingFormComponent,
   ListViewComponent,
   MatchedComponent,
   UnmatchedComponent,

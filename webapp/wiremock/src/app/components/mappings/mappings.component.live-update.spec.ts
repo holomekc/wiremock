@@ -1,12 +1,10 @@
-import { fakeAsync, tick } from "@angular/core/testing";
+import { fakeAsync, TestBed, tick } from "@angular/core/testing";
 import { of, Subject, throwError } from "rxjs";
-import { NgbModal } from "@ng-bootstrap/ng-bootstrap";
 
 import { MappingsComponent } from "./mappings.component";
+import { WiremockTestingModule } from "../../testing/wiremock-testing.module";
 import { WiremockService } from "../../services/wiremock.service";
 import { WebSocketMessage, WebSocketService } from "../../services/web-socket.service";
-import { MessageService } from "../message/message.service";
-import { TabSelectionService } from "../../services/tab-selection.service";
 import { AutoRefreshService } from "../../services/auto-refresh.service";
 
 describe("MappingsComponent live updates", () => {
@@ -40,14 +38,15 @@ describe("MappingsComponent live updates", () => {
     wiremockService.getProxyConfig.and.returnValue(of({ proxyConfig: {} } as any));
     wiremockService.getMappings.and.returnValue(of({ mappings: [raw("a"), raw("b")], meta: { total: 2 } } as any));
 
-    component = new MappingsComponent(
-      wiremockService,
-      { observeMessages: () => messages.asObservable() } as unknown as WebSocketService,
-      jasmine.createSpyObj<MessageService>("MessageService", ["setMessage"]),
-      {} as TabSelectionService,
-      { isAutoRefreshEnabled: () => autoRefresh } as AutoRefreshService,
-      {} as NgbModal
-    );
+    TestBed.configureTestingModule({
+      imports: [WiremockTestingModule],
+      providers: [
+        { provide: WiremockService, useValue: wiremockService },
+        { provide: WebSocketService, useValue: { observeMessages: () => messages } },
+        { provide: AutoRefreshService, useValue: { isAutoRefreshEnabled: () => autoRefresh } },
+      ],
+    });
+    component = TestBed.createComponent(MappingsComponent).componentInstance;
     component.ngOnInit();
     tick();
     wiremockService.getMappings.calls.reset();

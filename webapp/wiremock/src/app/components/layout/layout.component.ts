@@ -25,6 +25,7 @@ import { debounceTime, takeUntil } from "rxjs/operators";
 import { ActivatedRoute, Params, Router } from "@angular/router";
 import { SearchService } from "../../services/search.service";
 import { Subject } from "rxjs/internal/Subject";
+import { UnsavedChanges } from "../../interfaces/unsaved-changes";
 import { PaneService } from "../../ui/pane.service";
 
 /** Step of the arrow keys on the grip in px. */
@@ -77,6 +78,13 @@ export class LayoutComponent implements OnInit, OnChanges, OnDestroy {
 
   @Input()
   activeItemId?: string;
+
+  /** For a page with a draft: the selection only changes when the user chooses another item, and asks before. */
+  @Input()
+  unsaved?: UnsavedChanges;
+
+  /** Chosen, but the user is still asked about the unsaved changes. */
+  protected pendingItem?: Item;
 
   @Output()
   activeItemChange: EventEmitter<Item> = new EventEmitter();
@@ -176,6 +184,10 @@ export class LayoutComponent implements OnInit, OnChanges, OnDestroy {
 
     let opened = false;
     this.activatedRoute.queryParams.pipe(takeUntil(this.ngUnsubscribe)).subscribe((params: Params) => {
+      if (this.unsaved && this.items && (this.activeItem || this.unsaved.detached)) {
+        this.followLink(params["active"]);
+        return;
+      }
       this.activeItemId = params["active"];
       // A link to an item shows its detail. Later changes come from the selection of this component.
       if (!this.activeItemId) {
@@ -193,6 +205,41 @@ export class LayoutComponent implements OnInit, OnChanges, OnDestroy {
       if (UtilService.isDefined(newSearch)) {
         this.lastSearch = newSearch;
         this.search.setValue(newSearch);
+      }
+    });
+  }
+
+  /** A link or the browser history leads to an item of a page with a draft. */
+  private followLink(id: string | undefined) {
+    if (this.unsaved?.detached && !id) {
+      return;
+    }
+    if (!id) {
+      this.pane.closeDetail();
+    }
+    const item = this.items?.find(candidate => candidate.getId() === id);
+    if (item && item.getId() !== this.activeItem?.getId()) {
+      this.choose(item);
+    } else {
+      this.setActiveItem(this.activeItem);
+    }
+  }
+
+  /** The user wants another item. */
+  protected choose(item: Item) {
+    const unsaved = this.unsaved;
+    if (!unsaved?.dirty || (!unsaved.detached && item?.getId() === this.activeItem?.getId())) {
+      this.onActiveItemChange(item);
+      return;
+    }
+    this.pendingItem = item;
+    unsaved.confirmLeave().subscribe(leave => {
+      this.pendingItem = undefined;
+      if (leave) {
+        // the list may have been loaded again in the meantime
+        this.onActiveItemChange(this.items?.find(current => current.getId() === item.getId()) ?? item);
+      } else {
+        this.setActiveItem(this.activeItem);
       }
     });
   }
@@ -257,6 +304,10 @@ export class LayoutComponent implements OnInit, OnChanges, OnDestroy {
       }
     }
 
+    if (this.unsaved && this.keepsActiveItem()) {
+      return;
+    }
+
     if (this.filteredItems && this.filteredItems.length > 0) {
       const foundIndex = this.filteredItems.findIndex((item: Item) => {
         return UtilService.isDefined(this.activeItemId) && item.getId() === this.activeItemId;
@@ -271,6 +322,17 @@ export class LayoutComponent implements OnInit, OnChanges, OnDestroy {
     } else {
       this.onActiveItemChange();
     }
+  }
+
+  private keepsActiveItem(): boolean {
+    const current = this.items?.find(item => item.getId() === this.activeItemId);
+    if (this.unsaved?.detached) {
+      return true;
+    }
+    if (current) {
+      this.onActiveItemChange(current);
+    }
+    return !!current || !!this.unsaved?.dirty;
   }
 
   onActiveItemChange(item?: Item) {

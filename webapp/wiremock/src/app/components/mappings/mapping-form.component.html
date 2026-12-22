@@ -1,0 +1,571 @@
+<wm-band heading="Request">
+  @if (!readOnly) {
+    <div wmActions ngbDropdown placement="bottom-end bottom-start">
+      <button
+        type="button"
+        class="btn btn-ghost wmNoCaret"
+        ngbDropdownToggle
+        data-add="request"
+        aria-label="Add to request">
+        <fa-icon icon="plus"></fa-icon> Add
+      </button>
+      <div ngbDropdownMenu>
+        <button type="button" ngbDropdownItem (click)="addRequest('header')">
+          <fa-icon icon="align-justify"></fa-icon> Header</button
+        ><button type="button" ngbDropdownItem (click)="addRequest('query')">
+          <fa-icon icon="question"></fa-icon> Query parameter</button
+        ><button type="button" ngbDropdownItem (click)="addRequest('cookie')">
+          <fa-icon icon="cookie"></fa-icon> Cookie</button
+        ><button type="button" ngbDropdownItem (click)="addRequest('body')">
+          <fa-icon icon="code"></fa-icon> Body
+        </button>
+      </div>
+    </div>
+  }
+</wm-band>
+<div class="wmSection" data-section="request">
+  @for (row of form.requestRows(); track row.key) {
+    <wm-edit-row
+      [label]="row.label"
+      [removable]="!readOnly"
+      [attr.data-row]="row.key"
+      (remove)="removeRow('request', row.group, row.key)">
+      @if (row.group !== "body") {
+        <textarea
+          wmAutoGrow
+          singleLine
+          class="wmField wmNameField"
+          placeholder="Name"
+          aria-label="Name"
+          [readOnly]="readOnly"
+          [class.wmFieldError]="row.nameError"
+          [attr.aria-invalid]="!!row.nameError"
+          [style.width.ch]="chars(row.name)"
+          [value]="row.name"
+          (input)="form.rename(row.group, row.key, $any($event.target).value)"></textarea>
+      }
+      @if (row.complex) {
+        <button type="button" class="btn btn-ghost wmComplex" title="Edit as JSON" (click)="openJson()">
+          <span class="wmClamp">{{ row.json }}</span>
+        </button>
+      } @else {
+        <select
+          class="wmField"
+          aria-label="Condition"
+          [disabled]="readOnly"
+          (change)="form.setOperator(row.group, row.key, $any($event.target).value)">
+          @for (operator of operatorsOf(row); track operator) {
+            <option [value]="operator" [selected]="operator === row.operator">{{ operator }}</option>
+          }
+        </select>
+        @if (hasValue(row.operator)) {
+          <textarea
+            wmAutoGrow
+            class="wmField"
+            placeholder="Value"
+            aria-label="Value"
+            [readOnly]="readOnly"
+            [class.wmFieldError]="row.valueError"
+            [attr.aria-invalid]="!!row.valueError"
+            [value]="row.value"
+            (input)="form.setRequestValue(row.group, row.key, $any($event.target).value)"></textarea>
+        }
+      }
+    </wm-edit-row>
+  } @empty {
+    @if (!other.request.length) {
+      <span class="wmMute">Any headers and body</span>
+    }
+  }
+  @if (other.request.length) {
+    <button type="button" class="btn btn-ghost wmMore" data-more="request" title="Edit as JSON" (click)="openJson()">
+      <fa-icon icon="code"></fa-icon> {{ other.request.join(", ") }}
+    </button>
+  }
+</div>
+
+<wm-band heading="Response">
+  @if (!proxied || form.errorOf("status")) {
+    <input
+      type="text"
+      inputmode="numeric"
+      class="wmField wmStatusField"
+      data-row="status"
+      aria-label="Status"
+      [readOnly]="readOnly"
+      [class.wmFieldError]="form.errorOf('status')"
+      [attr.aria-invalid]="!!form.errorOf('status')"
+      [value]="form.text('status')"
+      (input)="form.setNumber('status', $any($event.target).value)" />
+  }
+  @if (!readOnly) {
+    <div wmActions ngbDropdown placement="bottom-end bottom-start">
+      <button
+        type="button"
+        class="btn btn-ghost wmNoCaret"
+        ngbDropdownToggle
+        data-add="response"
+        aria-label="Add to response">
+        <fa-icon icon="plus"></fa-icon> Add
+      </button>
+      <div ngbDropdownMenu>
+        <button type="button" ngbDropdownItem (click)="addHeader('headers')">
+          <fa-icon icon="align-justify"></fa-icon> Header
+        </button>
+        @if (!form.body()) {
+          <button type="button" ngbDropdownItem (click)="addBody()"><fa-icon icon="code"></fa-icon> Body</button>
+        }
+        @if (!form.has("bodyFileName")) {
+          <button type="button" ngbDropdownItem (click)="add('bodyFileName')">
+            <fa-icon icon="paperclip"></fa-icon> Body file
+          </button>
+        }
+        @if (!form.has("fixedDelayMilliseconds")) {
+          <button type="button" ngbDropdownItem (click)="add('fixedDelayMilliseconds')">
+            <fa-icon icon="clock"></fa-icon> Delay
+          </button>
+        }
+        @if (!templating) {
+          <button type="button" ngbDropdownItem (click)="addTemplating()">
+            <fa-icon icon="wand-magic-sparkles"></fa-icon> Templating
+          </button>
+        }
+        @if (!form.has("proxyBaseUrl")) {
+          <button type="button" ngbDropdownItem (click)="add('proxyBaseUrl')">
+            <fa-icon icon="link"></fa-icon> Proxy
+          </button>
+        }
+        @if (form.has("proxyBaseUrl") && !form.has("proxyUrlPrefixToRemove")) {
+          <button type="button" ngbDropdownItem (click)="add('proxyUrlPrefixToRemove')">
+            <fa-icon icon="scissors"></fa-icon> Remove prefix
+          </button>
+        }
+        @if (form.has("proxyBaseUrl")) {
+          <button type="button" ngbDropdownItem (click)="addHeader('additionalProxyRequestHeaders')">
+            <fa-icon icon="align-justify"></fa-icon> Proxy header
+          </button>
+        }
+        <button type="button" ngbDropdownItem (click)="addWebhook()">
+          <fa-icon icon="tower-broadcast"></fa-icon> Webhook
+        </button>
+      </div>
+    </div>
+  }
+</wm-band>
+<div class="wmSection" data-section="response">
+  @if (form.has("proxyBaseUrl")) {
+    <wm-edit-row
+      label="Proxy"
+      [removable]="!readOnly"
+      (remove)="removeOption('response', 'proxyBaseUrl')"
+      data-row="proxyBaseUrl">
+      @if (canSwitchProxy) {
+        <button
+          wmSwitch
+          wmWriteAction
+          id="wmProxySwitch"
+          aria-label="Proxy"
+          [checked]="editor.proxyOn"
+          (checkedChange)="editor.proxyOn = $event"></button>
+      }
+      <textarea
+        wmAutoGrow
+        singleLine
+        class="wmField"
+        placeholder="URL"
+        aria-label="URL"
+        [readOnly]="readOnly"
+        [value]="form.text('proxyBaseUrl')"
+        (input)="form.setText('proxyBaseUrl', $any($event.target).value)"></textarea>
+    </wm-edit-row>
+  }
+  @if (form.has("proxyUrlPrefixToRemove")) {
+    <wm-edit-row
+      label="Remove prefix"
+      [removable]="!readOnly"
+      (remove)="removeOption('response', 'proxyUrlPrefixToRemove')"
+      data-row="proxyUrlPrefixToRemove">
+      <textarea
+        wmAutoGrow
+        singleLine
+        class="wmField"
+        placeholder="Path"
+        aria-label="Path"
+        [readOnly]="readOnly"
+        [value]="form.text('proxyUrlPrefixToRemove')"
+        (input)="form.setText('proxyUrlPrefixToRemove', $any($event.target).value)"></textarea>
+    </wm-edit-row>
+  }
+  @for (row of form.headerRows("additionalProxyRequestHeaders"); track row.key) {
+    <wm-edit-row
+      [label]="row.label"
+      [removable]="!readOnly"
+      [attr.data-row]="row.key"
+      (remove)="removeRow('response', 'additionalProxyRequestHeaders', row.key)">
+      <textarea
+        wmAutoGrow
+        singleLine
+        class="wmField wmNameField"
+        placeholder="Name"
+        aria-label="Name"
+        [readOnly]="readOnly"
+        [class.wmFieldError]="row.nameError"
+        [attr.aria-invalid]="!!row.nameError"
+        [style.width.ch]="chars(row.name)"
+        [value]="row.name"
+        (input)="form.rename('additionalProxyRequestHeaders', row.key, $any($event.target).value)"></textarea>
+      @if (row.complex) {
+        <button type="button" class="btn btn-ghost wmComplex" title="Edit as JSON" (click)="openJson()">
+          <span class="wmClamp">{{ row.json }}</span>
+        </button>
+      } @else if (row.values.length === 1) {
+        <textarea
+          wmAutoGrow
+          singleLine
+          class="wmField"
+          placeholder="Value"
+          aria-label="Value"
+          [readOnly]="readOnly"
+          [value]="row.values[0]"
+          (input)="
+            form.setHeaderValue('additionalProxyRequestHeaders', row.key, 0, $any($event.target).value)
+          "></textarea>
+      } @else {
+        <div class="wmValues">
+          @for (value of row.values; track $index) {
+            <textarea
+              wmAutoGrow
+              singleLine
+              class="wmField"
+              placeholder="Value"
+              aria-label="Value"
+              [readOnly]="readOnly"
+              [value]="value"
+              (input)="
+                form.setHeaderValue('additionalProxyRequestHeaders', row.key, $index, $any($event.target).value)
+              "></textarea>
+          }
+        </div>
+      }
+    </wm-edit-row>
+  }
+  @for (row of form.headerRows("headers"); track row.key) {
+    <wm-edit-row
+      [label]="row.label"
+      [removable]="!readOnly"
+      [attr.data-row]="row.key"
+      (remove)="removeRow('response', 'headers', row.key)">
+      <textarea
+        wmAutoGrow
+        singleLine
+        class="wmField wmNameField"
+        placeholder="Name"
+        aria-label="Name"
+        [readOnly]="readOnly"
+        [class.wmFieldError]="row.nameError"
+        [attr.aria-invalid]="!!row.nameError"
+        [style.width.ch]="chars(row.name)"
+        [value]="row.name"
+        (input)="form.rename('headers', row.key, $any($event.target).value)"></textarea>
+      @if (row.complex) {
+        <button type="button" class="btn btn-ghost wmComplex" title="Edit as JSON" (click)="openJson()">
+          <span class="wmClamp">{{ row.json }}</span>
+        </button>
+      } @else if (row.values.length === 1) {
+        <textarea
+          wmAutoGrow
+          singleLine
+          class="wmField"
+          placeholder="Value"
+          aria-label="Value"
+          [readOnly]="readOnly"
+          [value]="row.values[0]"
+          (input)="form.setHeaderValue('headers', row.key, 0, $any($event.target).value)"></textarea>
+      } @else {
+        <div class="wmValues">
+          @for (value of row.values; track $index) {
+            <textarea
+              wmAutoGrow
+              singleLine
+              class="wmField"
+              placeholder="Value"
+              aria-label="Value"
+              [readOnly]="readOnly"
+              [value]="value"
+              (input)="form.setHeaderValue('headers', row.key, $index, $any($event.target).value)"></textarea>
+          }
+        </div>
+      }
+    </wm-edit-row>
+  }
+  @if (form.has("fixedDelayMilliseconds")) {
+    <wm-edit-row
+      label="Delay"
+      [removable]="!readOnly"
+      (remove)="removeOption('response', 'fixedDelayMilliseconds')"
+      data-row="fixedDelayMilliseconds">
+      <input
+        type="text"
+        inputmode="numeric"
+        class="wmField wmNumber"
+        aria-label="Delay"
+        [readOnly]="readOnly"
+        [class.wmFieldError]="form.errorOf('fixedDelayMilliseconds')"
+        [attr.aria-invalid]="!!form.errorOf('fixedDelayMilliseconds')"
+        [value]="form.text('fixedDelayMilliseconds')"
+        (input)="form.setNumber('fixedDelayMilliseconds', $any($event.target).value)" /><span class="wmMute">ms</span>
+    </wm-edit-row>
+  }
+  @if (templating) {
+    <wm-edit-row label="Templating" data-row="templating" [removable]="!readOnly" (remove)="removeTemplating()">
+      <div ngbDropdown class="d-inline-block">
+        <button type="button" class="btn btn-ghost wmNoCaret" ngbDropdownToggle>
+          <fa-icon icon="copy"></fa-icon> Copy helper
+        </button>
+        <div ngbDropdownMenu>
+          @for (helper of templateHelpers; track helper.name) {
+            <button type="button" ngbDropdownItem (click)="copyHelper(helper.name, helper.text)">
+              {{ helper.name }}
+            </button>
+          }
+        </div>
+      </div>
+    </wm-edit-row>
+  }
+  @if (form.has("bodyFileName") && (!proxied || !form.text("bodyFileName"))) {
+    <wm-edit-row
+      label="Body file"
+      [removable]="!readOnly"
+      (remove)="removeOption('response', 'bodyFileName')"
+      data-row="bodyFileName">
+      <textarea
+        wmAutoGrow
+        singleLine
+        class="wmField"
+        placeholder="File"
+        aria-label="File"
+        [readOnly]="readOnly"
+        [value]="form.text('bodyFileName')"
+        (input)="form.setText('bodyFileName', $any($event.target).value)"></textarea>
+      <input type="file" class="hidden" aria-label="Upload file" (change)="uploadFile($event)" #fileInput />
+      <div ngbDropdown class="d-inline-block" placement="bottom-end bottom-start">
+        <button
+          type="button"
+          class="btn btn-ghost wmNoCaret"
+          id="wmFileMenu"
+          ngbDropdownToggle
+          title="File"
+          aria-label="File">
+          <fa-icon icon="ellipsis"></fa-icon>
+        </button>
+        <div ngbDropdownMenu>
+          @if (form.text("bodyFileName")) {
+            <a ngbDropdownItem routerLink="/files" [queryParams]="{ active: form.text('bodyFileName') }"
+              ><fa-icon icon="file-alt"></fa-icon> Open</a
+            >
+          }
+          <button type="button" ngbDropdownItem wmWriteAction (click)="fileInput.click()">
+            <fa-icon icon="upload"></fa-icon> Upload
+          </button>
+          @if (form.text("bodyFileName")) {
+            <button type="button" ngbDropdownItem (click)="downloadFile()">
+              <fa-icon icon="download"></fa-icon> Download
+            </button>
+            <button type="button" ngbDropdownItem wmWriteAction (click)="deleteFile()">
+              <fa-icon icon="trash"></fa-icon> Delete file
+            </button>
+          }
+        </div>
+      </div>
+    </wm-edit-row>
+  }
+  @if (form.body(); as body) {
+    @if (!proxied || form.errorOf("body")) {
+      <wm-edit-row label="Body" data-row="body" [removable]="!readOnly" (remove)="removeBody()">
+        <select
+          class="wmField"
+          aria-label="Body type"
+          [disabled]="readOnly"
+          (change)="form.setBodyType($any($event.target).value)">
+          @for (type of bodyTypes; track type) {
+            <option [value]="type" [selected]="type === body.type">{{ bodyLabels[type] }}</option>
+          }
+        </select>
+        <div class="wmBodyEditor" [style.height.px]="bodyHeight(body.text)">
+          <wm-code-editor
+            raw
+            [code]="body.text"
+            [language]="body.type === 'jsonBody' ? 'json' : 'text'"
+            [options]="bodyOptions"
+            (valueChange)="form.setBodyText($event)"></wm-code-editor>
+        </div>
+      </wm-edit-row>
+    }
+  }
+  @for (row of form.webhookRows(); track row.key) {
+    <wm-edit-row
+      [label]="row.label"
+      [removable]="!readOnly"
+      [attr.data-row]="row.key"
+      (remove)="removeRow('response', 'webhook', row.key)">
+      <textarea
+        wmAutoGrow
+        singleLine
+        class="wmField"
+        placeholder="URL"
+        aria-label="URL"
+        [readOnly]="readOnly"
+        [value]="row.value"
+        (input)="form.setWebhookUrl(row.key, $any($event.target).value)"></textarea>
+      <button type="button" class="btn btn-ghost" title="Edit as JSON" (click)="openJson()">JSON</button>
+    </wm-edit-row>
+  }
+  @if (other.response.length) {
+    <button type="button" class="btn btn-ghost wmMore" data-more="response" title="Edit as JSON" (click)="openJson()">
+      <fa-icon icon="code"></fa-icon> {{ other.response.join(", ") }}
+    </button>
+  }
+</div>
+
+<wm-band heading="Settings">
+  @if (!readOnly) {
+    <div wmActions ngbDropdown placement="bottom-end bottom-start">
+      <button
+        type="button"
+        class="btn btn-ghost wmNoCaret"
+        ngbDropdownToggle
+        data-add="settings"
+        aria-label="Add to settings">
+        <fa-icon icon="plus"></fa-icon> Add
+      </button>
+      <div ngbDropdownMenu>
+        @if (!form.has("priority")) {
+          <button type="button" ngbDropdownItem (click)="add('priority')">
+            <fa-icon icon="angle-double-up"></fa-icon> Priority
+          </button>
+        }
+        @if (!form.has("scenarioName")) {
+          <button type="button" ngbDropdownItem (click)="add('scenarioName')">
+            <fa-icon icon="map-signs"></fa-icon> Scenario
+          </button>
+        }
+        @if (!form.has("comment")) {
+          <button type="button" ngbDropdownItem (click)="add('comment')">
+            <fa-icon icon="comment"></fa-icon> Comment
+          </button>
+        }
+      </div>
+    </div>
+  }
+</wm-band>
+<div class="wmSection" data-section="settings">
+  <wm-edit-row label="Folder" data-row="folder">
+    <textarea
+      wmAutoGrow
+      singleLine
+      class="wmField"
+      placeholder="Folder"
+      aria-label="Folder"
+      [readOnly]="readOnly"
+      [value]="form.text('folder')"
+      (input)="form.setText('folder', $any($event.target).value)"></textarea>
+  </wm-edit-row>
+  @if (form.has("priority")) {
+    <wm-edit-row
+      label="Priority"
+      [removable]="!readOnly"
+      (remove)="removeOption('settings', 'priority')"
+      data-row="priority">
+      <input
+        type="text"
+        inputmode="numeric"
+        class="wmField wmNumber"
+        aria-label="Priority"
+        [readOnly]="readOnly"
+        [class.wmFieldError]="form.errorOf('priority')"
+        [attr.aria-invalid]="!!form.errorOf('priority')"
+        [value]="form.text('priority')"
+        (input)="form.setNumber('priority', $any($event.target).value)" />
+    </wm-edit-row>
+  }
+  @if (form.has("scenarioName")) {
+    <wm-edit-row
+      label="Scenario"
+      [removable]="!readOnly"
+      (remove)="removeOption('settings', 'scenarioName')"
+      data-row="scenarioName">
+      <textarea
+        wmAutoGrow
+        singleLine
+        class="wmField"
+        placeholder="Scenario"
+        aria-label="Scenario"
+        [readOnly]="readOnly"
+        [value]="form.text('scenarioName')"
+        (input)="form.setText('scenarioName', $any($event.target).value)"></textarea>
+      @if (form.text("scenarioName")) {
+        <a
+          class="btn btn-ghost"
+          id="wmOpenScenario"
+          routerLink="/state"
+          [queryParams]="{ active: form.text('scenarioName') }"
+          title="Open scenario"
+          aria-label="Open scenario"
+          ><fa-icon icon="arrow-right"></fa-icon
+        ></a>
+      }
+    </wm-edit-row>
+    <wm-edit-row label="Required state" data-row="requiredScenarioState">
+      <textarea
+        wmAutoGrow
+        singleLine
+        class="wmField"
+        placeholder="Any"
+        aria-label="Required state"
+        [readOnly]="readOnly"
+        [value]="form.text('requiredScenarioState')"
+        (input)="form.setText('requiredScenarioState', $any($event.target).value)"></textarea>
+    </wm-edit-row>
+    <wm-edit-row label="New state" data-row="newScenarioState">
+      <textarea
+        wmAutoGrow
+        singleLine
+        class="wmField"
+        placeholder="Unchanged"
+        aria-label="New state"
+        [readOnly]="readOnly"
+        [value]="form.text('newScenarioState')"
+        (input)="form.setText('newScenarioState', $any($event.target).value)"></textarea>
+    </wm-edit-row>
+  }
+  @if (form.has("comment")) {
+    <wm-edit-row
+      label="Comment"
+      [removable]="!readOnly"
+      (remove)="removeOption('settings', 'comment')"
+      data-row="comment">
+      <textarea
+        wmAutoGrow
+        class="wmField"
+        placeholder="Comment"
+        aria-label="Comment"
+        [readOnly]="readOnly"
+        [value]="form.text('comment')"
+        (input)="form.setText('comment', $any($event.target).value)"></textarea>
+    </wm-edit-row>
+  }
+  <wm-edit-row label="Keep after restart" data-row="persistent">
+    <button
+      wmSwitch
+      wmWriteAction
+      id="wmPersistent"
+      aria-label="Keep after restart"
+      [checked]="persistent"
+      (checkedChange)="persistent = $event"></button>
+  </wm-edit-row>
+  @if (other.stub.length) {
+    <button type="button" class="btn btn-ghost wmMore" data-more="settings" title="Edit as JSON" (click)="openJson()">
+      <fa-icon icon="code"></fa-icon> {{ other.stub.join(", ") }}
+    </button>
+  }
+</div>

@@ -5,6 +5,7 @@ import { firstValueFrom } from "rxjs";
 import { AppRoutingModule } from "./app-routing.module";
 import { AppComponent } from "./app.component";
 import { HomeComponent } from "./components/home/home.component";
+import { MappingFormComponent } from "./components/mappings/mapping-form.component";
 import { MappingsComponent } from "./components/mappings/mappings.component";
 import {
   NgbAlertModule,
@@ -25,6 +26,7 @@ import {
   faAnglesRight,
   faArrowDown,
   faArrowLeft,
+  faArrowRight,
   faArrowUp,
   faCamera,
   faCheck,
@@ -32,8 +34,10 @@ import {
   faChevronRight,
   faCircleXmark,
   faClock,
+  faCode,
   faCog,
   faComment,
+  faCookie,
   faCopy,
   faDoorOpen,
   faDotCircle,
@@ -42,28 +46,34 @@ import {
   faExchangeAlt,
   faFileAlt,
   faFolder,
+  faHashtag,
   faKey,
   faMobileScreen,
   faLink,
   faList,
   faMapSigns,
+  faPaperPlane,
   faPaperclip,
   faPause,
   faPencilAlt,
   faPlay,
   faPlus,
   faPowerOff,
+  faQuestion,
   faSave,
+  faScissors,
   faSearch,
   faSitemap,
   faStop,
   faSyncAlt,
   faTableColumns,
   faTimes,
+  faTowerBroadcast,
   faTrash,
   faUpload,
   faUser,
   faUsers,
+  faWandMagicSparkles,
 } from "@fortawesome/free-solid-svg-icons";
 import { ListViewComponent } from "./components/list-view/list-view.component";
 import { MatchedComponent } from "./components/matched/matched.component";
@@ -114,6 +124,7 @@ import { WriteActionDirective } from "./directives/write-action.directive";
     AppComponent,
     HomeComponent,
     MappingsComponent,
+    MappingFormComponent,
     ListViewComponent,
     MatchedComponent,
     UnmatchedComponent,
@@ -245,5 +256,14 @@ export class AppModule {
     library.addIcons(faMobileScreen);
     library.addIcons(faUser);
     library.addIcons(faUsers);
+    library.addIcons(faArrowRight);
+    library.addIcons(faCode);
+    library.addIcons(faCookie);
+    library.addIcons(faHashtag);
+    library.addIcons(faPaperPlane);
+    library.addIcons(faQuestion);
+    library.addIcons(faScissors);
+    library.addIcons(faTowerBroadcast);
+    library.addIcons(faWandMagicSparkles);
   }
 }

@@ -7,6 +7,7 @@ export interface ConfirmDialogOptions {
   title: string;
   message: string;
   confirmLabel?: string;
+  cancelLabel?: string;
 }
 
 @Component({
@@ -21,6 +22,7 @@ export class ConfirmDialogComponent {
   title!: string;
   message!: string;
   confirmLabel = "Delete";
+  cancelLabel = "Cancel";
 
   /**
    * Opens the confirmation dialog. The returned observable emits once if the user confirms and completes without
@@ -32,6 +34,7 @@ export class ConfirmDialogComponent {
     instance.title = options.title;
     instance.message = options.message;
     instance.confirmLabel = options.confirmLabel ?? instance.confirmLabel;
+    instance.cancelLabel = options.cancelLabel ?? instance.cancelLabel;
 
     return from(
       dialog.result.then(

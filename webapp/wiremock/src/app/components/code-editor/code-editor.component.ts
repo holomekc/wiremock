@@ -1,5 +1,6 @@
 import {
   AfterViewInit,
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   ElementRef,
@@ -56,10 +57,14 @@ export class CodeEditorComponent implements OnInit, OnChanges, AfterViewInit, On
 
   _code!: string;
 
+  /** Shows the code exactly as given. The attribute has no binding, so it is set before the code. */
+  @Input({ transform: booleanAttribute })
+  raw = false;
+
   @Input()
   set code(value: any | undefined) {
     if (this._code !== value) {
-      this._code = UtilService.prettify(value);
+      this._code = this.raw ? value : UtilService.prettify(value);
       this.setEditorValue();
     }
   }

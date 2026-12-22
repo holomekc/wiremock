@@ -91,20 +91,4 @@ describe("StubMapping comment", () => {
       expect(MappingHelperService.helperSetComment(undefined, "x")).toBeUndefined();
     });
   });
-
-  describe("helperAddComment", () => {
-    it("adds a placeholder comment once", () => {
-      const result = MappingHelperService.helperAddComment(<any>{ metadata: { "wiremock-gui": { folder: "/x" } } });
-
-      expect(result!.metadata["wiremock-gui"].folder).toBe("/x");
-      expect(result!.metadata["wiremock-gui"].comment).toEqual(jasmine.any(String));
-      expect(result!.metadata["wiremock-gui"].comment.length).toBeGreaterThan(0);
-    });
-
-    it("keeps an existing comment", () => {
-      const result = MappingHelperService.helperAddComment(<any>{ metadata: { "wiremock-gui": { comment: "mine" } } });
-
-      expect(result!.metadata["wiremock-gui"].comment).toBe("mine");
-    });
-  });
 });

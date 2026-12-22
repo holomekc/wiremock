@@ -20,13 +20,14 @@ describe("ConfirmDialogComponent", () => {
     modalService.dismissAll();
   });
 
-  const openDialog = () => {
+  const openDialog = (cancelLabel?: string) => {
     let confirmed = false;
     let completed = false;
     ConfirmDialogComponent.open(modalService, {
       title: "Remove mapping",
       message: 'Remove mapping "/some/url"?',
       confirmLabel: "Remove",
+      cancelLabel,
     }).subscribe({
       next: () => (confirmed = true),
       complete: () => (completed = true),
@@ -50,6 +51,10 @@ describe("ConfirmDialogComponent", () => {
     expect(confirmButton.textContent?.trim()).toBe("Remove");
     expect(confirmButton.type).toBe("button");
     expect(cancelButton.textContent?.trim()).toBe("Cancel");
+  }));
+
+  it("shows another cancel label", fakeAsync(() => {
+    expect(openDialog("Keep editing").cancelButton.textContent?.trim()).toBe("Keep editing");
   }));
 
   it("focuses the cancel button by default", fakeAsync(() => {

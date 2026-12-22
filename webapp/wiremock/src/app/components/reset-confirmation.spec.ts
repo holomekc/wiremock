@@ -6,12 +6,10 @@ import { ConfirmDialogComponent } from "../dialogs/confirm-dialog/confirm-dialog
 import { WiremockService } from "../services/wiremock.service";
 import { WebSocketService } from "../services/web-socket.service";
 import { MessageService } from "./message/message.service";
-import { TabSelectionService } from "../services/tab-selection.service";
 import { AutoRefreshService } from "../services/auto-refresh.service";
 import { SearchService } from "../services/search.service";
 import { ThemeService } from "../services/theme.service";
 import { LoginService } from "../services/login.service";
-import { MappingsComponent } from "./mappings/mappings.component";
 import { StateComponent } from "./state/state.component";
 import { HomeComponent } from "./home/home.component";
 
@@ -24,12 +22,10 @@ describe("Reset confirmation", () => {
   beforeEach(() => {
     wiremockService = jasmine.createSpyObj<WiremockService>("WiremockService", [
       "resetAll",
-      "resetMappings",
       "resetScenarios",
       "getProxyConfig",
     ]);
     wiremockService.resetAll.and.returnValue(of({} as any));
-    wiremockService.resetMappings.and.returnValue(of({} as any));
     wiremockService.resetScenarios.and.returnValue(of({} as any));
     wiremockService.getProxyConfig.and.returnValue(EMPTY);
     messageService = jasmine.createSpyObj<MessageService>("MessageService", ["setMessage"]);
@@ -43,16 +39,6 @@ describe("Reset confirmation", () => {
     reset: () => jasmine.Spy;
   }[] = [
     {
-      name: "Mappings: reset mappings",
-      run: () => mappings().resetMappings(),
-      reset: () => wiremockService.resetMappings,
-    },
-    {
-      name: "Mappings: reset all scenarios",
-      run: () => mappings().resetAllScenarios(),
-      reset: () => wiremockService.resetScenarios,
-    },
-    {
       name: "State: reset all scenarios",
       run: () => state().resetAllScenarios(),
       reset: () => wiremockService.resetScenarios,
@@ -63,17 +49,6 @@ describe("Reset confirmation", () => {
       reset: () => wiremockService.resetAll,
     },
   ];
-
-  function mappings() {
-    return new MappingsComponent(
-      wiremockService,
-      {} as WebSocketService,
-      messageService,
-      {} as TabSelectionService,
-      {} as AutoRefreshService,
-      modalService
-    );
-  }
 
   function state() {
     return new StateComponent(

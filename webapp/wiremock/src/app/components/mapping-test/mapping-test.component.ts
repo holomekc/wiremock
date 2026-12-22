@@ -1,16 +1,46 @@
-import { Component, HostBinding, Input, OnChanges, ViewChild, ChangeDetectionStrategy } from "@angular/core";
-import { StubMapping } from "../../model/wiremock/stub-mapping";
-import { FormControl } from "@angular/forms";
-import { debounceTime, distinctUntilChanged } from "rxjs/operators";
-import mimeDb from "mime-db";
+import {
+  ChangeDetectionStrategy,
+  Component,
+  EventEmitter,
+  inject,
+  Input,
+  OnChanges,
+  OnDestroy,
+  Output,
+} from "@angular/core";
+import { HttpErrorResponse, HttpHeaders, HttpResponse } from "@angular/common/http";
+import { EMPTY, Observable, of, Subscription, throwError } from "rxjs";
+import { catchError, filter, switchMap, tap } from "rxjs/operators";
+import { StubJson, toText } from "../../model/stub-form/json-tree";
 import { WiremockService } from "../../services/wiremock.service";
-import { HttpErrorResponse, HttpEvent, HttpEventType, HttpHeaders } from "@angular/common/http";
-import { Item } from "../../model/wiremock/item";
-import { ServeEvent } from "../../model/wiremock/serve-event";
-import { BehaviorSubject } from "rxjs";
-import { CodeEditorComponent } from "../code-editor/code-editor.component";
-import { UtilService } from "../../services/util.service";
+import { parseRequest, RawRequest, requestFor } from "./raw-request";
 
+interface TestResult {
+  /** 0 without an answer. */
+  status: number;
+  /** The mapping that answered. */
+  mappingId?: string;
+  /** False when it is unknown which mapping answered. */
+  known: boolean;
+  duration: number;
+  headers: { name: string; value: string }[];
+  body: string;
+  language: string;
+}
+
+/** As the browser sends it. */
+const encodedUrl = (path: string): string => {
+  const { pathname, search } = new URL(location.origin + (path.startsWith("/") ? path : "/" + path));
+  return pathname + search;
+};
+
+const languageOf = (contentType: string | null): string =>
+  ["json", "xml"].find(language => (contentType ?? "json").includes(language)) ?? "text";
+
+/** Other requests can arrive between the answer and the look into the journal. */
+const JOURNAL_LIMIT = 20;
+
+/** Sends a request to WireMock and shows below Send what came back. */
 @Component({
   selector: "wm-mapping-test",
   templateUrl: "./mapping-test.component.html",
@@ -18,258 +48,92 @@ import { UtilService } from "../../services/util.service";
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
-export class MappingTestComponent implements OnChanges {
-  @HostBinding("class") classes = "wmHolyGrailBody";
+export class MappingTestComponent implements OnChanges, OnDestroy {
+  /** The mapping as the server has it. */
+  @Input({ required: true }) stub!: StubJson;
+  @Input({ required: true }) mappingId!: string;
+  @Input() titleOf: (id: string) => string = id => id;
 
-  codeOptions = UtilService.editorWriteOptions();
+  @Output() closed = new EventEmitter<void>();
 
-  codeReadOnlyOptions = UtilService.editorReadOnlyOptions();
+  private readonly wiremockService = inject(WiremockService);
 
-  @Input()
-  mapping?: StubMapping;
-
-  @ViewChild("headerContent") headerEditor!: CodeEditorComponent;
-  @ViewChild("bodyContent") bodyEditor!: CodeEditorComponent;
-
-  headerCode?: string;
-
-  method: string | undefined = "GET";
-  url = new FormControl();
-  language = "json";
-
-  response = "";
-  responseBody = "";
-  responseLanguage = "json";
-  responseIsMapping = false;
-  responseMappingId = "";
-
-  $headerValueChanges = new BehaviorSubject("");
-
-  supportedMethods = [
-    "GET",
-    "POST",
-    "PUT",
-    "PATCH",
-    "DELETE",
-    "COPY",
-    "HEAD",
-    "OPTIONS",
-    "LINK",
-    "UNLINK",
-    "PURGE",
-    "LOCK",
-    "UNLOCK",
-    "PROPFIND",
-    "VIEW",
-  ];
-
-  private static contentTypeToLanguage(cT: string) {
-    // text/plain;charset=UTF-8
-
-    let result = "text";
-
-    if (cT.includes("json")) {
-      result = "json";
-    } else if (cT.includes("xml")) {
-      result = "xml";
-    }
-
-    return result;
-  }
-
-  constructor(private wiremockService: WiremockService) {}
+  request = "";
+  /** What the mapping suggested. Anything else is typed and stays. */
+  private suggested = "";
+  error?: string;
+  result?: TestResult;
+  private sending?: Subscription;
 
   ngOnChanges(): void {
-    if (!this.mapping) {
+    if (this.request === this.suggested) {
+      this.request = requestFor(this.stub);
+      this.suggested = this.request;
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.sending?.unsubscribe();
+  }
+
+  get matched(): boolean {
+    return this.result?.mappingId === this.mappingId;
+  }
+
+  send(): void {
+    const request = parseRequest(this.request);
+    this.sending?.unsubscribe();
+    this.result = undefined;
+    this.error = "error" in request ? request.error : undefined;
+    if ("error" in request) {
       return;
     }
-
-    this.method = this.mapping.request.method;
-
-    this.url.setValue(this.getUrl());
-
-    const cT = this.guessRequestContentType();
-    this.responseBody = "";
-    this.response = "";
-    this.responseLanguage = "json";
-    this.responseIsMapping = false;
-
-    this.$headerValueChanges.pipe(debounceTime(400), distinctUntilChanged()).subscribe(nextCT => {
-      this.language = MappingTestComponent.contentTypeToLanguage(nextCT);
-    });
-
-    this.setContentType(cT);
+    const start = performance.now();
+    this.sending = this.wiremockService
+      .test(request.url, request.method, request.body, request.headers)
+      .pipe(
+        filter(event => event instanceof HttpResponse),
+        catchError((err: HttpErrorResponse) =>
+          err instanceof HttpErrorResponse && err.status ? of(err) : throwError(() => err)
+        ),
+        switchMap(response => {
+          this.result = this.resultOf(response, Math.round(performance.now() - start));
+          return this.result.mappingId ? EMPTY : this.lookUp(this.result, request);
+        })
+      )
+      .subscribe({ error: err => (this.error = err.message) });
   }
 
-  private getUrl() {
-    if (this.mapping && this.mapping.request) {
-      return (
-        this.mapping.request.url ??
-        this.mapping.request.urlPath ??
-        this.mapping.request.urlPattern ??
-        this.mapping.request.urlPathPattern ??
-        this.mapping.request.urlPathTemplate
-      );
-    } else {
-      return "";
-    }
+  private resultOf(response: HttpResponse<unknown> | HttpErrorResponse, duration: number): TestResult {
+    const body = response instanceof HttpResponse ? response.body : (response.error?.text ?? response.error);
+    const mappingId = response.headers.get("matched-stub-id") ?? undefined;
+    return {
+      status: response.status,
+      mappingId,
+      known: !!mappingId,
+      duration,
+      headers: this.headersOf(response.headers),
+      body: typeof body === "string" ? body : body ? toText(body) : "",
+      language: languageOf(response.headers.get("content-type")),
+    };
   }
 
-  private guessRequestContentType() {
-    let result = "application/json";
-
-    let cT = { default: "application/json" };
-    if (this.mapping && this.mapping.request && this.mapping.request.headers) {
-      cT = this.mapping.request.headers["Content-Type"] ?? this.mapping.request.headers["content-type"] ?? cT;
-    }
-
-    for (const value of Object.values(cT)) {
-      if (typeof value === "string") {
-        if (value in mimeDb) {
-          // we stop when we find the first valid one.
-          result = value;
-          break;
-        } else {
-          // check what every string we read if we can extract something.
-          if (value.includes("json")) {
-            result = "application/json";
-          } else if (value.includes("xml")) {
-            result = "application/xml";
-          }
-        }
-      }
-    }
-    return result;
-  }
-
-  run() {
-    let body = this.bodyEditor.getCode();
-    if (body && body.trim().length === 0) {
-      body = undefined;
-    }
-
-    const headers: { [header: string]: string | string[] } = this.getHeaders();
-
-    const method = this.method || "GET";
-
-    this.wiremockService.test(this.url.value, method, body, headers).subscribe(
-      resp => {
-        this.handleResponse(resp);
-      },
-      (error: Error) => {
-        this.handleErrorResponse(error);
-      }
+  /** The answer of a proxied service does not name the mapping, the journal does. */
+  private lookUp(result: TestResult, { url, method }: RawRequest): Observable<unknown> {
+    const encoded = encodedUrl(url);
+    return this.wiremockService.getRequests(JOURNAL_LIMIT).pipe(
+      tap(({ requests }) => {
+        const event = requests.find(({ request }) => request.method === method && encodedUrl(request.url) === encoded);
+        result.known = !!event;
+        // an unmatched request has a mapping there as well, one that does not exist
+        result.mappingId = event?.wasMatched ? event.stubMapping?.uuid : undefined;
+      }),
+      // without the journal it stays unknown
+      catchError(() => EMPTY)
     );
   }
 
-  private handleResponse(resp: HttpEvent<any>) {
-    if (!resp) {
-      this.responseBody = "";
-      this.response = "";
-    }
-
-    const data: any = {};
-    data.type = HttpEventType[resp.type];
-    switch (resp.type) {
-      case HttpEventType.Response:
-        data.status = resp.status;
-        data.statusText = resp.statusText;
-        data.headers = this.parseHeaders(resp.headers);
-        this.checkIfIsMapping(data.headers);
-        this.responseLanguage = MappingTestComponent.contentTypeToLanguage(
-          data.headers["Content-Type"] ?? data.headers["content-type"] ?? "json"
-        );
-
-        this.responseBody = resp.body ?? "";
-        break;
-      case HttpEventType.DownloadProgress:
-      case HttpEventType.UploadProgress:
-        data.loaded = resp.loaded;
-        data.total = resp.total;
-
-        this.responseBody = "";
-        break;
-      default:
-        this.responseBody = "";
-    }
-
-    this.response = JSON.stringify(data);
-  }
-
-  private handleErrorResponse(error: Error | HttpErrorResponse) {
-    const data: any = {};
-    data.type = error.name;
-    data.message = error.message;
-
-    if (error instanceof HttpErrorResponse) {
-      data.status = error.status;
-      data.statusText = error.statusText;
-      data.headers = this.parseHeaders(error.headers);
-
-      this.responseLanguage = MappingTestComponent.contentTypeToLanguage(
-        data.headers["Content-Type"] ?? data.headers["content-type"] ?? "json"
-      );
-      this.checkIfIsMapping(data.headers);
-
-      this.responseBody = error.error ?? "";
-    }
-
-    this.response = JSON.stringify(data);
-  }
-
-  private checkIfIsMapping(headers: { [key: string]: string }) {
-    const matchingMapping = headers["matched-stub-id"];
-    this.responseIsMapping = matchingMapping === this.mapping?.getId();
-    this.responseMappingId = matchingMapping;
-  }
-
-  private parseHeaders(headers: HttpHeaders): { [key: string]: string | null } {
-    const result: { [key: string]: string | null } = {};
-    if (headers) {
-      const keys = headers.keys();
-
-      keys.forEach(key => {
-        result[key] = headers.get(key);
-      });
-
-      // result = keys.map(key =>
-      //   `${key}: ${headers.get(key)}`);
-    }
-    return result;
-  }
-
-  asServeEvent(item: Item): ServeEvent {
-    return <ServeEvent>item;
-  }
-
-  headerValueChange(text: string) {
-    this.$headerValueChanges.next(text);
-  }
-
-  private getHeaders(): { [key: string]: string } {
-    try {
-      const code = this.headerEditor.getCode();
-      if (code) {
-        return JSON.parse(code);
-      }
-    } catch (error) {
-      // something went wrong. We do not care.
-    }
-    return {};
-  }
-
-  private setContentType(cT: string) {
-    const headers = this.getHeaders();
-    headers["content-type"] = cT;
-
-    try {
-      this.headerCode = JSON.stringify(headers);
-    } catch (error) {
-      // Do nothing
-    }
-  }
-
-  setMethod($event: MouseEvent) {
-    this.method = ($event.target as HTMLButtonElement).innerHTML;
+  private headersOf(headers: HttpHeaders): TestResult["headers"] {
+    return headers.keys().map(name => ({ name, value: headers.getAll(name)!.join(", ") }));
   }
 }

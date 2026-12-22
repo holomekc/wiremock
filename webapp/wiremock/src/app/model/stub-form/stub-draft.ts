@@ -43,8 +43,8 @@ export class StubDraft {
     this.stub = copy(this.saved);
   }
 
-  /** Makes the current draft the saved state. For the stub a server returned, create a new draft instead. */
-  markSaved(): void {
-    this.saved = copy(this.stub);
+  /** Makes the current draft, or what the server made of it, the saved state. The draft itself stays as it is. */
+  markSaved(saved: object = this.stub): void {
+    this.saved = copy(saved);
   }
 }

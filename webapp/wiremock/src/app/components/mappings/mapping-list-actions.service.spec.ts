@@ -1,34 +1,22 @@
+import { TestBed } from "@angular/core/testing";
 import { EMPTY, of, throwError } from "rxjs";
 import { NgbModal } from "@ng-bootstrap/ng-bootstrap";
 
-import { MappingsComponent } from "./mappings.component";
+import { MappingListActions } from "./mapping-list-actions.service";
 import { ConfirmDialogComponent } from "../../dialogs/confirm-dialog/confirm-dialog.component";
 import { ImportMappingsComponent } from "../../dialogs/import-mappings/import-mappings.component";
 import { WiremockService } from "../../services/wiremock.service";
-import { WebSocketService } from "../../services/web-socket.service";
 import { MessageService, MessageType } from "../message/message.service";
-import { TabSelectionService } from "../../services/tab-selection.service";
-import { AutoRefreshService } from "../../services/auto-refresh.service";
-import { StubMapping } from "../../model/wiremock/stub-mapping";
-import { ListStubMappingsResult } from "../../model/wiremock/list-stub-mappings-result";
 import { ImportOptions } from "../../model/wiremock/mapping-transfer";
-import { LoginService } from "../../services/login.service";
 
-describe("MappingsComponent import and export", () => {
-  let component: MappingsComponent;
+describe("MappingListActions", () => {
+  let actions: MappingListActions;
   let wiremockService: jasmine.SpyObj<WiremockService>;
   let messageService: jasmine.SpyObj<MessageService>;
   let modalService: NgbModal;
   let importDialog: jasmine.Spy;
   let confirmDialog: jasmine.Spy;
 
-  const mapping = (id: string, name?: string): StubMapping =>
-    new StubMapping().deserialize(<any>{
-      uuid: id,
-      name,
-      request: { method: "GET", url: "/" + id },
-      response: { status: 200 },
-    });
   const file = (content: string, name = "import.json"): File => new File([content], name, { type: "application/json" });
   const lastMessage = () => messageService.setMessage.calls.mostRecent().args[0];
   // Reading a File is asynchronous: wait until the component reacted, at most a second.
@@ -46,7 +34,14 @@ describe("MappingsComponent import and export", () => {
   ];
 
   beforeEach(() => {
-    wiremockService = jasmine.createSpyObj<WiremockService>("WiremockService", ["downloadMappings", "importMappings"]);
+    wiremockService = jasmine.createSpyObj<WiremockService>("WiremockService", [
+      "downloadMappings",
+      "importMappings",
+      "saveMappings",
+      "resetMappings",
+      "resetScenarios",
+      "deleteAllMappings",
+    ]);
     wiremockService.downloadMappings.and.returnValue(of(1));
     wiremockService.importMappings.and.returnValue(of(undefined));
     messageService = jasmine.createSpyObj<MessageService>("MessageService", ["setMessage"]);
@@ -54,26 +49,64 @@ describe("MappingsComponent import and export", () => {
     importDialog = spyOn(ImportMappingsComponent, "open");
     confirmDialog = spyOn(ConfirmDialogComponent, "open");
 
-    component = new MappingsComponent(
-      wiremockService,
-      {} as WebSocketService,
-      messageService,
-      {} as TabSelectionService,
-      {} as AutoRefreshService,
-      modalService
-    );
-    component.result = new ListStubMappingsResult().withMappings([mapping("a"), mapping("b")]);
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: WiremockService, useValue: wiremockService },
+        { provide: MessageService, useValue: messageService },
+        { provide: NgbModal, useValue: modalService },
+      ],
+    });
+    actions = TestBed.inject(MappingListActions);
+  });
+
+  it("saves all mappings to files at once", () => {
+    wiremockService.saveMappings.and.returnValue(of({} as any));
+
+    actions.saveToFiles();
+
+    expect(wiremockService.saveMappings).toHaveBeenCalledTimes(1);
+    expect(lastMessage().type).toBe(MessageType.INFO);
+  });
+
+  const confirmed: { name: string; run: () => void; call: "resetMappings" | "resetScenarios" | "deleteAllMappings" }[] =
+    [
+      { name: "resets mappings", run: () => actions.resetMappings(), call: "resetMappings" },
+      { name: "resets scenarios", run: () => actions.resetScenarios(), call: "resetScenarios" },
+      { name: "removes all", run: () => actions.removeAll(3), call: "deleteAllMappings" },
+    ];
+  confirmed.forEach(({ name, run, call }) => {
+    it(`${name} only once confirmed`, () => {
+      wiremockService[call].and.returnValue(of({} as any));
+      confirmDialog.and.returnValue(EMPTY);
+      run();
+      expect(confirmDialog).toHaveBeenCalledTimes(1);
+      expect(wiremockService[call]).not.toHaveBeenCalled();
+      expect(messageService.setMessage).not.toHaveBeenCalled();
+
+      confirmDialog.and.returnValue(of(undefined));
+      run();
+      expect(wiremockService[call]).toHaveBeenCalledTimes(1);
+      expect(lastMessage().type).toBe(MessageType.INFO);
+    });
+  });
+
+  it("names the number of mappings that get removed", () => {
+    confirmDialog.and.returnValue(EMPTY);
+
+    actions.removeAll(3);
+
+    expect(confirmDialog.calls.mostRecent().args[1].message).toContain("3 mappings");
   });
 
   describe("export", () => {
     it("exports all mappings", () => {
-      component.exportAllMappings();
+      actions.export();
 
       expect(wiremockService.downloadMappings).toHaveBeenCalledOnceWith("all", undefined);
     });
 
-    it("exports the selected mapping named by its title", () => {
-      component.exportMapping(mapping("b", "My mapping"));
+    it("exports single mappings", () => {
+      actions.export("My mapping", ["b"]);
 
       expect(wiremockService.downloadMappings).toHaveBeenCalledOnceWith("My mapping", ["b"]);
     });
@@ -81,7 +114,7 @@ describe("MappingsComponent import and export", () => {
     it("shows an error when the export fails", () => {
       wiremockService.downloadMappings.and.returnValue(throwError(() => ({ status: 500, message: "boom" })));
 
-      component.exportAllMappings();
+      actions.export();
 
       expect(lastMessage().type).toBe(MessageType.ERROR);
     });
@@ -92,7 +125,7 @@ describe("MappingsComponent import and export", () => {
       const options: ImportOptions = { duplicatePolicy: "IGNORE", deleteAllNotInImport: false };
       importDialog.and.returnValue(of(options));
 
-      component.importMappingsFromFile(file(JSON.stringify({ mappings: imported })));
+      actions.import(file(JSON.stringify({ mappings: imported })), ["a", "b"]);
       await settled(messageShown);
 
       expect(importDialog).toHaveBeenCalledOnceWith(modalService, "import.json", imported, ["a", "b"]);
@@ -105,7 +138,7 @@ describe("MappingsComponent import and export", () => {
     it("does not import when the preview is cancelled", async () => {
       importDialog.and.returnValue(EMPTY);
 
-      component.importMappingsFromFile(file(JSON.stringify(imported)));
+      actions.import(file(JSON.stringify(imported)), ["a", "b"]);
       await settled(dialogOpened);
 
       expect(wiremockService.importMappings).not.toHaveBeenCalled();
@@ -115,7 +148,7 @@ describe("MappingsComponent import and export", () => {
       importDialog.and.returnValue(of(<ImportOptions>{ duplicatePolicy: "OVERWRITE", deleteAllNotInImport: true }));
       confirmDialog.and.returnValue(EMPTY);
 
-      component.importMappingsFromFile(file(JSON.stringify(imported)));
+      actions.import(file(JSON.stringify(imported)), ["a", "b"]);
       await settled(() => confirmDialog.calls.count() > 0);
 
       expect(confirmDialog).toHaveBeenCalledTimes(1);
@@ -128,14 +161,14 @@ describe("MappingsComponent import and export", () => {
       importDialog.and.returnValue(of(options));
       confirmDialog.and.returnValue(of(undefined));
 
-      component.importMappingsFromFile(file(JSON.stringify(imported)));
+      actions.import(file(JSON.stringify(imported)), ["a", "b"]);
       await settled(messageShown);
 
       expect(wiremockService.importMappings).toHaveBeenCalledOnceWith({ mappings: imported, importOptions: options });
     });
 
     it("explains a file that cannot be imported without asking anything", async () => {
-      component.importMappingsFromFile(file("{ broken"));
+      actions.import(file("{ broken"), ["a", "b"]);
       await settled(messageShown);
 
       expect(importDialog).not.toHaveBeenCalled();
@@ -154,59 +187,11 @@ describe("MappingsComponent import and export", () => {
         }))
       );
 
-      component.importMappingsFromFile(file(JSON.stringify(imported)));
+      actions.import(file(JSON.stringify(imported)), ["a", "b"]);
       await settled(messageShown);
 
       expect(lastMessage().type).toBe(MessageType.ERROR);
       expect(lastMessage().message).toContain("Unrecognized field");
-    });
-
-    it("imports a dropped json file", async () => {
-      importDialog.and.returnValue(EMPTY);
-      const dropped = file(JSON.stringify(imported), "dropped.json");
-      const event = { preventDefault: jasmine.createSpy(), dataTransfer: { files: [dropped], types: ["Files"] } };
-
-      component.onDrop(<any>event);
-      await settled(dialogOpened);
-
-      expect(event.preventDefault).toHaveBeenCalled();
-      expect(importDialog.calls.mostRecent().args[1]).toBe("dropped.json");
-    });
-
-    it("ignores drops for read-only users", async () => {
-      component = new MappingsComponent(
-        wiremockService,
-        {} as WebSocketService,
-        messageService,
-        {} as TabSelectionService,
-        {} as AutoRefreshService,
-        modalService,
-        { isReadOnly: () => true } as LoginService
-      );
-      const event = {
-        preventDefault: jasmine.createSpy(),
-        dataTransfer: { files: [file(JSON.stringify(imported))], types: ["Files"] },
-      };
-
-      component.onDragOver(<any>event);
-      component.onDrop(<any>event);
-      await settled(() => false);
-
-      expect(component.importDropActive).toBeFalse();
-      expect(importDialog).not.toHaveBeenCalled();
-    });
-
-    it("ignores drops while editing", async () => {
-      component.editMode = component.EDIT;
-      const event = {
-        preventDefault: jasmine.createSpy(),
-        dataTransfer: { files: [file(JSON.stringify(imported))], types: ["Files"] },
-      };
-
-      component.onDrop(<any>event);
-      await settled(() => false);
-
-      expect(importDialog).not.toHaveBeenCalled();
     });
   });
 });
