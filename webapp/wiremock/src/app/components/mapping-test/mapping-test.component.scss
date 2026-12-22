@@ -21,7 +21,7 @@
   }
 }
 
-.wmHeaderName {
+.wmFieldName {
   flex: 0 1 180px;
 }
 
@@ -34,6 +34,42 @@
 .wmTestEditor {
   position: relative;
   height: 170px;
+}
+
+.wmChecks {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 3px 0;
+    overflow-wrap: anywhere;
+
+    > span {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 2px 8px;
+      min-width: 0;
+    }
+  }
+
+  fa-icon {
+    flex: none;
+    width: 14px;
+    text-align: center;
+  }
+}
+
+.wmExpected {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font: 13px/1.55 var(--bs-font-monospace);
 }
 
 .wmResult {
@@ -50,7 +86,7 @@
 }
 
 @include phone {
-  .wmHeaderName {
+  .wmFieldName {
     flex-basis: 100%;
   }
 }

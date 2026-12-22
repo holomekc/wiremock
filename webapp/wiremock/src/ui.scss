@@ -410,6 +410,15 @@ wm-detail-head {
   }
 }
 
+.wmNoCaret::after {
+  display: none;
+}
+
+// Text that is laid out as a table: it scrolls in its own box
+wm-code-entry.wmTable .wmCode {
+  white-space: pre;
+}
+
 // Rows of the tree and the list
 .wmRows {
   margin: 0;

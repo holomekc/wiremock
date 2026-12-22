@@ -13,7 +13,7 @@ describe("MappingTestComponent", () => {
   const el = <T extends HTMLElement = HTMLElement>(selector: string): T =>
     fixture.nativeElement.querySelector(selector);
   const url = () => el<HTMLTextAreaElement>("#wmTestUrl");
-  const rows = () => Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll(".wmTestHeader"));
+  const rows = () => Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll(".wmTestField[data-kind=header]"));
   const answerBand = () => el("wm-band[data-tone=response]").textContent;
   const result = (): HTMLElement => fixture.nativeElement.querySelector(".wmResult");
   const send = () => {
@@ -149,7 +149,116 @@ describe("MappingTestComponent", () => {
       await sendAndWait();
 
       expect(answerBand()).toContain("200");
-      expect(fixture.nativeElement.textContent).not.toMatch(/match/i);
+      expect(result()).toBeNull();
+    });
+  });
+
+  describe("checks", () => {
+    const checks = () =>
+      Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll(".wmChecks li")).map(item =>
+        item.textContent!.replace(/\s+/g, " ").trim()
+      );
+    const setStub = (stub: object) => {
+      fixture.componentRef.setInput("stub", stub);
+      fixture.detectChanges();
+    };
+
+    it("follow the fields", () => {
+      setStub({ request: { url: "/a", headers: { "X-Date": { before: "now" }, "X-A": { matches: "\\d" } } } });
+      expect(rows()[0].querySelector("textarea")!.placeholder).toBe('before "now"');
+      expect(checks()).toEqual(['Header "X-Date" before "now"', 'Method, URL, Header "X-A"']);
+
+      type(rows()[1].querySelector("textarea")!, "x");
+      expect(checks()).toContain('Header "X-A" matches "\\d"');
+
+      type(url(), "/b");
+      expect(checks()).toContain('URL url equalTo "/a"');
+    });
+
+    it("see no body in a GET, the browser does not send it", () => {
+      setStub({ request: { method: "GET", url: "/a", bodyPatterns: [{ equalTo: "x" }] } });
+
+      expect(checks()).toContain('Body equalTo "x"');
+    });
+
+    it("are done once the mapping matched", () => {
+      setStub({ request: { method: "POST", url: "/a", bodyPatterns: [{ matchesJsonPath: "$.a" }] } });
+      expect(checks()).toEqual(['Body matchesJsonPath "$.a"', "Method, URL"]);
+
+      send();
+      expect(checks()).toEqual(["Method, URL, Body"]);
+
+      type(url(), "/b");
+      expect(checks().length).toBe(3);
+    });
+
+    it("say that another mapping comes first", () => {
+      test.and.returnValue(answer(200, "b"));
+      send();
+      expect(result().textContent).toContain("comes first");
+
+      type(url(), "/b");
+      send();
+      expect(result().textContent).not.toContain("comes first");
+    });
+
+    it("tell that unsaved changes are not tested", () => {
+      expect(checks()).toEqual(["Method, URL"]);
+      fixture.componentRef.setInput("unsaved", true);
+      fixture.detectChanges();
+
+      expect(checks()[0]).toBe("Unsaved changes are not tested");
+    });
+
+    describe("with a scenario", () => {
+      const stub = { scenarioName: "S", requiredScenarioState: "Paid", request: { url: "/a" } };
+      let getScenarios: jasmine.Spy;
+      const inState = (state: string) =>
+        of({
+          scenarios: [
+            { name: "other", state: "Paid" },
+            { name: "S", state },
+          ],
+        });
+
+      beforeEach(() => {
+        getScenarios = spyOn(TestBed.inject(WiremockService), "getScenarios").and.returnValue(
+          inState("Started") as any
+        );
+      });
+
+      it("set the state it needs", () => {
+        const set = spyOn(TestBed.inject(WiremockService), "setScenario").and.returnValue(of({} as any));
+        setStub(stub);
+        update();
+        expect(checks()[0]).toBe('Scenario S in state "Paid" now "Started" Set "Paid"');
+
+        click("#wmTestSetState");
+
+        expect(set).toHaveBeenCalledOnceWith("S", "Paid");
+        expect(checks()).toEqual(["Method, URL, Scenario"]);
+      });
+
+      it("look again after sending", () => {
+        getScenarios.and.returnValue(inState("Paid") as any);
+        setStub(stub);
+        update();
+        expect(checks()).toEqual(["Method, URL, Scenario"]);
+
+        getScenarios.and.returnValue(inState("Shipped") as any);
+        send();
+
+        expect(checks()[0]).toContain('now "Shipped"');
+      });
+
+      it("claim nothing when the state is unknown", () => {
+        getScenarios.and.returnValue(throwError(() => new Error()));
+        setStub(stub);
+        update();
+
+        expect(checks()[0]).toBe('Scenario S in state "Paid"');
+        expect(el("#wmTestSetState")).toBeNull();
+      });
     });
   });
 

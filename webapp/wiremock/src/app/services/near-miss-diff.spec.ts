@@ -210,6 +210,21 @@ describe("NearMissDiff", () => {
       expect(placeholder[1].status).toBe("unknown");
     });
 
+    it("knows that JSON paths and dates never match without a value", () => {
+      const path = { expression: "$.a", absent: "(absent)" };
+      const sections = NearMissDiff.of(
+        {
+          request: {
+            queryParameters: { from: { before: "now" } },
+            bodyPatterns: [{ matchesJsonPath: "$.a" }, { matchesJsonPath: path }],
+          },
+        },
+        request({})
+      );
+
+      expect(sections.slice(1).map(s => s.status)).toEqual(["mismatch", "mismatch", "unknown"]);
+    });
+
     it("checks string matchers against the body and leaves JSON paths to the server", () => {
       const sections = NearMissDiff.of(
         { request: { method: "ANY", bodyPatterns: [{ contains: "order" }, { matchesJsonPath: "$.a" }] } },

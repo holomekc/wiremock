@@ -66,35 +66,28 @@
               (valueChange)="switchView(viewSeg)"
               #viewSeg></wm-seg>
             @if (editor.id) {
-              <button
-                type="button"
-                class="btn btn-secondary wmIconButton"
-                id="wmDuplicate"
-                title="Duplicate"
-                aria-label="Duplicate"
-                wmWriteAction
-                (click)="duplicate()">
-                <fa-icon icon="copy"></fa-icon> <span>Duplicate</span>
-              </button>
-              <button
-                type="button"
-                class="btn btn-secondary wmIconButton"
-                id="wmExportMapping"
-                title="Export"
-                aria-label="Export"
-                (click)="exportMapping()">
-                <fa-icon icon="download"></fa-icon> <span>Export</span>
-              </button>
-              <button
-                type="button"
-                class="btn btn-secondary wmIconButton"
-                id="wmRemoveMapping"
-                title="Remove"
-                aria-label="Remove"
-                wmWriteAction
-                (click)="remove()">
-                <fa-icon icon="trash"></fa-icon> <span>Remove</span>
-              </button>
+              <div ngbDropdown class="d-inline-block" placement="bottom-end bottom-start">
+                <button
+                  type="button"
+                  class="btn btn-ghost wmNoCaret"
+                  id="wmMappingMenu"
+                  ngbDropdownToggle
+                  title="More"
+                  aria-label="More">
+                  <fa-icon icon="ellipsis"></fa-icon>
+                </button>
+                <div ngbDropdownMenu>
+                  <button type="button" ngbDropdownItem id="wmDuplicate" wmWriteAction (click)="duplicate()">
+                    <fa-icon icon="copy"></fa-icon> Duplicate
+                  </button>
+                  <button type="button" ngbDropdownItem id="wmExportMapping" (click)="exportMapping()">
+                    <fa-icon icon="download"></fa-icon> Export
+                  </button>
+                  <button type="button" ngbDropdownItem id="wmRemoveMapping" wmWriteAction (click)="remove()">
+                    <fa-icon icon="trash"></fa-icon> Remove
+                  </button>
+                </div>
+              </div>
             }
           </ng-container>
         </wm-detail-head>
@@ -156,6 +149,7 @@
             [hidden]="!testOpen"
             [stub]="editor.source"
             [mappingId]="editor.id"
+            [unsaved]="editor.dirty"
             [titleOf]="titleOf"></wm-mapping-test>
         }
       </div>

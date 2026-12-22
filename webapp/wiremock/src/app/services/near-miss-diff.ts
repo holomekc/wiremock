@@ -142,9 +142,12 @@ export class NearMissDiff {
     return statuses.includes("unknown") ? "unknown" : "mismatch";
   }
 
+  /** It never matches without a value. A path as an object can ask for "absent". */
   private static isPositive(valuePattern: any): boolean {
-    return ["equalTo", "contains", "matches", "equalToJson", "equalToXml", "binaryEqualTo"].some(
-      key => valuePattern?.[key] !== undefined
+    const matchers = ["equalTo", "contains", "matches", "equalToJson", "equalToXml", "binaryEqualTo"];
+    return (
+      [...matchers, "before", "after", "equalToDateTime"].some(key => valuePattern?.[key] !== undefined) ||
+      ["matchesJsonPath", "matchesXPath"].some(key => typeof valuePattern?.[key] === "string")
     );
   }
 
@@ -235,7 +238,8 @@ export class NearMissDiff {
     }
   }
 
-  private static describe(valuePattern: any): string {
+  /** The matcher as one line. */
+  static describe(valuePattern: any): string {
     const [operator, operand] = Object.entries(valuePattern || {})[0] || ["", ""];
     const printed = typeof operand === "string" ? `"${operand}"` : JSON.stringify(operand);
     return `${operator} ${printed}${valuePattern?.caseInsensitive ? " (case-insensitive)" : ""}`;

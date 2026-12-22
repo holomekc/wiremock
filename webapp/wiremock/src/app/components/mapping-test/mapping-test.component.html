@@ -25,38 +25,19 @@
     @if (changed) {
       <button type="button" class="btn btn-ghost" id="wmTestReset" (click)="reset()">Reset</button>
     }
-    <button
-      type="button"
-      class="btn btn-ghost"
-      id="wmTestAddHeader"
-      (click)="request.headers.push({ name: '', value: '' })">
+    <button type="button" class="btn btn-ghost" id="wmTestAddQuery" (click)="request.query.push(newField())">
+      <fa-icon icon="plus"></fa-icon> Query
+    </button>
+    <button type="button" class="btn btn-ghost" id="wmTestAddHeader" (click)="request.headers.push(newField())">
       <fa-icon icon="plus"></fa-icon> Header
     </button>
   </ng-container>
 </wm-band>
 <div class="wmSection">
-  @for (header of request.headers; track header) {
-    <wm-edit-row label="Header" class="wmTestHeader" [removable]="true" (remove)="request.headers.splice($index, 1)">
-      <input
-        type="text"
-        class="wmField wmMono wmHeaderName"
-        placeholder="Name"
-        aria-label="Name"
-        autocomplete="off"
-        autocapitalize="off"
-        spellcheck="false"
-        [value]="header.name"
-        (input)="header.name = $any($event.target).value" />
-      <textarea
-        wmAutoGrow
-        singleLine
-        class="wmField"
-        placeholder="Value"
-        aria-label="Value"
-        [value]="header.value"
-        (input)="header.value = $any($event.target).value"></textarea>
-    </wm-edit-row>
-  }
+  <ng-container
+    *ngTemplateOutlet="fields; context: { $implicit: request.query, label: 'Query', kind: 'query' }"></ng-container>
+  <ng-container
+    *ngTemplateOutlet="fields; context: { $implicit: request.headers, label: 'Header', kind: 'header' }"></ng-container>
   <div class="wmTestBody">
     <span class="wmMute">Body</span>
     <div class="wmTestEditor">
@@ -68,6 +49,38 @@
         (valueChange)="request.body = $event"></wm-code-editor>
     </div>
   </div>
+  <ul class="wmChecks" aria-label="Checks">
+    @if (unsaved) {
+      <li class="wmMute">Unsaved changes are not tested</li>
+    }
+    @for (check of openChecks; track $index) {
+      <li>
+        <fa-icon
+          [icon]="check.status === 'mismatch' ? 'times' : 'question'"
+          [title]="check.status === 'mismatch' ? 'Does not match' : 'WireMock checks this'"
+          [class]="check.status === 'mismatch' ? 'wmBad' : 'wmMute'"></fa-icon>
+        <span>
+          <b>{{ check.part }}</b>&ngsp; <span class="wmExpected" [title]="check.expected">{{ check.expected }}</span>
+          @if (check.neededState; as state) {
+            &ngsp;<span class="wmMute">now "{{ check.actual }}"</span>
+            <button
+              type="button"
+              class="btn btn-secondary"
+              id="wmTestSetState"
+              wmWriteAction
+              (click)="setScenario(state)">
+              Set "{{ state }}"
+            </button>
+          }
+        </span>
+      </li>
+    }
+    @if (fulfilled; as parts) {
+      <li>
+        <fa-icon icon="check" class="wmGood"></fa-icon> <span>{{ parts }}</span>
+      </li>
+    }
+  </ul>
 </div>
 <div #answer>
   <wm-band heading="Response" tone="response">
@@ -90,6 +103,9 @@
             <span class="wmBad"><fa-icon icon="times"></fa-icon> No match</span>
             @if (result.mappingId) {
               <a routerLink="/mappings" [queryParams]="{ active: result.mappingId }">{{ titleOf(result.mappingId) }}</a>
+              @if (result.outranked) {
+                <span class="wmMute">comes first</span>
+              }
             }
           </p>
         }
@@ -99,7 +115,10 @@
     </div>
     @if (result; as result) {
       @if (result.body) {
-        <wm-code-entry [code]="result.body" [language]="result.language"></wm-code-entry>
+        <wm-code-entry
+          [class.wmTable]="result.known && !result.mappingId"
+          [code]="result.body"
+          [language]="result.language"></wm-code-entry>
       }
       @for (header of result.headers; track header.name) {
         <wm-fact [label]="header.name" [value]="header.value"></wm-fact>
@@ -107,3 +126,33 @@
     }
   </div>
 </div>
+
+<ng-template #fields let-list let-label="label" let-kind="kind">
+  @for (field of list; track field) {
+    <wm-edit-row
+      [label]="label"
+      class="wmTestField"
+      [attr.data-kind]="kind"
+      [removable]="true"
+      (remove)="list.splice($index, 1)">
+      <input
+        type="text"
+        class="wmField wmMono wmFieldName"
+        placeholder="Name"
+        aria-label="Name"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+        [value]="field.name"
+        (input)="field.name = $any($event.target).value" />
+      <textarea
+        wmAutoGrow
+        singleLine
+        class="wmField"
+        [placeholder]="field.hint ?? 'Value'"
+        aria-label="Value"
+        [value]="field.value"
+        (input)="field.value = $any($event.target).value"></textarea>
+    </wm-edit-row>
+  }
+</ng-template>
