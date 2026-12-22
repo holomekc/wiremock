@@ -1,9 +1,8 @@
 name: "Pull Request Labeler"
 on:
   pull_request:
-    branches-ignore:
-      # dependabot labels automatically already
-      - dependabot/**
+    # The labels come from the branch name, so once per pull request is enough.
+    types: [opened]
 
 jobs:
   labeler:

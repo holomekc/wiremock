@@ -53,7 +53,7 @@ jobs:
       - run: npx ng build --configuration production
 
   # Dependabot's minor/patch PRs are approved and merged once everything above is green;
-  # majors stay open for review. Create Release ships them with its next daily run.
+  # majors stay open for review. Create Release ships them with its next weekly run.
   automerge:
     needs: [build, webapp]
     # Only Dependabot's own PRs from this repository, never PRs of other people or forks.
