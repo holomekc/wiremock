@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2023 Thomas Akehurst
+ * Copyright (C) 2023-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,12 +29,12 @@ public class JUnitJupiterExtensionDeclarativeProgrammaticMixTest {
   public static class TestSaneStaticDefaults {
     @RegisterExtension
     public static WireMockExtension wms =
-        WireMockExtension.newInstance().options(wireMockConfig().port(44345)).build();
+        WireMockExtension.newInstance().options(wireMockConfig().port(24345)).build();
 
     @Test
     void programmatic_port_option_used_when_no_port_specified_in_attributes_static() {
       final int port = wms.getPort();
-      assertThat(port, is(44345));
+      assertThat(port, is(24345));
     }
 
     @Test
@@ -53,19 +53,19 @@ public class JUnitJupiterExtensionDeclarativeProgrammaticMixTest {
     }
   }
 
-  @WireMockTest(httpPort = 44777)
+  @WireMockTest(httpPort = 24777)
   public static class TestNoStaticOverride {
     @RegisterExtension
     public static WireMockExtension wms =
-        WireMockExtension.newInstance().options(wireMockConfig().port(44346)).build();
+        WireMockExtension.newInstance().options(wireMockConfig().port(24346)).build();
 
     @Test
     void programmatic_and_declarative_ports_are_as_defined(WireMockRuntimeInfo wmRuntimeInfo) {
       final int declarativePort = wmRuntimeInfo.getHttpPort();
       final int staticMemberPort = wms.getPort();
 
-      assertThat(staticMemberPort, is(44346));
-      assertThat(declarativePort, is(44777));
+      assertThat(staticMemberPort, is(24346));
+      assertThat(declarativePort, is(24777));
     }
   }
 
@@ -73,12 +73,12 @@ public class JUnitJupiterExtensionDeclarativeProgrammaticMixTest {
   public static class TestSaneInstanceDefaults {
     @RegisterExtension
     public WireMockExtension wmi =
-        WireMockExtension.newInstance().options(wireMockConfig().port(44349)).build();
+        WireMockExtension.newInstance().options(wireMockConfig().port(24349)).build();
 
     @Test
     void programmatic_port_option_used_when_no_port_specified_in_attributes_instance() {
       final int port = wmi.getPort();
-      assertThat(port, is(44349));
+      assertThat(port, is(24349));
     }
 
     @Test
@@ -97,16 +97,16 @@ public class JUnitJupiterExtensionDeclarativeProgrammaticMixTest {
     }
   }
 
-  @WireMockTest(httpPort = 44778)
+  @WireMockTest(httpPort = 24778)
   public static class TestNoInstanceOverride {
     @RegisterExtension
     public WireMockExtension wmi =
-        WireMockExtension.newInstance().options(wireMockConfig().port(44351)).build();
+        WireMockExtension.newInstance().options(wireMockConfig().port(24351)).build();
 
     @Test
     void programmatic_port_option_used_when_no_port_specified_in_attributes_instance() {
       final int port = wmi.getPort();
-      assertThat(port, is(44351));
+      assertThat(port, is(24351));
     }
 
     @Test
