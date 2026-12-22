@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2015-2024 Thomas Akehurst
+ * Copyright (C) 2015-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,7 +21,10 @@ import static com.github.tomakehurst.wiremock.common.Gzip.unGzipToString;
 import static com.github.tomakehurst.wiremock.common.Strings.randomAlphabetic;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static com.github.tomakehurst.wiremock.testsupport.TestHttpHeader.withHeader;
+import static java.util.concurrent.TimeUnit.MILLISECONDS;
+import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.is;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -29,6 +32,12 @@ import com.github.tomakehurst.wiremock.core.Options;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 import com.github.tomakehurst.wiremock.testsupport.WireMockResponse;
 import com.github.tomakehurst.wiremock.testsupport.WireMockTestClient;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.WebSocket;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.LinkedBlockingQueue;
 import org.apache.hc.client5.http.entity.GzipCompressingEntity;
 import org.apache.hc.core5.http.ContentType;
 import org.apache.hc.core5.http.HttpEntity;
@@ -138,6 +147,92 @@ public class GzipAcceptanceTest {
   }
 
   @Nested
+  class AdminContext {
+
+    @RegisterExtension
+    public WireMockExtension wm =
+        WireMockExtension.newInstance().options(wireMockConfig().dynamicPort()).build();
+
+    WireMockTestClient testClient;
+
+    @BeforeEach
+    public void init() {
+      testClient = new WireMockTestClient(wm.getPort());
+    }
+
+    @Test
+    public void servesGzippedAdminApiResponse() {
+      for (int i = 0; i < 20; i++) {
+        wm.stubFor(get(urlEqualTo("/gzip-admin/" + i)).willReturn(ok("body " + i)));
+      }
+
+      WireMockResponse response =
+          testClient.get("/__admin/mappings", withHeader("Accept-Encoding", "gzip,deflate"));
+
+      assertThat(response.statusCode(), is(200));
+      assertThat(response.firstHeader("Content-Encoding"), is("gzip"));
+      assertThat(unGzipToString(response.binaryContent()), containsString("/gzip-admin/19"));
+    }
+
+    @Test
+    public void servesGzippedAdminAssets() {
+      WireMockResponse response =
+          testClient.get(
+              "/__admin/swagger-ui/index.html", withHeader("Accept-Encoding", "gzip,deflate"));
+
+      assertThat(response.statusCode(), is(200));
+      assertThat(response.firstHeader("Content-Encoding"), is("gzip"));
+      assertThat(unGzipToString(response.binaryContent()), containsString("<html"));
+    }
+
+    @Test
+    public void doesNotGzipAdminApiResponseWhenNotAccepted() {
+      wm.stubFor(get(urlEqualTo("/plain-admin")).willReturn(ok("body")));
+
+      WireMockResponse response = testClient.get("/__admin/mappings");
+
+      assertThat(response.statusCode(), is(200));
+      assertThat(response.headers().containsKey("Content-Encoding"), is(false));
+      assertThat(response.content(), containsString("/plain-admin"));
+    }
+
+    @Test
+    public void adminEventsWebSocketStillWorksWithGzip() throws Exception {
+      BlockingQueue<String> messages = new LinkedBlockingQueue<>();
+      WebSocket webSocket =
+          HttpClient.newHttpClient()
+              .newWebSocketBuilder()
+              .header("Accept-Encoding", "gzip,deflate")
+              .buildAsync(
+                  URI.create("ws://localhost:" + wm.getPort() + "/__admin/events"),
+                  new WebSocket.Listener() {
+                    @Override
+                    public CompletionStage<?> onText(
+                        WebSocket webSocket, CharSequence data, boolean last) {
+                      messages.add(data.toString());
+                      webSocket.request(1);
+                      return null;
+                    }
+                  })
+              .get(10, SECONDS);
+
+      try {
+        // The server registers the session asynchronously, so retry until a broadcast arrives.
+        String message = null;
+        for (int i = 0;
+            i < 20 && (message == null || !message.contains("\"type\":\"mappings\""));
+            i++) {
+          wm.stubFor(get(urlEqualTo("/ws-trigger")).willReturn(ok()));
+          message = messages.poll(500, MILLISECONDS);
+        }
+        assertThat(message, containsString("\"type\":\"mappings\""));
+      } finally {
+        webSocket.abort();
+      }
+    }
+  }
+
+  @Nested
   class GzipDisabled {
 
     @RegisterExtension
@@ -151,6 +246,20 @@ public class GzipAcceptanceTest {
     @BeforeEach
     public void init() {
       testClient = new WireMockTestClient(wm.getPort());
+    }
+
+    @Test
+    public void doesNotGzipAdminApiResponseWhenDisabledInConfiguration() {
+      for (int i = 0; i < 20; i++) {
+        wm.stubFor(get(urlEqualTo("/no-gzip-admin/" + i)).willReturn(ok("body " + i)));
+      }
+
+      WireMockResponse response =
+          testClient.get("/__admin/mappings", withHeader("Accept-Encoding", "gzip,deflate"));
+
+      assertThat(response.statusCode(), is(200));
+      assertThat(response.headers().containsKey("Content-Encoding"), is(false));
+      assertThat(response.content(), containsString("/no-gzip-admin/19"));
     }
 
     @Test

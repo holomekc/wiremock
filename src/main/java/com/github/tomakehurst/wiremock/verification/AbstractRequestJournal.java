@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2011-2024 Thomas Akehurst
+ * Copyright (C) 2011-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,6 +23,7 @@ import com.github.tomakehurst.wiremock.common.Json;
 import com.github.tomakehurst.wiremock.matching.RequestMatcherExtension;
 import com.github.tomakehurst.wiremock.matching.RequestPattern;
 import com.github.tomakehurst.wiremock.matching.StringValuePattern;
+import com.github.tomakehurst.wiremock.store.InMemoryRequestJournalStore;
 import com.github.tomakehurst.wiremock.store.RequestJournalStore;
 import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
 import com.github.tomakehurst.wiremock.stubbing.StubMapping;
@@ -122,10 +123,18 @@ public abstract class AbstractRequestJournal implements RequestJournal {
 
   private void removeOldEntries() {
     if (maxEntries != null) {
-      while (store.getAllKeys().count() > maxEntries) {
+      while (size() > maxEntries) {
         store.removeLast();
       }
     }
+  }
+
+  private long size() {
+    // Counting the keys is O(n) and would be done for every request.
+    if (store instanceof InMemoryRequestJournalStore) {
+      return ((InMemoryRequestJournalStore) store).size();
+    }
+    return store.getAllKeys().count();
   }
 
   private static Predicate<ServeEvent> withStubMetadataMatching(

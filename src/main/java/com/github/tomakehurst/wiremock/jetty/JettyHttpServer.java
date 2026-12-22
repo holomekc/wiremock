@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2014-2025 Thomas Akehurst
+ * Copyright (C) 2014-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,6 +25,7 @@ import com.github.tomakehurst.wiremock.http.HttpServer;
 import com.github.tomakehurst.wiremock.http.StubRequestHandler;
 import com.github.tomakehurst.wiremock.http.ThreadPoolFactory;
 import com.github.tomakehurst.wiremock.http.trafficlistener.WiremockNetworkTrafficListener;
+import com.github.tomakehurst.wiremock.jetty.websockets.WebSocketEndpoint;
 import com.github.tomakehurst.wiremock.servlet.*;
 import java.io.IOException;
 import java.net.Socket;
@@ -182,6 +183,7 @@ public abstract class JettyHttpServer implements HttpServer {
 
       jettyServer.stop();
       jettyServer.join();
+      WebSocketEndpoint.shutdown();
     } catch (TimeoutException ignored) {
     } catch (Exception e) {
       throwUnchecked(e);

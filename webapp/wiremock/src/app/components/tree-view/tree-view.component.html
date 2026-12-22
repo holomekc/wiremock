@@ -2,94 +2,91 @@
   <div #childrenContainer class="wmHolyGrailScroll wmListView">
     <div class="wmListScrollWrapper">
       <ul class="list-group wmListGroup">
-        @for (node of treeItems; track node) {
-          @if (node !== rootNode && !node.isHidden()) {
-            <li
-              #listChildren
-              [id]="node.value.getId()"
-              class="list-group-item wmListItem"
-              [class.active]="node.value === activeItem"
-              [class.wmFolderContainer]="!node.isLeaf()"
-              [ngClass]="['depth-' + node.depth]"
-              (click)="selectActiveItem(node)">
-              @for (d of [].constructor(node.depth); track $index; let i = $index) {
-                <div [ngClass]="['line', 'line-' + i]"></div>
-              }
-              @if (!node.isLeaf()) {
-                <div class="chevron">
-                  @if (node.collapsed) {
-                    <fa-icon icon="chevron-right"></fa-icon>
-                  }
-                  @if (!node.collapsed) {
-                    <fa-icon icon="chevron-down"></fa-icon>
-                  }
-                </div>
-              }
-              @if (!node.isLeaf()) {
-                <div class="wmFolder">
-                  <fa-icon icon="folder"></fa-icon>
-                </div>
-              }
-              <div class="wmListItemTextContainer">
-                <div class="wmListItemTitle">{{ node.value.getTitle() }}</div>
-                <div class="wmListItemSubtitle">{{ node.value.getSubtitle() }}</div>
-              </div>
-              @if (node.value.isProxy()) {
-                <form class="wmProxyContainer">
-                  <div class="btn-group wmProxyGroup" role="group" aria-label="proxy-btn-group">
-                    <input
-                      type="radio"
-                      class="btn-check"
-                      name="wmProxy"
-                      [id]="node.value.getId() + '-wmProxyEnable'"
-                      autocomplete="off"
-                      [checked]="node.value.isProxyEnabled()"
-                      (click)="enableProxy(node.value)" />
-                    <label
-                      class="btn btn-outline-info wmProxyEnable"
-                      [for]="node.value.getId() + '-wmProxyEnable'"
-                      popoverTitle="Proxying"
-                      ngbPopover="Restore proxying and forward requests to specified url"
-                      triggers="mouseenter:mouseleave"
-                      placement="bottom-right"
-                      >I</label
-                    >
-                    <input
-                      type="radio"
-                      class="btn-check"
-                      name="wmProxy"
-                      [id]="node.value.getId() + '-wmProxyDisable'"
-                      autocomplete="off"
-                      [checked]="!node.value.isProxyEnabled()"
-                      (click)="disableProxy(node.value)" />
-                    <label
-                      class="btn btn-outline-info wmProxyDisable"
-                      [for]="node.value.getId() + '-wmProxyDisable'"
-                      popoverTitle="Proxying"
-                      ngbPopover="Disable proxying and use mapping response"
-                      triggers="mouseenter:mouseleave"
-                      placement="bottom-right"
-                      >0</label
-                    >
-                  </div>
-                </form>
-              }
-              <div class="wmIndicatorContainer">
-                @if (node.value.isHighPrio()) {
-                  <fa-icon icon="arrow-up" ngbTooltip="Higher priority"></fa-icon>
+        @for (row of rows; track row.key) {
+          @let node = row.node;
+          <li
+            #listChildren
+            [id]="node.value.getId()"
+            class="list-group-item wmListItem"
+            [class.active]="node.value === activeItem"
+            [class.wmFolderContainer]="row.folder"
+            [ngClass]="row.depthClass"
+            (click)="selectActiveItem(node)">
+            @for (i of row.lines; track i) {
+              <div [ngClass]="['line', 'line-' + i]"></div>
+            }
+            @if (row.folder) {
+              <div class="chevron">
+                @if (node.collapsed) {
+                  <fa-icon icon="chevron-right"></fa-icon>
                 }
-                @if (node.value.isLowPrio()) {
-                  <fa-icon icon="arrow-down" ngbTooltip="Lower priority"></fa-icon>
-                }
-                @if (node.value.hasFile()) {
-                  <fa-icon icon="paperclip" ngbTooltip="File body"></fa-icon>
-                }
-                @if (node.value.isPersistent()) {
-                  <fa-icon icon="save" ngbTooltip="Persistent"></fa-icon>
+                @if (!node.collapsed) {
+                  <fa-icon icon="chevron-down"></fa-icon>
                 }
               </div>
-            </li>
-          }
+              <div class="wmFolder">
+                <fa-icon icon="folder"></fa-icon>
+              </div>
+            }
+            <div class="wmListItemTextContainer">
+              <div class="wmListItemTitle">{{ row.title }}</div>
+              <div class="wmListItemSubtitle">{{ row.subtitle }}</div>
+            </div>
+            @if (node.value.isProxy()) {
+              <form class="wmProxyContainer">
+                <div class="btn-group wmProxyGroup" role="group" aria-label="proxy-btn-group">
+                  <input
+                    type="radio"
+                    class="btn-check"
+                    name="wmProxy"
+                    [id]="node.value.getId() + '-wmProxyEnable'"
+                    autocomplete="off"
+                    [checked]="node.value.isProxyEnabled()"
+                    (click)="enableProxy(node.value)" />
+                  <label
+                    class="btn btn-outline-info wmProxyEnable"
+                    [for]="node.value.getId() + '-wmProxyEnable'"
+                    popoverTitle="Proxying"
+                    ngbPopover="Restore proxying and forward requests to specified url"
+                    triggers="mouseenter:mouseleave"
+                    placement="bottom-right"
+                    >I</label
+                  >
+                  <input
+                    type="radio"
+                    class="btn-check"
+                    name="wmProxy"
+                    [id]="node.value.getId() + '-wmProxyDisable'"
+                    autocomplete="off"
+                    [checked]="!node.value.isProxyEnabled()"
+                    (click)="disableProxy(node.value)" />
+                  <label
+                    class="btn btn-outline-info wmProxyDisable"
+                    [for]="node.value.getId() + '-wmProxyDisable'"
+                    popoverTitle="Proxying"
+                    ngbPopover="Disable proxying and use mapping response"
+                    triggers="mouseenter:mouseleave"
+                    placement="bottom-right"
+                    >0</label
+                  >
+                </div>
+              </form>
+            }
+            <div class="wmIndicatorContainer">
+              @if (node.value.isHighPrio()) {
+                <fa-icon icon="arrow-up" ngbTooltip="Higher priority"></fa-icon>
+              }
+              @if (node.value.isLowPrio()) {
+                <fa-icon icon="arrow-down" ngbTooltip="Lower priority"></fa-icon>
+              }
+              @if (node.value.hasFile()) {
+                <fa-icon icon="paperclip" ngbTooltip="File body"></fa-icon>
+              }
+              @if (node.value.isPersistent()) {
+                <fa-icon icon="save" ngbTooltip="Persistent"></fa-icon>
+              }
+            </div>
+          </li>
         }
       </ul>
     </div>

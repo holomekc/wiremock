@@ -23,11 +23,24 @@ import { TreeNode } from "../../model/tree/tree-node";
 import { Folder } from "../../model/tree/folder";
 import { TreeHelper } from "./tree-helper";
 
+/** A visible line of the tree with everything the template needs, computed once per node. */
+export interface TreeRow {
+  node: TreeNode;
+  /** Stable across reloads, so Angular keeps the DOM of unchanged rows. */
+  key: string;
+  title: string;
+  subtitle: string;
+  /** Has children, so it is shown as an expandable folder. */
+  folder: boolean;
+  depthClass: string;
+  lines: number[];
+}
+
 @Component({
   selector: "wm-tree-view",
   templateUrl: "./tree-view.component.html",
   styleUrls: ["./tree-view.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: false,
 })
 export class TreeViewComponent implements OnChanges, AfterViewChecked {
@@ -47,6 +60,9 @@ export class TreeViewComponent implements OnChanges, AfterViewChecked {
   private rootItem: Item;
 
   treeItems!: TreeNode[];
+  /** Nodes that are not inside a collapsed folder, in display order. */
+  rows: TreeRow[] = [];
+  private rowsByNode = new WeakMap<TreeNode, TreeRow>();
   private previousTree?: Tree;
 
   @ViewChild("childrenContainer")
@@ -65,6 +81,7 @@ export class TreeViewComponent implements OnChanges, AfterViewChecked {
   selectActiveItem(node: TreeNode) {
     if (node.value instanceof Folder) {
       node.collapsed = !node.collapsed;
+      this.updateRows();
       return;
     }
 
@@ -97,8 +114,31 @@ export class TreeViewComponent implements OnChanges, AfterViewChecked {
 
       // We actually set a list of tree items to render top-down. Everything is Angular and CSS magic.
       this.treeItems = TreeHelper.sortTreeFoldersFirstAndMapToList(this.previousTree);
+      this.updateRows();
       this.activeItemChanged = true;
     }
+  }
+
+  private updateRows() {
+    this.rows = this.treeItems.filter(node => node !== this.rootNode && !node.isHidden()).map(node => this.toRow(node));
+  }
+
+  private toRow(node: TreeNode): TreeRow {
+    let row = this.rowsByNode.get(node);
+    if (!row) {
+      row = {
+        node,
+        // prefix, because a folder path could equal a mapping id
+        key: (node.value instanceof Folder ? "folder:" : "item:") + node.value.getId(),
+        title: node.value.getTitle(),
+        subtitle: node.value.getSubtitle(),
+        folder: !node.isLeaf(),
+        depthClass: "depth-" + node.depth,
+        lines: Array.from({ length: node.depth }, (_, i) => i),
+      };
+      this.rowsByNode.set(node, row);
+    }
+    return row;
   }
 
   ngAfterViewChecked(): void {

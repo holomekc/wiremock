@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2023-2024 Thomas Akehurst
+ * Copyright (C) 2023-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,7 +17,8 @@ package com.github.tomakehurst.wiremock.core;
 
 import com.github.tomakehurst.wiremock.admin.model.SingleStubMappingResult;
 import com.github.tomakehurst.wiremock.http.ResponseDefinition;
-import com.github.tomakehurst.wiremock.jetty.websockets.Message;
+import com.github.tomakehurst.wiremock.jetty.websockets.MappingsMessage;
+import com.github.tomakehurst.wiremock.jetty.websockets.MappingsMessage.Action;
 import com.github.tomakehurst.wiremock.jetty.websockets.WebSocketEndpoint;
 import com.github.tomakehurst.wiremock.stubbing.StubMapping;
 import java.util.HashMap;
@@ -59,7 +60,7 @@ public class ProxyHandler {
       this.storeProxyUrl(mapping);
       this.disableProxyUrlInMapping(mapping);
     }
-    WebSocketEndpoint.broadcast(Message.MAPPINGS);
+    WebSocketEndpoint.broadcast(MappingsMessage.of(Action.EDIT, uuid));
   }
 
   public void enableProxyUrl(final UUID uuid) {
@@ -75,7 +76,7 @@ public class ProxyHandler {
       this.enableProxyUrlInMapping(mapping);
       this.removeProxyUrl(mapping);
     }
-    WebSocketEndpoint.broadcast(Message.MAPPINGS);
+    WebSocketEndpoint.broadcast(MappingsMessage.of(Action.EDIT, uuid));
   }
 
   private void disableProxyUrlInMapping(final StubMapping mapping) {

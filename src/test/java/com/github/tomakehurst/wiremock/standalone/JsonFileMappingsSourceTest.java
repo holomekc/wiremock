@@ -99,6 +99,23 @@ class JsonFileMappingsSourceTest {
   }
 
   @Test
+  void loadsAndRemovesMappingWithoutId() throws Exception {
+    Files.writeString(
+        new File(tempDir, "no-id.json").toPath(),
+        "{ \"id\": null, \"request\": { \"url\": \"/no-id\" },"
+            + " \"response\": { \"status\": 200 } }");
+    load();
+
+    List<StubMapping> allMappings = stubMappings.getAll();
+    assertThat(allMappings, hasSize(1));
+    assertThat(allMappings.get(0).getId(), is(nullValue()));
+
+    source.remove(allMappings.get(0));
+
+    assertThat(new File(tempDir, "no-id.json").exists(), is(false));
+  }
+
+  @Test
   void stubMappingFilesAreWrittenWithInsertionIndex() throws Exception {
     JsonFileMappingsSource source =
         new JsonFileMappingsSource(new SingleRootFileSource(tempDir), new FilenameMaker());

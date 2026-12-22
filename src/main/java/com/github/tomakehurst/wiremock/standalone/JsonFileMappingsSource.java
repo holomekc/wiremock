@@ -29,6 +29,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -50,7 +51,8 @@ public class JsonFileMappingsSource implements MappingsSource {
   public JsonFileMappingsSource(FileSource mappingsFileSource, FilenameMaker filenameMaker) {
     this.mappingsFileSource = mappingsFileSource;
     this.filenameMaker = Objects.requireNonNullElseGet(filenameMaker, FilenameMaker::new);
-    fileNameMap = new HashMap<>();
+    // Synchronized instead of ConcurrentHashMap: mappings loaded from files may have a null ID.
+    fileNameMap = Collections.synchronizedMap(new HashMap<>());
   }
 
   @Override
@@ -166,14 +168,18 @@ public class JsonFileMappingsSource implements MappingsSource {
           "Some stubs were loaded from multi-mapping files which are read-only, so remove all cannot be performed");
     }
 
-    for (StubMappingFileMetadata fileMetadata : fileNameMap.values()) {
-      mappingsFileSource.deleteFile(fileMetadata.path);
+    synchronized (fileNameMap) {
+      for (StubMappingFileMetadata fileMetadata : fileNameMap.values()) {
+        mappingsFileSource.deleteFile(fileMetadata.path);
+      }
+      fileNameMap.clear();
     }
-    fileNameMap.clear();
   }
 
   private boolean anyFilesAreMultiMapping() {
-    return fileNameMap.values().stream().anyMatch(input -> input.multi);
+    synchronized (fileNameMap) {
+      return fileNameMap.values().stream().anyMatch(input -> input.multi);
+    }
   }
 
   @Override

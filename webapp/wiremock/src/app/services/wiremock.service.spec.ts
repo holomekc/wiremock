@@ -60,4 +60,52 @@ describe("WiremockService", () => {
       expect(link.href).toBe("blob:download-test");
     });
   }
+
+  describe("live update requests", () => {
+    it("loads a single mapping by id", () => {
+      let emitted: any;
+      service.getMapping("abc").subscribe(body => (emitted = body));
+
+      const request = http.expectOne(environment.url + "mappings/abc");
+      expect(request.request.method).toBe("GET");
+      request.flush({ id: "abc" });
+
+      expect(emitted).toEqual({ id: "abc" });
+    });
+
+    it("limits the journal for matched requests", () => {
+      service.getRequests(200).subscribe();
+
+      const request = http.expectOne(req => req.url === environment.url + "requests");
+      expect(request.request.params.get("limit")).toBe("200");
+      expect(request.request.params.has("unmatched")).toBeFalse();
+      request.flush({ requests: [] });
+    });
+
+    it("loads the whole journal without a limit", () => {
+      service.getRequests().subscribe();
+
+      const request = http.expectOne(req => req.url === environment.url + "requests");
+      expect(request.request.params.keys()).toEqual([]);
+      request.flush({ requests: [] });
+    });
+
+    it("limits unmatched requests on the server and returns their logged requests", () => {
+      let emitted: any;
+      service.getUnmatched(200).subscribe(body => (emitted = body));
+
+      const request = http.expectOne(req => req.url === environment.url + "requests");
+      expect(request.request.params.get("unmatched")).toBe("true");
+      expect(request.request.params.get("limit")).toBe("200");
+      request.flush({
+        requests: [
+          { id: "1", request: { url: "/a" } },
+          { id: "2", request: { url: "/b" } },
+        ],
+        requestJournalDisabled: false,
+      });
+
+      expect(emitted).toEqual({ requests: [{ url: "/a" }, { url: "/b" }], requestJournalDisabled: false } as any);
+    });
+  });
 });
