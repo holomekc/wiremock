@@ -76,12 +76,12 @@ wm-band {
 
   &[data-tone="request"] {
     background: var(--wm-band-request);
-    box-shadow: inset 4px 0 var(--wm-get);
+    box-shadow: inset 4px 0 var(--wm-brand-blue);
   }
 
   &[data-tone="response"] {
     background: var(--wm-band-response);
-    box-shadow: inset 4px 0 var(--wm-post);
+    box-shadow: inset 4px 0 var(--wm-brand-orange);
   }
 
   // an open menu lies above the next band

@@ -1,31 +1,38 @@
 // Colours of the app. Everything else uses these variables, so a page never needs a colour of its own.
+
+// Blue and orange of the logo, for marks. As text only orange on the navigation.
+:root {
+  --wm-brand-blue: #0399cc;
+  --wm-brand-orange: #f7931e;
+}
+
 :root,
 [data-bs-theme="light"] {
   color-scheme: light;
   --wm-bg: #fff;
-  --wm-list: #f5f7f9;
-  --wm-band: #e7ecf1;
-  --wm-band-request: #d9e9f8;
-  --wm-band-response: #dbefdf;
-  --wm-line: #dbe1e7;
-  --wm-edge: #bcc6d0;
-  --wm-ink: #19212a;
-  --wm-mute: #576371;
-  --wm-accent: #c2410c;
-  --wm-accent-rgb: 194, 65, 12;
+  --wm-list: #f4f8fa;
+  --wm-band: #e6edf1;
+  --wm-band-request: #d3ecf7;
+  --wm-band-response: #fdebd3;
+  --wm-line: #d8e2e8;
+  --wm-edge: #b4c4cd;
+  --wm-ink: #14232c;
+  --wm-mute: #50626d;
+  --wm-accent: #03719b;
+  --wm-accent-rgb: 3, 113, 155;
   --wm-on-accent: #fff;
-  --wm-selected: #fbe5d8;
-  --wm-code: #f5f7f9;
-  --wm-nav: #1d242c;
-  --wm-nav-ink: #c0cad4;
-  --wm-nav-on: #36414d;
-  --wm-get: #13578f;
+  --wm-selected: #cfeaf6;
+  --wm-code: #f4f8fa;
+  --wm-nav: #10222d;
+  --wm-nav-ink: #b8c9d3;
+  --wm-nav-on: #24404f;
+  --wm-get: #03668c;
   --wm-post: #1c6b35;
-  --wm-put: #855300;
+  --wm-put: #8a5000;
   --wm-delete: #a92323;
-  --wm-any: #46515d;
-  --wm-key: #0b5a8a;
-  --wm-string: #a23a12;
+  --wm-any: #44555f;
+  --wm-key: #03668c;
+  --wm-string: #a04a08;
   --wm-number: #1f6f43;
   --wm-good: #1c6b35;
   --wm-bad: #b02525;
@@ -33,30 +40,30 @@
 
 [data-bs-theme="dark"] {
   color-scheme: dark;
-  --wm-bg: #171d23;
-  --wm-list: #11161b;
-  --wm-band: #28313a;
-  --wm-band-request: #1c3650;
-  --wm-band-response: #1d3b2a;
-  --wm-line: #2f3943;
-  --wm-edge: #51606e;
-  --wm-ink: #e7ecf1;
-  --wm-mute: #9dabb9;
-  --wm-accent: #ff9150;
-  --wm-accent-rgb: 255, 145, 80;
-  --wm-on-accent: #25130a;
-  --wm-selected: #40291a;
-  --wm-code: #10151a;
-  --wm-nav: #0a0d10;
-  --wm-nav-ink: #a5b2bf;
-  --wm-nav-on: #28323c;
-  --wm-get: #8cc8f7;
+  --wm-bg: #141c21;
+  --wm-list: #0f1519;
+  --wm-band: #26323a;
+  --wm-band-request: #0c3f55;
+  --wm-band-response: #4d3212;
+  --wm-line: #2b3840;
+  --wm-edge: #4c5f6a;
+  --wm-ink: #e6eef2;
+  --wm-mute: #9fb1bb;
+  --wm-accent: #4fbdec;
+  --wm-accent-rgb: 79, 189, 236;
+  --wm-on-accent: #04212e;
+  --wm-selected: #0e4259;
+  --wm-code: #0d1317;
+  --wm-nav: #080c0f;
+  --wm-nav-ink: #a3b4be;
+  --wm-nav-on: #233640;
+  --wm-get: #7ccbf0;
   --wm-post: #86d69d;
-  --wm-put: #f0c06a;
+  --wm-put: #f7b35f;
   --wm-delete: #f39a9a;
-  --wm-any: #b7c2cd;
-  --wm-key: #8cc8f7;
-  --wm-string: #f0a988;
+  --wm-any: #b5c3cb;
+  --wm-key: #7ccbf0;
+  --wm-string: #f7b073;
   --wm-number: #a5d6a7;
   --wm-good: #86d69d;
   --wm-bad: #f59b9b;

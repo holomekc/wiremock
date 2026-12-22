@@ -58,11 +58,12 @@ main {
   }
 
   &:focus-visible {
-    outline-color: #ff9150;
+    outline-color: var(--wm-brand-orange);
   }
 
   &.wmOn {
     background: var(--wm-nav-on);
+    box-shadow: inset 3px 0 var(--wm-brand-orange);
     color: #fff;
   }
 
@@ -181,7 +182,8 @@ main {
 
     &.wmOn {
       background: none;
-      color: #ff9150;
+      box-shadow: none;
+      color: var(--wm-brand-orange);
     }
 
     &:focus-visible {

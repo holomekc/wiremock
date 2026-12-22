@@ -41,14 +41,14 @@ export class MonacoLoaderService {
     monaco.editor.defineTheme(MONACO_THEMES.light, {
       base: "vs",
       inherit: true,
-      rules: MonacoLoaderService.jsonRules("0b5a8a", "a23a12", "1f6f43"),
-      colors: { "editor.background": "#f5f7f9" },
+      rules: MonacoLoaderService.jsonRules("03668c", "a04a08", "1f6f43"),
+      colors: { "editor.background": "#f4f8fa" },
     });
     monaco.editor.defineTheme(MONACO_THEMES.dark, {
       base: "vs-dark",
       inherit: true,
-      rules: MonacoLoaderService.jsonRules("8cc8f7", "f0a988", "a5d6a7"),
-      colors: { "editor.background": "#10151a" },
+      rules: MonacoLoaderService.jsonRules("7ccbf0", "f7b073", "a5d6a7"),
+      colors: { "editor.background": "#0d1317" },
     });
   }
 
