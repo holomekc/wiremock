@@ -130,17 +130,17 @@ public class SessionAuthExtension implements AdminApiExtension, AdminRequestFilt
         PUT,
         "/auth/users/{username}",
         (admin, serveEvent, pathParams) ->
-            updateUser(serveEvent.getRequest(), pathParams.get("username")));
+            updateUser(serveEvent.getRequest(), Urls.decodePath(pathParams.get("username"))));
     router.add(
         DELETE,
         "/auth/users/{username}",
         (admin, serveEvent, pathParams) ->
-            deleteUser(serveEvent.getRequest(), pathParams.get("username")));
+            deleteUser(serveEvent.getRequest(), Urls.decodePath(pathParams.get("username"))));
     router.add(
         DELETE,
         "/auth/users/{username}/totp",
         (admin, serveEvent, pathParams) ->
-            resetTotp(serveEvent.getRequest(), pathParams.get("username")));
+            resetTotp(serveEvent.getRequest(), Urls.decodePath(pathParams.get("username"))));
     router.add(
         POST,
         "/auth/totp/setup",
@@ -153,6 +153,10 @@ public class SessionAuthExtension implements AdminApiExtension, AdminRequestFilt
         POST,
         "/auth/totp/disable",
         (admin, serveEvent, pathParams) -> totpDisable(serveEvent.getRequest()));
+    router.add(
+        POST,
+        "/auth/totp/recovery-codes",
+        (admin, serveEvent, pathParams) -> totpRecoveryCodes(serveEvent.getRequest()));
     router.add(
         GET,
         "/auth/tokens",
@@ -390,21 +394,38 @@ public class SessionAuthExtension implements AdminApiExtension, AdminRequestFilt
     String ip = auth.clientIp(request);
     return guarded(
         () -> {
-          requireJson(request);
-          Principal p = sessionPrincipal(request);
-          if (!auth.loginLimiter().tryAcquire(ip)) {
-            return error(429, "Too many attempts, try again later");
-          }
-          if (auth.store().verifyPassword(p.name(), text(body(request), "password")).isEmpty()) {
-            auth.auditFailure("totp_disable_failed", p.name(), ip);
-            return error(403, "Password is wrong");
-          }
+          Principal p = confirmedByPassword(request, ip, "totp_disable_failed");
           if (!auth.totp().disable(p.name())) {
-            return error(409, "Two-factor login is not enabled");
+            throw TotpService.notEnabled();
           }
           auth.audit("totp_disabled", p.name(), ip);
           return noContent();
         });
+  }
+
+  private ResponseDefinition totpRecoveryCodes(Request request) {
+    String ip = auth.clientIp(request);
+    return guarded(
+        () -> {
+          Principal p = confirmedByPassword(request, ip, "totp_recovery_codes_failed");
+          List<String> recoveryCodes = auth.totp().renewRecoveryCodes(p.name());
+          auth.audit("totp_recovery_codes_renewed", p.name(), ip);
+          return json(200, Map.of("recoveryCodes", recoveryCodes));
+        });
+  }
+
+  /** The logged-in user, after checking the password in the body once more. */
+  private Principal confirmedByPassword(Request request, String ip, String failureEvent) {
+    requireJson(request);
+    Principal p = sessionPrincipal(request);
+    if (!auth.loginLimiter().tryAcquire(ip)) {
+      throw new AuthException(429, "Too many attempts, try again later");
+    }
+    if (auth.store().verifyPassword(p.name(), text(body(request), "password")).isEmpty()) {
+      auth.auditFailure(failureEvent, p.name(), ip);
+      throw new AuthException(403, "Password is wrong");
+    }
+    return p;
   }
 
   private ResponseDefinition resetTotp(Request request, String username) {

@@ -28,6 +28,7 @@ import java.net.MalformedURLException;
 import java.net.URI;
 import java.net.URL;
 import java.net.URLDecoder;
+import java.net.URLEncoder;
 import java.time.format.DateTimeParseException;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -97,6 +98,25 @@ public class Urls {
     int nodeCount = uriPathNodes.size();
 
     return nodeCount > 0 ? String.join("-", uriPathNodes) : "";
+  }
+
+  /**
+   * Decodes the percent sequences of a path or a part of it. Unlike in a query a "+" is a plus.
+   *
+   * @throws InvalidParameterException if a "%" is not followed by two hex digits
+   */
+  public static String decodePath(String encoded) {
+    try {
+      return URLDecoder.decode(encoded.replace("+", "%2B"), UTF_8);
+    } catch (IllegalArgumentException e) {
+      throw new InvalidParameterException(
+          Errors.single(10, "Invalid percent-encoding in the path"));
+    }
+  }
+
+  /** Encodes a name so that it is one segment of a path and {@link #decodePath} returns it. */
+  public static String encodePathSegment(String name) {
+    return URLEncoder.encode(name, UTF_8).replace("+", "%20");
   }
 
   private static String decode(String encoded) {

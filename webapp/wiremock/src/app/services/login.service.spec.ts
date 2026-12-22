@@ -250,6 +250,13 @@ describe("LoginService", () => {
       expect(disableReq.request.body).toEqual({ password: "a-long-password" });
       disableReq.flush(null, { status: 204, statusText: "No Content" });
       await disable;
+
+      const renew = firstValueFrom(service.renewRecoveryCodes("a-long-password"));
+      const renewReq = http.expectOne(environment.url + "auth/totp/recovery-codes");
+      expect(renewReq.request.method).toBe("POST");
+      expect(renewReq.request.body).toEqual({ password: "a-long-password" });
+      renewReq.flush({ recoveryCodes: ["c", "d"] });
+      expect(await renew).toEqual(["c", "d"]);
     });
 
     it("changes the password via POST auth/password", async () => {

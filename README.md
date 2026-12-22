@@ -66,6 +66,7 @@ By default the admin API and the GUI are open (or protected by `--admin-api-basi
   tokens are managed in the GUI under *Users*.
 - **Scripts/CI:** create an API token in the GUI and send it as `Authorization: Bearer wmt_...`. Tokens need no
   CSRF header.
+- **Unused tokens:** *Users* shows when each token was last used (`lastUsedAt`, exact to about a minute).
 - Passwords are stored as Argon2id hashes, tokens only as SHA-256 hashes. Sessions are kept in memory (a restart
   logs everyone out) and expire after 12 hours without activity.
 - **Two-factor login (optional, per user):** under *Settings > Account* every user can add an
@@ -74,6 +75,7 @@ By default the admin API and the GUI are open (or protected by `--admin-api-basi
   user under *Users*. Users without it log in as before. The TOTP keys are stored AES-GCM encrypted with
   `secret.key` from the auth directory (created on first use, owner-only). This protects them if only
   `users.json` leaks, not if the whole directory does; deleting `secret.key` invalidates all TOTP setups.
+- **New recovery codes:** in the same place, with the password (`POST /__admin/auth/totp/recovery-codes`); the old ones stop working.
 - Behind a TLS terminating proxy set `--admin-auth-trust-proxy` so the session cookie gets the `Secure` flag.
   Without `--admin-auth-cors-origins` the admin API only accepts same-origin browser calls.
 

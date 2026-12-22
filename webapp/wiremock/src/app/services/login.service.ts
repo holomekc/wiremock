@@ -157,6 +157,13 @@ export class LoginService {
     return this.http.post<void>(LoginService.url("auth/totp/disable"), { password });
   }
 
+  /** Drops the recovery codes for new ones, which are only shown this once. */
+  renewRecoveryCodes(password: string): Observable<string[]> {
+    return this.http
+      .post<{ recoveryCodes: string[] }>(LoginService.url("auth/totp/recovery-codes"), { password })
+      .pipe(map(r => r.recoveryCodes ?? []));
+  }
+
   setup(token: string, username: string, password: string): Observable<AuthState> {
     return this.http
       .post<MeResponse>(LoginService.url("auth/setup"), { token, username, password })

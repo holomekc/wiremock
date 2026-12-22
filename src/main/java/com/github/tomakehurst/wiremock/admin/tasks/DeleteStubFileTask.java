@@ -15,25 +15,20 @@
  */
 package com.github.tomakehurst.wiremock.admin.tasks;
 
-import com.github.tomakehurst.wiremock.admin.AdminTask;
-import com.github.tomakehurst.wiremock.common.url.PathParams;
-import com.github.tomakehurst.wiremock.core.Admin;
 import com.github.tomakehurst.wiremock.http.ResponseDefinition;
+import com.github.tomakehurst.wiremock.store.BlobStore;
 import com.github.tomakehurst.wiremock.store.Stores;
 import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
 
-public class DeleteStubFileTask implements AdminTask {
-
-  private final Stores stores;
+public class DeleteStubFileTask extends AbstractStubFileTask {
 
   public DeleteStubFileTask(Stores stores) {
-    this.stores = stores;
+    super(stores);
   }
 
   @Override
-  public ResponseDefinition execute(Admin admin, ServeEvent serveEvent, PathParams pathParams) {
-    String filePath = pathParams.get("0");
-    stores.getFilesBlobStore().remove(filePath);
+  ResponseDefinition execute(BlobStore files, String filename, ServeEvent serveEvent) {
+    files.remove(filename);
     return ResponseDefinition.ok();
   }
 }

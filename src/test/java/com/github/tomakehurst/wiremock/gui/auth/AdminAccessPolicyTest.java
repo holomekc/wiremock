@@ -49,7 +49,11 @@ class AdminAccessPolicyTest {
     "GET,/auth/login",
     "POST,/auth/totp/setup",
     "GET,/auth/login/totp",
+    "POST,/auth/totp/recovery-codes",
     "GET,/health/x",
+    "GET,/auth/%6de",
+    "GET,/auth/me%2F..%2Fusers",
+    "GET,/health/%2e%2e/mappings",
   })
   void nonPublicRoutes(String method, String path) {
     assertThat(policy.isPublic(RequestMethod.fromString(method), path), is(false));
@@ -90,6 +94,7 @@ class AdminAccessPolicyTest {
     "POST,/auth/totp/setup",
     "POST,/auth/totp/enable",
     "POST,/auth/totp/disable",
+    "POST,/auth/totp/recovery-codes",
   })
   void readOnlyMayUse(String method, String path) {
     assertThat(policy.isAllowedForReadOnly(RequestMethod.fromString(method), path), is(true));
@@ -137,6 +142,9 @@ class AdminAccessPolicyTest {
     "GET,/some-extension/route",
     "GET,/mappings/a/b",
     "POST,/requests/find/extra",
+    "GET,/mappings%2F..%2Fauth%2Fusers",
+    "POST,/requests/find%2F..%2F..%2Freset",
+    "PUT,/files/%61.json",
   })
   void readOnlyMayNotUse(String method, String path) {
     assertThat(policy.isAllowedForReadOnly(RequestMethod.fromString(method), path), is(false));

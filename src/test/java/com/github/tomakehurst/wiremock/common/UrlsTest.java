@@ -17,6 +17,7 @@ package com.github.tomakehurst.wiremock.common;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.*;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.github.tomakehurst.wiremock.http.QueryParameter;
 import java.net.URI;
@@ -24,6 +25,9 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 public class UrlsTest {
 
@@ -177,5 +181,34 @@ public class UrlsTest {
   @Test
   void getsThePathAndQueryFromRelativeUrl() {
     assertThat(Urls.getPathAndQuery("/things?q=boo&limit=5"), is("/things?q=boo&limit=5"));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "a%20b,a b",
+    "%c3%a4,ä",
+    "a%2Fb%5Cc,a/b\\c",
+    "a+b%2B,a+b+",
+    "a%2520b,a%20b",
+    "plain,plain",
+  })
+  void decodesPaths(String encoded, String decoded) {
+    assertThat(Urls.decodePath(encoded), is(decoded));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"%", "100%", "%2", "%zz", "%-1", "%+1"})
+  void refusesBrokenPercentSequencesInPaths(String encoded) {
+    assertThrows(InvalidParameterException.class, () -> Urls.decodePath(encoded));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"a b", "ä/ö\\ü", "a+b", "50%", "%20", "q?#&=;@:~*'()"})
+  void encodesNamesAsOnePathSegment(String name) {
+    String encoded = Urls.encodePathSegment(name);
+
+    assertThat(URI.create("/" + encoded).getRawPath(), is("/" + encoded));
+    assertThat(encoded, not(containsString("/")));
+    assertThat(Urls.decodePath(encoded), is(name));
   }
 }

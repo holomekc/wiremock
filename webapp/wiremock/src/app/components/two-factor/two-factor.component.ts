@@ -10,7 +10,7 @@ import { qrCode, qrPath } from "./qr-code";
 /** White modules around the QR code, scanners need them */
 const QR_BORDER = 4;
 
-/** Few enough recovery codes left to suggest setting two-factor login up again. */
+/** Few enough recovery codes left to warn. */
 const FEW_RECOVERY_CODES = 3;
 
 /** Optional two-factor login (TOTP) of the own user: set up, recovery codes, turn off. */
@@ -29,11 +29,11 @@ export class TwoFactorComponent {
   qr?: { path: string; viewBox: string };
   code = "";
 
-  /** plain recovery codes, shown only once directly after enabling */
+  /** plain recovery codes, shown only once */
   recoveryCodes?: string[];
   copied = false;
 
-  /** What the password is asked for. New recovery codes need a new setup, the server has no other way. */
+  /** What the password is asked for. */
   confirming?: "off" | "codes";
   password = "";
 
@@ -86,13 +86,9 @@ export class TwoFactorComponent {
     this.busy = true;
     this.loginService.enableTotp(this.code.replace(/\s/g, "")).subscribe({
       next: codes => {
-        this.busy = false;
         this.setup = undefined;
         this.code = "";
-        this.recoveryCodes = codes;
-        this.copied = false;
-        this.focus("#wmTotpCopyCodes");
-        this.refresh();
+        this.showRecoveryCodes(codes);
       },
       error: err => {
         this.code = "";
@@ -100,6 +96,14 @@ export class TwoFactorComponent {
         this.focus("#wmTotpCode");
       },
     });
+  }
+
+  private showRecoveryCodes(codes: string[]) {
+    this.busy = false;
+    this.recoveryCodes = codes;
+    this.copied = false;
+    this.focus("#wmTotpCopyCodes");
+    this.refresh();
   }
 
   finishRecoveryCodes() {
@@ -152,27 +156,39 @@ export class TwoFactorComponent {
     this.focus(button);
   }
 
-  disable() {
+  submitPassword() {
     this.error = undefined;
     this.busy = true;
-    this.loginService.disableTotp(this.password).subscribe({
-      next: () => {
-        this.busy = false;
-        this.password = "";
-        this.refresh();
-        if (this.confirming === "codes") {
-          this.startSetup();
-        } else {
+    if (this.confirming === "codes") {
+      this.loginService.renewRecoveryCodes(this.password).subscribe({
+        next: codes => {
+          this.passwordAccepted();
+          this.showRecoveryCodes(codes);
+        },
+        error: err => this.passwordFailed(err),
+      });
+    } else {
+      this.loginService.disableTotp(this.password).subscribe({
+        next: () => {
+          this.passwordAccepted();
+          this.refresh();
           this.focus("#wmTotpStart");
-        }
-        this.confirming = undefined;
-      },
-      error: err => {
-        this.password = "";
-        this.fail(err);
-        this.focus("#wmTotpPassword");
-      },
-    });
+        },
+        error: err => this.passwordFailed(err),
+      });
+    }
+  }
+
+  private passwordAccepted() {
+    this.busy = false;
+    this.password = "";
+    this.confirming = undefined;
+  }
+
+  private passwordFailed(err: unknown) {
+    this.password = "";
+    this.fail(err);
+    this.focus("#wmTotpPassword");
   }
 
   private static qrOf(text: string): { path: string; viewBox: string } {

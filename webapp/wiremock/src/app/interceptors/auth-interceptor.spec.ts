@@ -239,7 +239,7 @@ describe("isAllowedForReadOnly", () => {
   });
 
   it("allows the own two-factor login, like the server", () => {
-    for (const path of ["auth/totp/setup", "auth/totp/enable", "auth/totp/disable"]) {
+    for (const path of ["auth/totp/setup", "auth/totp/enable", "auth/totp/disable", "auth/totp/recovery-codes"]) {
       expect(isAllowedForReadOnly("POST", path)).toBeTrue();
     }
     expect(isAllowedForReadOnly("DELETE", "auth/users/bob/totp")).toBeFalse();

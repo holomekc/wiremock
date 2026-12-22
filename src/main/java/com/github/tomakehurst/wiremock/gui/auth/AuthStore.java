@@ -28,6 +28,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -47,6 +49,7 @@ public class AuthStore {
   static final String USERS_FILE = "users.json";
   static final String TOKENS_FILE = "tokens.json";
   static final String TOKEN_PREFIX = "wmt_";
+  static final Duration LAST_USED_INTERVAL = Duration.ofMinutes(1);
   static final int MIN_PASSWORD_LENGTH = 12;
   static final int MAX_PASSWORD_LENGTH = 1024;
 
@@ -194,6 +197,17 @@ public class AuthStore {
     return true;
   }
 
+  /** Drops all recovery codes for new ones. {@code false} if TOTP is not enabled. */
+  public synchronized boolean replaceRecoveryCodes(String username, List<String> hashes) {
+    User current = existing(username);
+    if (!current.totpEnabled()) {
+      return false;
+    }
+    users.put(username, current.withTotp(current.totpSecret(), current.totpLastStep(), hashes));
+    saveUsers();
+    return true;
+  }
+
   private User existing(String username) {
     User current = username == null ? null : users.get(username);
     if (current == null) {
@@ -219,17 +233,37 @@ public class AuthStore {
             role,
             createdBy,
             clock.instant().toString(),
+            null,
             Secrets.sha256Hex(token));
     tokensByHash.put(stored.tokenHash(), stored);
     saveTokens();
     return new CreatedToken(stored.view(), token);
   }
 
+  /** Finds the token of a request and records its use. */
   public synchronized Optional<ApiToken> findToken(String token) {
     if (token == null || !token.startsWith(TOKEN_PREFIX)) {
       return Optional.empty();
     }
-    return Optional.ofNullable(tokensByHash.get(Secrets.sha256Hex(token)));
+    ApiToken found = tokensByHash.get(Secrets.sha256Hex(token));
+    return Optional.ofNullable(found).map(this::recordUse);
+  }
+
+  /** Every request comes along here, so the file is written only once per interval and token. */
+  private ApiToken recordUse(ApiToken token) {
+    Instant now = clock.instant();
+    if (token.lastUsedAt() != null
+        && now.isBefore(Instant.parse(token.lastUsedAt()).plus(LAST_USED_INTERVAL))) {
+      return token;
+    }
+    ApiToken used = token.usedAt(now.toString());
+    tokensByHash.put(used.tokenHash(), used);
+    try {
+      saveTokens();
+    } catch (UncheckedIOException e) {
+      // a full or read-only disk must not lock out valid tokens; the next interval tries again
+    }
+    return used;
   }
 
   public synchronized void revokeToken(String id) {

@@ -24,6 +24,7 @@ import static com.github.tomakehurst.wiremock.testsupport.TestHttpHeader.withHea
 import static com.github.tomakehurst.wiremock.testsupport.WireMatchers.findServeEventWithUrl;
 import static com.github.tomakehurst.wiremock.verification.diff.JUnitStyleDiffRenderer.junitStyleDiffMessage;
 import static java.lang.System.lineSeparator;
+import static net.javacrumbs.jsonunit.JsonMatchers.jsonEquals;
 import static org.apache.hc.core5.http.ContentType.TEXT_PLAIN;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.allOf;
@@ -43,6 +44,7 @@ import com.github.tomakehurst.wiremock.matching.MatchResult;
 import com.github.tomakehurst.wiremock.matching.RequestMatcher;
 import com.github.tomakehurst.wiremock.matching.RequestMatcherExtension;
 import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
+import com.github.tomakehurst.wiremock.testsupport.WireMockResponse;
 import com.github.tomakehurst.wiremock.testsupport.WireMockTestClient;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 import com.github.tomakehurst.wiremock.verification.RequestJournalDisabledException;
@@ -294,7 +296,8 @@ public class VerificationAcceptanceTest {
     void verifiesWithBodyEquallingNamespacedXpath() {
       testClient.postWithBody(
           "/namespaced/xml",
-          "<t:thing xmlns:t='http://things' xmlns:s='http://subthings'><s:subThing>The stuff</s:subThing></t:thing>",
+          "<t:thing xmlns:t='http://things' xmlns:s='http://subthings'><s:subThing>The"
+              + " stuff</s:subThing></t:thing>",
           "application/xml",
           "utf-8");
 
@@ -1033,6 +1036,60 @@ public class VerificationAcceptanceTest {
       assertThrows(
           RequestJournalDisabledException.class,
           () -> findAll(getRequestedFor(urlEqualTo("/whatever"))));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/__admin/requests", "/__admin/requests?limit=2&unmatched=true"})
+    void listsNoRequestsAndTellsThatTheRequestJournalIsDisabled(String url) {
+      WireMockTestClient testClient = new WireMockTestClient(wireMockRule.getPort());
+      testClient.get("/whatever");
+
+      WireMockResponse response = testClient.get(url);
+
+      assertThat(response.statusCode(), is(200));
+      assertThat(
+          response.content(),
+          jsonEquals("{ requests: [], meta: { total: 0 }, requestJournalDisabled: true }"));
+    }
+
+    @Test
+    void findsNoUnmatchedRequestsAndTellsThatTheRequestJournalIsDisabled() {
+      WireMockResponse response =
+          new WireMockTestClient(wireMockRule.getPort()).get("/__admin/requests/unmatched");
+
+      assertThat(response.statusCode(), is(200));
+      assertThat(response.content(), jsonEquals("{ requests: [], requestJournalDisabled: true }"));
+    }
+
+    @Test
+    void findsNoNearMissesInADisabledRequestJournal() {
+      WireMockTestClient testClient = new WireMockTestClient(wireMockRule.getPort());
+
+      WireMockResponse unmatched = testClient.get("/__admin/requests/unmatched/near-misses");
+      WireMockResponse forPattern =
+          testClient.postJson("/__admin/near-misses/request-pattern", "{\"url\":\"/whatever\"}");
+
+      assertThat(unmatched.statusCode(), is(200));
+      assertThat(unmatched.content(), jsonEquals("{ nearMisses: [] }"));
+      assertThat(forPattern.statusCode(), is(200));
+      assertThat(forPattern.content(), jsonEquals("{ nearMisses: [] }"));
+    }
+
+    @Test
+    void singleRequestsAreNotFoundInADisabledRequestJournal() {
+      WireMockTestClient testClient = new WireMockTestClient(wireMockRule.getPort());
+
+      assertThat(testClient.get("/__admin/requests/" + UUID.randomUUID()).statusCode(), is(404));
+    }
+
+    @Test
+    void recordingIsStillRefusedAndLeavesNoProxyStubBehind() {
+      assertThrows(
+          RequestJournalDisabledException.class,
+          () -> wireMockRule.startRecording("http://localhost:1"));
+      assertThrows(RequestJournalDisabledException.class, () -> wireMockRule.snapshotRecord());
+
+      assertThat(wireMockRule.getStubMappings().size(), is(0));
     }
   }
 

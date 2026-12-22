@@ -26,6 +26,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.AclFileAttributeView;
 import java.nio.file.attribute.PosixFileAttributeView;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -133,6 +134,64 @@ class AuthStoreTest {
     assertThat(found.createdBy(), is("alice"));
     assertThat(reloaded.findToken(created.token() + "x").isPresent(), is(false));
     assertThat(reloaded.findToken(null).isPresent(), is(false));
+  }
+
+  @Test
+  void remembersWhenATokenWasUsedLast() throws Exception {
+    AuthStore.CreatedToken used = store.createToken("used", ADMIN, "alice");
+    store.createToken("unused", ADMIN, "alice");
+    assertThat(store.tokens().get(0).lastUsedAt(), nullValue());
+
+    clock.advance(Duration.ofHours(1));
+    store.findToken(used.token());
+
+    assertThat(store.tokens().get(0).lastUsedAt(), is("2026-12-21T11:00:00Z"));
+    assertThat(store.tokens().get(1).lastUsedAt(), nullValue());
+    List<ApiToken.TokenView> reloaded = new AuthStore(dir, hasher, clock).tokens();
+    assertThat(reloaded.get(0).name(), is("used"));
+    assertThat(reloaded.get(0).lastUsedAt(), is("2026-12-21T11:00:00Z"));
+    assertThat(reloaded.get(1).lastUsedAt(), nullValue());
+  }
+
+  @Test
+  void writesTheUseOfATokenAtMostOncePerMinute() throws Exception {
+    String token = store.createToken("ci", ADMIN, "alice").token();
+    store.findToken(token);
+    Files.delete(dir.resolve("tokens.json"));
+
+    clock.advance(Duration.ofSeconds(59));
+    store.findToken(token);
+    assertThat(Files.exists(dir.resolve("tokens.json")), is(false));
+
+    clock.advance(Duration.ofSeconds(1));
+    store.findToken(token);
+    assertThat(
+        Files.readString(dir.resolve("tokens.json"), StandardCharsets.UTF_8),
+        containsString("2026-12-21T10:01:00Z"));
+  }
+
+  @Test
+  void tokensWorkEvenIfTheirUseCannotBeWritten() throws Exception {
+    String token = store.createToken("ci", ADMIN, "alice").token();
+    Files.delete(dir.resolve("tokens.json"));
+    Files.createDirectories(dir.resolve("tokens.json").resolve("blocks-the-file"));
+
+    assertThat(store.findToken(token).isPresent(), is(true));
+  }
+
+  @Test
+  void loadsTokensWrittenBeforeTheirUseWasRecorded() throws Exception {
+    Files.writeString(
+        dir.resolve("tokens.json"),
+        "{\"tokens\":[{\"id\":\"t1\",\"name\":\"old\",\"role\":\"ADMIN\",\"createdBy\":\"alice\","
+            + "\"createdAt\":\"2026-01-01T00:00:00Z\",\"tokenHash\":\""
+            + Secrets.sha256Hex("wmt_old")
+            + "\"}]}");
+
+    AuthStore reloaded = new AuthStore(dir, hasher, clock);
+
+    assertThat(reloaded.tokens().get(0).lastUsedAt(), nullValue());
+    assertThat(reloaded.findToken("wmt_old").orElseThrow().lastUsedAt(), notNullValue());
   }
 
   @Test

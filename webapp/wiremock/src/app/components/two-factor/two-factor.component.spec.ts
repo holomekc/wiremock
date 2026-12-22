@@ -173,8 +173,9 @@ describe("TwoFactorComponent", () => {
     create({ totpEnabled: true, recoveryCodesLeft: 7 });
     expect(text()).toContain("7 recovery codes left");
 
+    component.confirm("off");
     component.password = "a-long-password";
-    component.disable();
+    component.submitPassword();
     const req = http.expectOne(AUTH + "totp/disable");
     expect(req.request.body).toEqual({ password: "a-long-password" });
     req.flush(null, { status: 204, statusText: "No Content" });
@@ -203,34 +204,51 @@ describe("TwoFactorComponent", () => {
     fixture.detectChanges();
 
     expect(el("#wmTotpPassword")).not.toBeNull();
-    expect(el("#wmTotpRenew")).toBeNull();
   });
 
-  it("gets new recovery codes through a new setup", () => {
+  it("gets new recovery codes with the password and stays on", () => {
     create({ totpEnabled: true, recoveryCodesLeft: 1 });
     el("#wmTotpNewCodes")?.click();
     fixture.detectChanges();
-    expect(el("#wmTotpRenew")).not.toBeNull();
+    expect(text()).not.toContain("off until");
 
     component.password = "a-long-password";
-    component.disable();
-    http.expectOne(AUTH + "totp/disable").flush(null, { status: 204, statusText: "No Content" });
-    http.expectOne(AUTH + "me").flush(me({ totpEnabled: false }));
-    http
-      .expectOne(AUTH + "totp/setup")
-      .flush({ secret: "JBSW", otpauthUri: "otpauth://totp/x?secret=JBSW", issuer: "WireMock", account: "alice" });
+    component.submitPassword();
+    const req = http.expectOne(AUTH + "totp/recovery-codes");
+    expect(req.request.body).toEqual({ password: "a-long-password" });
+    req.flush({ recoveryCodes: CODES });
+    http.expectOne(AUTH + "me").flush(me({ totpEnabled: true, recoveryCodesLeft: 2 }));
     fixture.detectChanges();
 
-    expect(el("#wmTotpCode")).not.toBeNull();
-    enable();
     expect(text()).toContain(CODES[0]);
+    expect(component.password).toBe("");
+    component.finishRecoveryCodes();
+    fixture.detectChanges();
+    expect(el("#wmTotpPassword")).toBeNull();
+    expect(text()).toContain("2 recovery codes left");
+  });
+
+  it("reports a wrong password for new recovery codes and asks again", () => {
+    create({ totpEnabled: true, recoveryCodesLeft: 7 });
+    component.confirm("codes");
+
+    component.password = "wrong";
+    component.submitPassword();
+    http
+      .expectOne(AUTH + "totp/recovery-codes")
+      .flush({ errors: [{ code: 403, title: "Password is wrong" }] }, { status: 403, statusText: "Forbidden" });
+    fixture.detectChanges();
+
+    expect(text()).toContain("Password is wrong");
+    expect(el("#wmTotpPassword")).not.toBeNull();
   });
 
   it("reports a wrong password when turning off", () => {
     create({ totpEnabled: true, recoveryCodesLeft: 7 });
+    component.confirm("off");
 
     component.password = "wrong";
-    component.disable();
+    component.submitPassword();
     http
       .expectOne(AUTH + "totp/disable")
       .flush({ errors: [{ code: 403, title: "Password is wrong" }] }, { status: 403, statusText: "Forbidden" });
