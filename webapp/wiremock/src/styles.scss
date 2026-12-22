@@ -1,6 +1,5 @@
 @import "bootstrapCustom";
 @import "highlight";
-@import "ace";
 
 .tab-pane {
   display: flex !important;
@@ -192,20 +191,6 @@ body {
 
 .modal-h70 .modal-content {
   min-height: 70%;
-}
-
-// Ace-Editor
-.ace_search_form {
-  display: flex;
-}
-
-.ace_replace_form {
-  display: flex;
-}
-
-.ace_searchbtn {
-  display: flex !important;
-  align-items: center;
 }
 
 // Firefox specific

@@ -159,7 +159,7 @@ allprojects {
     }
     json {
       target 'src/**/*.json'
-      targetExclude '**/tmp*.json', 'src/test/resources/sample.json', 'src/main/resources/swagger/*.json', 'src/test/resources/filesource/subdir/deepfile.json', 'src/test/resources/schema-validation/*.json', 'src/test/resources/test-file-root/mappings/testjsonmapping.json', 'src/main/resources/assets/swagger-ui/swagger-ui-dist/package.json'
+      targetExclude '**/tmp*.json', 'src/test/resources/sample.json', 'src/main/resources/swagger/*.json', 'src/test/resources/filesource/subdir/deepfile.json', 'src/test/resources/schema-validation/*.json', 'src/test/resources/test-file-root/mappings/testjsonmapping.json', 'src/main/resources/assets/swagger-ui/swagger-ui-dist/package.json', 'src/main/resources/assets/webapp/**'
       simple().indentWithSpaces(2)
     }
   }
@@ -437,8 +437,18 @@ task npmInstallWebapp(type: NpmTask) {
   args = ['install', "--verbose"]
 }
 
+// The webapp's Monaco editor uses the stub mapping JSON schema for completion, hover docs and validation.
+task copyStubMappingSchemaToWebapp(type: Copy) {
+  from(tasks.named('buildStubMappingSchema')) {
+    include 'schemas/wiremock-stub-mapping.json'
+    eachFile { path = name }
+  }
+  includeEmptyDirs = false
+  into 'webapp/wiremock/src/assets/schemas'
+}
+
 task generateWebapp(type: NpmTask) {
-  dependsOn npmInstallWebapp
+  dependsOn npmInstallWebapp, copyStubMappingSchemaToWebapp
   args = ['run', 'prod']
 }
 

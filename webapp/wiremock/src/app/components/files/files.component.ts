@@ -37,8 +37,8 @@ export class FilesComponent implements OnInit, OnDestroy {
   state?: State = State.NORMAL;
   State = State;
 
-  codeOptions = UtilService.aceWriteOptions();
-  codeReadOnlyOptions = UtilService.aceReadOnlyOptions();
+  codeOptions = UtilService.editorWriteOptions();
+  codeReadOnlyOptions = UtilService.editorReadOnlyOptions();
 
   constructor(
     private wiremockService: WiremockService,
