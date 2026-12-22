@@ -17,6 +17,7 @@ describe("RequestStubBuilder", () => {
       expect(stub).toEqual({
         request: { method: "DELETE", urlPath: "/orders/7" },
         response: { status: 200 },
+        persistent: true,
       });
     });
 
@@ -109,6 +110,7 @@ describe("RequestStubBuilder", () => {
           ],
         },
         response: { status: 200, body: "", headers: { "Content-Type": "text/xml" } },
+        persistent: true,
       });
     });
 

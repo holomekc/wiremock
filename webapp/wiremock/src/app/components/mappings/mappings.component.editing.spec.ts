@@ -488,6 +488,7 @@ describe("MappingsComponent editing", () => {
       await click(saveButton());
 
       expect(name()).toBe("fresh");
+      expect(savedNew().persistent).toBeTrue();
       expect(rows().length).toBe(4);
       expect(router.url).toContain("active=new-id");
       expect(viewButton("Test")).toBeDefined();

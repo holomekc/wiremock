@@ -54,7 +54,12 @@ import { MappingListActions, serverError } from "./mapping-list-actions.service"
 
 const METHODS = ["ANY", "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
 
-const NEW_MAPPING: StubJson = { request: { method: "GET", urlPath: "" }, response: { status: 200 } };
+/** Stays after a restart, as everything that is saved in the webapp should. */
+const NEW_MAPPING: StubJson = {
+  request: { method: "GET", urlPath: "" },
+  response: { status: 200 },
+  persistent: true,
+};
 
 type DetailView = EditorView | "Test";
 

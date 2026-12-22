@@ -13,7 +13,7 @@ look in `src/ui.scss`, colours in `src/theme.scss`.
 - Below 700px: bottom navigation, list or detail with Back. In SCSS `@include phone { }` from `variables.scss`.
 - Everything works with the keyboard, focus is visible, targets are at least 40px high on a phone.
 - Controls that change WireMock carry `wmWriteAction`.
-- Actions of the open item are visible buttons, not a menu. A menu is for rare actions of a list or a row.
+- Up to four actions of the open item are visible buttons. Next to a view switch they go into the menu.
 
 ## Page
 

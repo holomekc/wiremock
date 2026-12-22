@@ -11,15 +11,17 @@ export interface StubMappingJson {
     bodyPatterns?: any[];
   };
   response: { status: number; body?: string; headers?: { [key: string]: string } };
+  persistent: boolean;
 }
 
 /** Builds stub mappings from journal requests as objects, so JSON.stringify does the escaping. */
 export class RequestStubBuilder {
-  /** Method, exact url path, every query parameter and the body. Answers 200 without a body. */
+  /** Method, exact url path, every query parameter and the body. Answers 200 without a body and stays after a restart. */
   static stubFor(request: LoggedRequest): StubMappingJson {
     const stub: StubMappingJson = {
       request: { method: request.method, urlPath: request.url.split("?")[0] },
       response: { status: 200 },
+      persistent: true,
     };
 
     const queryParameters = RequestStubBuilder.queryParametersOf(request);
