@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2019-2022 Thomas Akehurst
+ * Copyright (C) 2019-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,13 +18,14 @@ package com.github.tomakehurst.wiremock.jetty;
 import com.github.tomakehurst.wiremock.servlet.MultipartRequestConfigurer;
 import jakarta.servlet.MultipartConfigElement;
 import jakarta.servlet.http.HttpServletRequest;
+import org.eclipse.jetty.ee11.servlet.ServletContextRequest;
 
 public class DefaultMultipartRequestConfigurer implements MultipartRequestConfigurer {
 
   @Override
   public void configure(HttpServletRequest request) {
     request.setAttribute(
-        org.eclipse.jetty.server.Request.__MULTIPART_CONFIG_ELEMENT,
+        ServletContextRequest.MULTIPART_CONFIG_ELEMENT,
         new MultipartConfigElement(
             System.getProperty("java.io.tmpdir"), Integer.MAX_VALUE, -1L, 0));
   }

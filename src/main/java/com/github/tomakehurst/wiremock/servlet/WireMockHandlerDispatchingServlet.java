@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2011-2025 Thomas Akehurst
+ * Copyright (C) 2011-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -37,6 +37,7 @@ import com.github.tomakehurst.wiremock.http.*;
 import com.github.tomakehurst.wiremock.jetty.JettyHttpUtils;
 import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
+import com.google.common.io.ByteStreams;
 import jakarta.servlet.*;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
@@ -275,11 +276,23 @@ public class WireMockHandlerDispatchingServlet extends HttpServlet {
       httpServletResponse.setContentLength(response.getBody().length);
     }
 
+    InputStream body =
+        ByteStreams.limit(response.getBodyStream(), contentLengthOf(httpServletResponse));
     if (response.shouldAddChunkedDribbleDelay()) {
       writeAndTranslateExceptionsWithChunkedDribbleDelay(
-          httpServletResponse, response.getBodyStream(), response.getChunkedDribbleDelay());
+          httpServletResponse, body, response.getChunkedDribbleDelay());
     } else {
-      writeAndTranslateExceptions(httpServletResponse, response.getBodyStream());
+      writeAndTranslateExceptions(httpServletResponse, body);
+    }
+  }
+
+  /** Jetty answers 500 when the body is longer than the Content-Length that the stub defines. */
+  private static long contentLengthOf(HttpServletResponse response) {
+    try {
+      long contentLength = Long.parseLong(response.getHeader(CONTENT_LENGTH));
+      return contentLength < 0 ? Long.MAX_VALUE : contentLength;
+    } catch (NumberFormatException e) {
+      return Long.MAX_VALUE;
     }
   }
 
@@ -343,6 +356,11 @@ public class WireMockHandlerDispatchingServlet extends HttpServlet {
     String forwardUrl = wiremockFileSourceRoot + WireMockApp.FILES_ROOT + request.getUrl();
     RequestDispatcher dispatcher =
         httpServletRequest.getRequestDispatcher(decode(forwardUrl, UTF_8));
+    if (dispatcher == null) {
+      // The path leads out of the context
+      httpServletResponse.sendError(HTTP_NOT_FOUND);
+      return;
+    }
     dispatcher.forward(httpServletRequest, httpServletResponse);
   }
 }

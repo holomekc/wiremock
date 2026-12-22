@@ -21,7 +21,7 @@ import java.net.Socket;
 import org.eclipse.jetty.io.EndPoint;
 import org.eclipse.jetty.server.Response;
 
-/** Helper utility interface to inject Jetty 11/12/... specific response / request handling */
+/** Helper utility interface to inject Jetty specific response / request handling */
 public interface JettyHttpUtils {
   static final boolean IS_JETTY = isClassExist("org.eclipse.jetty.server.Request");
 
@@ -57,8 +57,7 @@ public interface JettyHttpUtils {
   Socket socket(Response response);
 
   /**
-   * Sets the {@link HttpServletResponse} status and reason (if supported), depending on Jetty
-   * version.
+   * Sets the {@link HttpServletResponse} status and reason (if supported by the HTTP version).
    *
    * @param status status
    * @param reason reason

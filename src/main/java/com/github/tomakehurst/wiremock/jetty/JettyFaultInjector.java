@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2014-2024 Thomas Akehurst
+ * Copyright (C) 2014-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,6 +22,7 @@ import com.github.tomakehurst.wiremock.core.FaultInjector;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.net.Socket;
+import org.eclipse.jetty.io.EndPoint;
 import org.eclipse.jetty.server.Response;
 import org.eclipse.jetty.util.BufferUtil;
 
@@ -30,11 +31,13 @@ public class JettyFaultInjector implements FaultInjector {
   private static final byte[] GARBAGE = "lskdu018973t09sylgasjkfg1][]'./.sdlv".getBytes(UTF_8);
 
   private final HttpServletResponse response;
+  private final EndPoint endpoint;
   private final Socket socket;
 
   public JettyFaultInjector(HttpServletResponse response, JettyHttpUtils utils) {
     this.response = response;
     final Response jettyResponse = utils.unwrapResponse(response);
+    this.endpoint = utils.unwrapEndPoint(jettyResponse);
     this.socket = utils.socket(jettyResponse);
   }
 
@@ -42,7 +45,7 @@ public class JettyFaultInjector implements FaultInjector {
   public void connectionResetByPeer() {
     try {
       socket.setSoLinger(true, 0);
-      socket.close();
+      closeConnection();
     } catch (IOException e) {
       throwUnchecked(e);
     }
@@ -51,7 +54,7 @@ public class JettyFaultInjector implements FaultInjector {
   @Override
   public void emptyResponseAndCloseConnection() {
     try {
-      socket.close();
+      closeConnection();
     } catch (IOException e) {
       throwUnchecked(e);
     }
@@ -63,7 +66,7 @@ public class JettyFaultInjector implements FaultInjector {
       response.setStatus(200);
       response.flushBuffer();
       socket.getChannel().write(BufferUtil.toBuffer(GARBAGE));
-      socket.close();
+      closeConnection();
     } catch (IOException e) {
       throwUnchecked(e);
     }
@@ -73,9 +76,18 @@ public class JettyFaultInjector implements FaultInjector {
   public void randomDataAndCloseConnection() {
     try {
       socket.getChannel().write(BufferUtil.toBuffer(GARBAGE));
-      socket.close();
+      closeConnection();
     } catch (IOException e) {
       throwUnchecked(e);
     }
+  }
+
+  /**
+   * Jetty does not notice that its socket is closed while it writes to it. Without closing the
+   * endpoint as well, the threads of all other requests on an HTTP/2 connection would wait forever.
+   */
+  private void closeConnection() throws IOException {
+    socket.close();
+    endpoint.close(new IOException("Connection closed by fault"));
   }
 }

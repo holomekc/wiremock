@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2020-2021 Thomas Akehurst
+ * Copyright (C) 2020-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,11 +29,7 @@ import java.security.SignatureException;
 import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
 import java.util.Date;
-import sun.security.x509.AlgorithmId;
-import sun.security.x509.CertificateAlgorithmId;
-import sun.security.x509.CertificateIssuerName;
 import sun.security.x509.CertificateSerialNumber;
-import sun.security.x509.CertificateSubjectName;
 import sun.security.x509.CertificateValidity;
 import sun.security.x509.CertificateX509Key;
 import sun.security.x509.X500Name;
@@ -67,46 +63,18 @@ public class X509CertificateSpecification implements CertificateSpecification {
       SecureRandom random = new SecureRandom();
 
       X509CertInfo info = new X509CertInfo();
-      info.set(X509CertInfo.VERSION, version.getVersion());
+      info.setVersion(version.getVersion());
+      info.setSubject(subject);
+      info.setIssuer(issuer);
+      info.setValidity(new CertificateValidity(notBefore, notAfter));
+      info.setKey(new CertificateX509Key(keyPair.getPublic()));
+      info.setSerialNumber(new CertificateSerialNumber(new BigInteger(64, random)));
 
-      // On Java <= 1.7 it has to be a `CertificateSubjectName`
-      // On Java >= 1.8 it has to be an `X500Name`
-      try {
-        info.set(X509CertInfo.SUBJECT, subject);
-      } catch (CertificateException ignore) {
-        info.set(X509CertInfo.SUBJECT, new CertificateSubjectName(subject));
-      }
-
-      // On Java <= 1.7 it has to be a `CertificateIssuerName`
-      // On Java >= 1.8 it has to be an `X500Name`
-      try {
-        info.set(X509CertInfo.ISSUER, issuer);
-      } catch (CertificateException ignore) {
-        info.set(X509CertInfo.ISSUER, new CertificateIssuerName(issuer));
-      }
-
-      info.set(X509CertInfo.VALIDITY, new CertificateValidity(notBefore, notAfter));
-
-      info.set(X509CertInfo.KEY, new CertificateX509Key(keyPair.getPublic()));
-      info.set(X509CertInfo.SERIAL_NUMBER, new CertificateSerialNumber(new BigInteger(64, random)));
-      info.set(
-          X509CertInfo.ALGORITHM_ID,
-          new CertificateAlgorithmId(new AlgorithmId(AlgorithmId.SHA256_oid)));
-
-      // Sign the cert to identify the algorithm that's used.
-      X509CertImpl cert = new X509CertImpl(info);
-      cert.sign(keyPair.getPrivate(), "SHA256withRSA");
-
-      // Update the algorithm and sign again.
-      info.set(
-          CertificateAlgorithmId.NAME + '.' + CertificateAlgorithmId.ALGORITHM,
-          cert.get(X509CertImpl.SIG_ALG));
-      cert = new X509CertImpl(info);
-      cert.sign(keyPair.getPrivate(), "SHA256withRSA");
+      X509CertImpl cert = X509CertImpl.newSigned(info, keyPair.getPrivate(), "SHA256withRSA");
       cert.verify(keyPair.getPublic());
 
       return cert;
-    } catch (IOException | NoSuchAlgorithmException | NoSuchProviderException e) {
+    } catch (NoSuchAlgorithmException | NoSuchProviderException e) {
       return throwUnchecked(e, null);
     }
   }

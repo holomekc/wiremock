@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2014-2024 Thomas Akehurst
+ * Copyright (C) 2014-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,6 +23,7 @@ import com.github.tomakehurst.wiremock.core.FaultInjector;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.net.Socket;
+import java.nio.channels.WritePendingException;
 import org.eclipse.jetty.io.EndPoint;
 import org.eclipse.jetty.server.Response;
 import org.eclipse.jetty.util.BufferUtil;
@@ -47,7 +48,7 @@ public class JettyHttpsFaultInjector implements FaultInjector {
   public void connectionResetByPeer() {
     try {
       socket.setSoLinger(true, 0);
-      socket.close();
+      closeConnection();
     } catch (IOException e) {
       throwUnchecked(e);
     }
@@ -56,7 +57,7 @@ public class JettyHttpsFaultInjector implements FaultInjector {
   @Override
   public void emptyResponseAndCloseConnection() {
     try {
-      socket.close();
+      closeConnection();
     } catch (IOException e) {
       throwUnchecked(e);
     }
@@ -79,26 +80,29 @@ public class JettyHttpsFaultInjector implements FaultInjector {
   }
 
   private void writeGarbageThenCloseSocket() {
-    endpoint.write(
-        new Callback() {
-          @Override
-          public void succeeded() {
-            try {
-              socket.close();
-            } catch (IOException e) {
-              notifier().error("Failed to close socket after Garbage write succeeded", e);
-            }
-          }
+    Callback closeWhenWritten = Callback.from(this::closeConnectionAfterGarbage);
+    try {
+      endpoint.write(closeWhenWritten, BufferUtil.toBuffer(GARBAGE));
+    } catch (WritePendingException e) {
+      // Another request of the same HTTP/2 connection is writing
+      closeConnectionAfterGarbage();
+    }
+  }
 
-          @Override
-          public void failed(Throwable x) {
-            try {
-              socket.close();
-            } catch (IOException e) {
-              notifier().error("Failed to close socket after Garbage write failed", e);
-            }
-          }
-        },
-        BufferUtil.toBuffer(GARBAGE));
+  private void closeConnectionAfterGarbage() {
+    try {
+      closeConnection();
+    } catch (IOException e) {
+      notifier().error("Failed to close connection after garbage write", e);
+    }
+  }
+
+  /**
+   * Jetty does not notice that its socket is closed while it writes to it. Without closing the
+   * endpoint as well, the threads of all other requests on an HTTP/2 connection would wait forever.
+   */
+  private void closeConnection() throws IOException {
+    socket.close();
+    endpoint.close(new IOException("Connection closed by fault"));
   }
 }

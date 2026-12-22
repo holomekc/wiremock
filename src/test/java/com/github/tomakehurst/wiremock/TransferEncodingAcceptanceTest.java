@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2019-2024 Thomas Akehurst
+ * Copyright (C) 2019-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,6 +24,7 @@ import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
 
+import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
 import com.github.tomakehurst.wiremock.core.Options;
 import com.github.tomakehurst.wiremock.http.HttpClientFactory;
 import com.github.tomakehurst.wiremock.testsupport.WireMockResponse;
@@ -33,6 +34,8 @@ import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpResponse;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 public class TransferEncodingAcceptanceTest {
 
@@ -124,6 +127,34 @@ public class TransferEncodingAcceptanceTest {
     try (final CloseableHttpResponse response = httpClient.execute(request)) {
       assertThat(response.getFirstHeader("Content-Length").getValue(), is("1234"));
     }
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  public void cutsTheBodyAtTheSpecifiedContentLength(boolean dribble) {
+    startWithChunkedEncodingPolicy(Options.ChunkedEncodingPolicy.ALWAYS);
+
+    ResponseDefinitionBuilder response = ok("Hello Christopher").withHeader("Content-Length", "9");
+    wm.stubFor(
+        get("/length").willReturn(dribble ? response.withChunkedDribbleDelay(4, 40) : response));
+
+    WireMockResponse result = testClient.get("/length");
+
+    assertThat(result.statusCode(), is(200));
+    assertThat(result.content(), is("Hello Chr"));
+  }
+
+  @Test
+  public void cutsABodyFileAtTheSpecifiedContentLength() {
+    startWithChunkedEncodingPolicy(Options.ChunkedEncodingPolicy.ALWAYS);
+    wm.stubFor(
+        get("/length")
+            .willReturn(ok().withBodyFile("plain-example.txt").withHeader("Content-Length", "3")));
+
+    WireMockResponse result = testClient.get("/length");
+
+    assertThat(result.statusCode(), is(200));
+    assertThat(result.content().length(), is(3));
   }
 
   @Test

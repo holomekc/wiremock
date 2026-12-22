@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2024-2025 Thomas Akehurst
+ * Copyright (C) 2024-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -32,17 +32,17 @@ public class HttpServerFactoryLoader {
   private final Options options;
   private final Extensions extensions;
   private final Supplier<List<HttpServerFactory>> serviceLoader;
-  private final boolean isJetty11;
+  private final boolean isJetty12;
 
   public HttpServerFactoryLoader(
       Options options,
       Extensions extensions,
       Supplier<List<HttpServerFactory>> serviceLoader,
-      boolean isJetty11) {
+      boolean isJetty12) {
     this.options = options;
     this.extensions = extensions;
     this.serviceLoader = serviceLoader;
-    this.isJetty11 = isJetty11;
+    this.isJetty12 = isJetty12;
   }
 
   public HttpServerFactory load() {
@@ -52,7 +52,7 @@ public class HttpServerFactoryLoader {
       return pickMostAppropriateFrom(extensionCandidates);
     }
 
-    if (options.hasDefaultHttpServerFactory() && !isJetty11) {
+    if (options.hasDefaultHttpServerFactory() && !isJetty12) {
       final List<HttpServerFactory> serviceLoadedCandidates = serviceLoader.get();
       return pickMostAppropriateFrom(serviceLoadedCandidates);
     }
@@ -83,12 +83,12 @@ public class HttpServerFactoryLoader {
 
   private static FatalStartupException couldNotFindSuitableServerException() {
     return new FatalStartupException(
-        "Jetty 11 is not present and no suitable HttpServerFactory extension was found. Please ensure that the classpath includes a WireMock extension that provides an HttpServerFactory implementation. See http://wiremock.org/docs/extending-wiremock/ for more information.");
+        "Jetty 12 is not present and no suitable HttpServerFactory extension was found. Please ensure that the classpath includes a WireMock extension that provides an HttpServerFactory implementation. See http://wiremock.org/docs/extending-wiremock/ for more information.");
   }
 
-  public static boolean isJetty11() {
+  public static boolean isJetty12() {
     try {
-      return Jetty.VERSION.startsWith("11");
+      return Jetty.VERSION.startsWith("12.");
     } catch (Throwable e) {
       return false;
     }

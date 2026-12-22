@@ -26,7 +26,6 @@ import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.is;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.github.tomakehurst.wiremock.core.Options;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
@@ -42,7 +41,6 @@ import org.apache.hc.client5.http.entity.GzipCompressingEntity;
 import org.apache.hc.core5.http.ContentType;
 import org.apache.hc.core5.http.HttpEntity;
 import org.apache.hc.core5.http.io.entity.StringEntity;
-import org.eclipse.jetty.util.Jetty;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -124,8 +122,6 @@ public class GzipAcceptanceTest {
 
     @Test
     public void returnsContentLengthHeaderWhenChunkedEncodingDisabled() {
-      assumeTrue(isNotOldJettyVersion());
-
       String bodyText = randomAlphabetic(257); // 256 bytes is the minimum size for gzip to be used
       wm.stubFor(get("/gzip-response").willReturn(ok(bodyText)));
 
@@ -139,10 +135,6 @@ public class GzipAcceptanceTest {
 
       String plainText = unGzipToString(gzippedContent);
       assertThat(plainText, is(bodyText));
-    }
-
-    private boolean isNotOldJettyVersion() {
-      return !Jetty.VERSION.contains("9.2.");
     }
   }
 

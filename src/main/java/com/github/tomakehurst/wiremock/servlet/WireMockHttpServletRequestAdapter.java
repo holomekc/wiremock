@@ -36,6 +36,7 @@ import java.nio.charset.Charset;
 import java.util.*;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import org.eclipse.jetty.ee11.servlet.ServletApiRequest;
 import org.eclipse.jetty.util.MultiMap;
 import org.eclipse.jetty.util.UrlEncoded;
 
@@ -198,16 +199,16 @@ public class WireMockHttpServletRequestAdapter implements Request {
 
   @Override
   public HttpHeaders getHeaders() {
-    if (request instanceof org.eclipse.jetty.server.Request) {
-      return getHeadersLinear((org.eclipse.jetty.server.Request) request);
+    if (request instanceof ServletApiRequest) {
+      return getHeadersLinear((ServletApiRequest) request);
     } else {
       return getHeadersQuadratic();
     }
   }
 
-  private static HttpHeaders getHeadersLinear(org.eclipse.jetty.server.Request request) {
+  private static HttpHeaders getHeadersLinear(ServletApiRequest request) {
     List<HttpHeader> headers =
-        request.getHttpFields().stream()
+        request.getRequest().getHeaders().stream()
             .map(field -> HttpHeader.httpHeader(field.getName(), field.getValue()))
             .collect(Collectors.toList());
     return new HttpHeaders(headers);
