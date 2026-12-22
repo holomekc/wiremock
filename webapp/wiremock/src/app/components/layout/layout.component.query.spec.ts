@@ -35,6 +35,7 @@ describe("LayoutComponent query params", () => {
     expect(router.navigate).toHaveBeenCalledWith(["/unmatched"], {
       queryParams: { active: "r1" },
       queryParamsHandling: "merge",
+      replaceUrl: true,
     });
   });
 
@@ -46,6 +47,7 @@ describe("LayoutComponent query params", () => {
     expect(router.navigate).toHaveBeenCalledWith(["/unmatched"], {
       queryParams: { active: null },
       queryParamsHandling: "merge",
+      replaceUrl: true,
     });
   });
 
@@ -53,5 +55,22 @@ describe("LayoutComponent query params", () => {
     setItems([]);
 
     expect(router.navigate).not.toHaveBeenCalled();
+  });
+
+  it("compares the selection as text of the parameter, not of the URL", () => {
+    url = "/unmatched?active=a%20%26%20b%2Fc%20%C3%BC";
+
+    setItems([new LoggedRequest().deserialize({ id: "a & b/c ü", url: "/a", method: "GET", loggedDate: 0 } as any)]);
+
+    expect(router.navigate).not.toHaveBeenCalled();
+  });
+
+  it("is not fooled by an id that is part of the selected one", () => {
+    url = "/unmatched?active=order%202";
+    component.activeItemId = "order";
+
+    setItems([new LoggedRequest().deserialize({ id: "order", url: "/a", method: "GET", loggedDate: 0 } as any)]);
+
+    expect(router.navigate).toHaveBeenCalledTimes(1);
   });
 });

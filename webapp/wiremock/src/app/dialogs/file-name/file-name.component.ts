@@ -12,6 +12,7 @@ import { filter, map } from "rxjs/operators";
 })
 export class FileNameComponent {
   fileName!: string;
+  confirmLabel = "Upload";
 
   constructor(public activeModal: NgbActiveModal) {}
 
@@ -19,9 +20,11 @@ export class FileNameComponent {
    * Asks for a file name, prefilled with the given one. The returned observable emits the chosen name once and
    * completes without emitting if the dialog is cancelled or dismissed (Cancel, close icon, Escape, backdrop).
    */
-  static open(modalService: NgbModal, fileName?: string): Observable<string> {
+  static open(modalService: NgbModal, fileName?: string, confirmLabel?: string): Observable<string> {
     const dialog = modalService.open(FileNameComponent);
-    (dialog.componentInstance as FileNameComponent).fileName = fileName as string;
+    const instance = dialog.componentInstance as FileNameComponent;
+    instance.fileName = fileName as string;
+    instance.confirmLabel = confirmLabel ?? instance.confirmLabel;
 
     return from(
       (dialog.result as Promise<string>).then(

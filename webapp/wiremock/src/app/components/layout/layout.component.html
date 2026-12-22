@@ -64,14 +64,14 @@
     <wm-tree-view
       [items]="filteredItems"
       [activeItem]="activeItem"
-      (activeItemChange)="onActiveItemChange($event)"
-      (itemOpen)="openDetail()"></wm-tree-view>
+      (activeItemChange)="choose($event)"
+      (itemOpen)="openDetail($event)"></wm-tree-view>
   } @else {
     <wm-list-view
       [items]="filteredItems"
       [activeItem]="activeItem"
-      (activeItemChange)="onActiveItemChange($event)"
-      (itemOpen)="openDetail()"></wm-list-view>
+      (activeItemChange)="choose($event)"
+      (itemOpen)="openDetail($event)"></wm-list-view>
   }
 </section>
 

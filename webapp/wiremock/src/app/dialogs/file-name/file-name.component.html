@@ -8,12 +8,18 @@
     (click)="activeModal.dismiss('canceled')"></button>
 </div>
 <div class="modal-body">
-  <input class="form-control" type="text" placeholder="File name" [(ngModel)]="fileName" />
+  <input
+    class="form-control"
+    type="text"
+    placeholder="File name"
+    ngbAutofocus
+    [(ngModel)]="fileName"
+    (keydown.enter)="fileName && activeModal.close(fileName)" />
   <small>You can define folders by using /. E.g.: some/folder/structured/file.txt</small>
 </div>
 <div class="modal-footer">
   <button type="button" class="btn btn-primary" (click)="activeModal.close(fileName)" [disabled]="!fileName">
-    Upload
+    {{ confirmLabel }}
   </button>
   <button type="button" class="btn btn-outline" (click)="activeModal.dismiss('canceled')">Cancel</button>
 </div>

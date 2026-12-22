@@ -1,3 +1,14 @@
-#wmFileContent {
+.wmFileContent {
   position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.wmFolder {
+  color: var(--wm-mute);
+  overflow-wrap: anywhere;
+}
+
+.wmNoCaret::after {
+  display: none;
 }

@@ -48,6 +48,7 @@ const routes: Routes = [
       {
         path: "files",
         component: FilesComponent,
+        canDeactivate: [(files: FilesComponent) => files.canLeave()],
       },
       // no dot in route paths: the server only rewrites /__admin/webapp/<x> without dot to index.html
       {
