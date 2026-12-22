@@ -51,7 +51,7 @@ describe("WiremockService journal", () => {
       protocol: "HTTP/1.1",
       queryParams: { x: { key: "x", values: ["1"] } },
     };
-    const nearMisses: NearMiss[] = [{ request: {}, stubMapping: { id: "s1" }, matchResult: { distance: 0.1 } }];
+    const nearMisses = '[{"request":{},"stubMapping":{"id":"s1","n":1.0},"matchResult":{"distance":0.1}}]';
     let emitted: NearMiss[] | undefined;
 
     service.findNearMisses(new LoggedRequest().deserialize(journalJson as any)).subscribe(result => (emitted = result));
@@ -65,9 +65,9 @@ describe("WiremockService journal", () => {
     expect(sent.bodyAsBase64).toBe("e30=");
     expect(sent.loggedDate).toBe(1700000000000);
     expect(sent.date).toBeUndefined();
-    request.flush({ nearMisses });
+    request.flush(`{"nearMisses":${nearMisses}}`);
 
-    expect(emitted).toEqual(nearMisses);
+    expect(JSON.stringify(emitted)).toBe(nearMisses);
   });
 
   it("asks the server only for matched requests logged after since", () => {

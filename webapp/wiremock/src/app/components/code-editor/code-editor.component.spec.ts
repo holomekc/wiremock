@@ -13,6 +13,7 @@ import { FakeMonaco } from "../../testing/fake-monaco";
 @Component({
   template: `<wm-code-editor
     #editor
+    [raw]="raw"
     [code]="code"
     [language]="language"
     [options]="options"
@@ -23,6 +24,7 @@ import { FakeMonaco } from "../../testing/fake-monaco";
 })
 class HostComponent {
   @ViewChild("editor") editor!: CodeEditorComponent;
+  raw = false;
   code: string | undefined = '{"a":1}';
   language = "json";
   options: CodeEditorOptions = { readOnly: false };
@@ -124,6 +126,91 @@ describe("CodeEditorComponent", () => {
     await update(h => (h.code = '{"b":2}'));
 
     expect(setValue).not.toHaveBeenCalled();
+  });
+
+  describe("text the editor cannot keep", () => {
+    const BOM = "\uFEFF";
+    const texts = {
+      "a byte order mark": BOM + "a\nb",
+      "\\r\\n": "a\r\nb\r\n",
+      "\\r": "a\rb",
+      "mixed line ends": "a\r\nb\nc\rd",
+      "one line": "a",
+    };
+    const last = () => host.changes[host.changes.length - 1];
+
+    const renderRaw = (code: string) =>
+      render(h => {
+        h.raw = true;
+        h.code = code;
+      });
+
+    for (const [name, text] of Object.entries(texts)) {
+      it(`is no edit when it is set: ${name}`, async () => {
+        await renderRaw(text);
+        await update(h => (h.code = "other"));
+        await update(h => (h.code = text));
+
+        expect(host.changes).toEqual([]);
+        expect(host.editor.getCode()).toBe(text);
+      });
+
+      it(`only changes where the user edits: ${name}`, async () => {
+        await renderRaw("other");
+        await update(h => (h.code = text));
+        const model = fake.editor.getModel();
+        const shown = model.value;
+
+        model.edit(shown.length, shown.length, "x");
+        expect(last()).toBe(text + "x");
+        model.edit(0, 1, "yy");
+        expect(last()).toBe(text.replace("a", "yy") + "x");
+        expect(host.editor.getCode()).toBe(last());
+
+        model.edit(0, model.value.length, shown);
+        expect(last()).withContext("undone").toBe(text);
+      });
+    }
+
+    it("removes exactly the line end the user removes", async () => {
+      await renderRaw(BOM + "a\r\nb\nc\r\nd");
+      const model = fake.editor.getModel();
+
+      model.edit(1, model.value.indexOf("b"), "");
+
+      expect(last()).toBe(BOM + "ab\nc\r\nd");
+    });
+
+    it("keeps the text when two line ends become one", async () => {
+      await renderRaw("a\rx\nb\r\nc");
+      const model = fake.editor.getModel();
+
+      model.edit(model.value.indexOf("x"), model.value.indexOf("x") + 1, "");
+      model.edit(model.value.length, model.value.length, "!");
+
+      expect(last().split(/\r\n|\r|\n/)).toEqual(["a", "", "b", "c!"]);
+    });
+
+    it("does not set it again on refresh", async () => {
+      await renderRaw(BOM + "a\r\nb\nc");
+      const setValue = spyOn(fake.editor, "setValue").and.callThrough();
+
+      host.editor.refresh();
+      fake.editor.getModel().edit(0, 0, "x");
+      host.editor.refresh();
+
+      expect(setValue).not.toHaveBeenCalled();
+    });
+
+    it("starts new lines with \\n on every system", async () => {
+      await renderRaw("a");
+      fake.editor.getModel().edit(1, 1, "\r\nb");
+      expect(last()).toBe("a\nb");
+
+      await update(h => (h.code = "c"));
+      fake.editor.getModel().edit(1, 1, "\nd");
+      expect(last()).toBe("c\nd");
+    });
   });
 
   it("refresh shows the current code again", async () => {

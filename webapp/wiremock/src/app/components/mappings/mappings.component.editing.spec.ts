@@ -572,6 +572,82 @@ describe("MappingsComponent editing", () => {
       expect(wiremock.disableProxy).toHaveBeenCalledOnceWith("a");
     });
 
+    describe("switched in the list without a refresh", () => {
+      const listSwitch = (id: string) => el(`li[id="${id}"] [role=switch]`);
+      const formSwitch = () => el("#wmProxySwitch").getAttribute("aria-checked");
+      const proxied = { response: { proxyBaseUrl: "http://p" } };
+
+      for (const view of ["tree", "list"]) {
+        it(`stays off when the open mapping is saved, ${view}`, async () => {
+          server = [raw("a", proxied)];
+          await create();
+          if (view === "list") {
+            await click("#wmShowFolders");
+          }
+
+          await click(listSwitch("a"));
+          expect(formSwitch()).toBe("false");
+          expect(saveBar()).toBeNull();
+
+          (wiremock.disableProxy as jasmine.Spy).calls.reset();
+          await type("#wmMappingName", "new");
+          await click(saveButton());
+          expect(saved().response.proxyBaseUrl).toBe("http://p");
+          expect(wiremock.disableProxy).toHaveBeenCalledOnceWith("a");
+          expect(formSwitch()).toBe("false");
+        });
+      }
+
+      it("keeps unsaved text", async () => {
+        server = [raw("a", proxied)];
+        await create();
+        await type("#wmMappingName", "mine");
+
+        await click(listSwitch("a"));
+
+        expect(name()).toBe("mine");
+        expect(formSwitch()).toBe("false");
+      });
+
+      it("is known when the mapping is opened later", async () => {
+        server = [raw("a"), raw("b", proxied)];
+        await create();
+
+        await click(listSwitch("b"));
+        await click(rows()[1]);
+
+        expect(name()).toBe("B");
+        expect(formSwitch()).toBe("false");
+      });
+
+      it("keeps the URL when it is switched on", async () => {
+        proxies = { b: "http://p" };
+        server = [raw("a"), raw("b")];
+        await create();
+
+        await click(listSwitch("b"));
+        await click(rows()[1]);
+        expect(formSwitch()).toBe("true");
+        await type("#wmMappingName", "new");
+        await click(saveButton());
+
+        expect(saved().response.proxyBaseUrl).toBe("http://p");
+        expect(wiremock.disableProxy).not.toHaveBeenCalled();
+      });
+
+      it("changes nothing when the server refuses it", async () => {
+        server = [raw("a", proxied)];
+        (wiremock.disableProxy as jasmine.Spy).and.returnValue(throwError(() => ({ status: 500 })));
+        await create();
+
+        await click(listSwitch("a"));
+
+        expect(formSwitch()).toBe("true");
+        expect(listSwitch("a").getAttribute("aria-checked")).toBe("true");
+        expect(shown[0].type).toBe(MessageType.ERROR);
+      });
+    });
+
     it("hides the own answer while it is on", async () => {
       server = [raw("a", { response: { status: 200, body: "x", proxyBaseUrl: "http://p", headers: { H: "1" } } })];
       await create();

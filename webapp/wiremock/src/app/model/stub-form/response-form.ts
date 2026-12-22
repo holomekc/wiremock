@@ -1,4 +1,5 @@
 import { MappingHelperService } from "../../components/mappings/mapping-helper.service";
+import { JsonNumber } from "../json-number";
 import { StubMapping } from "../wiremock/stub-mapping";
 import {
   addNamed,
@@ -34,7 +35,8 @@ export interface HeaderRow {
 
 const headerPath = (group: HeaderGroup): JsonPath => ["response", group];
 
-const isScalar = (value: unknown): boolean => ["string", "number", "boolean"].includes(typeof value);
+const isScalar = (value: unknown): boolean =>
+  ["string", "number", "boolean"].includes(typeof value) || value instanceof JsonNumber;
 
 const toHeaderRow = ([name, value]: [string, any], index: number): HeaderRow => {
   const values = Array.isArray(value) ? value : [value];

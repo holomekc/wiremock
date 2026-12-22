@@ -106,7 +106,7 @@ export class NearMissesComponent implements OnChanges, OnDestroy {
     return {
       stubId: stub.id || stub.uuid,
       title: stub.name || NearMissesComponent.describe(stub.request || {}),
-      distance: nearMiss.matchResult?.distance,
+      distance: Number(nearMiss.matchResult?.distance),
       differences: sections
         .filter(section => section.status !== "match")
         .map(section => NearMissesComponent.toDifference(section, request)),

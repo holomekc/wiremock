@@ -16,10 +16,9 @@ import {
 } from "@angular/core";
 import { Item } from "../../model/wiremock/item";
 import { flagsOf, ItemFlags, ItemSummary, summaryOf } from "../../model/wiremock/item-summary";
-import { Proxy } from "../../model/wiremock/proxy";
 import { RowCursor } from "../../ui/row-cursor";
 import { UtilService } from "../../services/util.service";
-import { WiremockService } from "../../services/wiremock.service";
+import { ProxySwitchService } from "../../services/proxy-switch.service";
 import { MessageService } from "../message/message.service";
 
 interface ListRow {
@@ -66,11 +65,9 @@ export class ListViewComponent implements OnChanges, AfterViewChecked {
   listChildren!: QueryList<ElementRef>;
 
   private readonly changeDetector = inject(ChangeDetectorRef);
+  private readonly proxySwitch = inject(ProxySwitchService);
 
-  constructor(
-    private wiremockService: WiremockService,
-    private messageService: MessageService
-  ) {}
+  constructor(private messageService: MessageService) {}
 
   selectActiveItem(item: Item, open = false) {
     if (open) {
@@ -169,15 +166,8 @@ export class ListViewComponent implements OnChanges, AfterViewChecked {
   }
 
   setProxy(item: Item, enabled: boolean) {
-    const id = item.getId();
-    const request = enabled ? this.wiremockService.enableProxy(id) : this.wiremockService.disableProxy(id);
-    request.subscribe({
-      next: () => {
-        if (item instanceof Proxy) {
-          item.setProxyEnabled(enabled);
-        }
-        this.changeDetector.markForCheck();
-      },
+    this.proxySwitch.switch(item, enabled).subscribe({
+      next: () => this.changeDetector.markForCheck(),
       error: err => UtilService.showErrorMessage(this.messageService, err),
     });
   }

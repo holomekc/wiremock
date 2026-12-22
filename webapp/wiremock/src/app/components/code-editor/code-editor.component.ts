@@ -24,6 +24,7 @@ import { MonacoLoaderService, MONACO_THEMES } from "../../services/monaco/monaco
 import { STUB_MAPPING_FILE_MATCH, StubMappingSchemaService } from "../../services/monaco/stub-mapping-schema.service";
 import { MonacoApi } from "../../services/monaco/monaco-api";
 import { CodeEditorOptions, editorOptions, toMonacoLanguage, toMonacoOptions } from "./code-editor-options";
+import { applyEdit, ShownText } from "./exact-text";
 
 /** JSON schema the editor content follows. Only for editors that show a stub mapping, never for bodies. */
 export type CodeEditorSchema = "stub-mapping";
@@ -52,6 +53,9 @@ export class CodeEditorComponent implements OnInit, OnChanges, AfterViewInit, On
   private editor?: editor.IStandaloneCodeEditor;
   private model?: editor.ITextModel;
   private destroyed = false;
+  /** What was set, and what it became by the edits of the user. */
+  private initial: ShownText = { text: "", shown: "" };
+  private current = this.initial;
 
   private ngUnsubscribe: Subject<boolean> = new Subject();
 
@@ -120,13 +124,13 @@ export class CodeEditorComponent implements OnInit, OnChanges, AfterViewInit, On
       model: this.model,
     });
     this.setTheme();
+    this.keepShown();
 
-    this.editor.onDidChangeModelContent(() => {
-      const value = this.editor?.getValue() ?? "";
-      this.zone.run(() => {
-        this._code = value;
-        this.valueChange.emit(value);
-      });
+    this.editor.onDidChangeModelContent(event => {
+      // only an edit of the user counts, not a text that is set
+      if (!event.isFlush && !event.isEolChange) {
+        this.zone.run(() => this.edited(event.changes));
+      }
     });
 
     if (this.schema === "stub-mapping") {
@@ -134,11 +138,38 @@ export class CodeEditorComponent implements OnInit, OnChanges, AfterViewInit, On
     }
   }
 
+  private edited(changes: readonly editor.IModelContentChange[]) {
+    const shown = this.editor?.getValue() ?? "";
+    const text = shown === this.initial.shown ? this.initial.text : applyEdit(this.current, shown, changes);
+    this.current = { text, shown };
+    this._code = text;
+    this.valueChange.emit(text);
+  }
+
   private setEditorValue() {
     const editor = this.editor;
-    if (editor && UtilService.isDefined(this._code) && editor.getValue() !== this._code) {
-      this.zone.runOutsideAngular(() => editor.setValue(this._code));
+    if (!editor || !UtilService.isDefined(this._code)) {
+      return;
     }
+    const shown = editor.getValue();
+    if (this._code === this.current.text && shown === this.current.shown) {
+      return;
+    }
+    this.zone.runOutsideAngular(() => {
+      if (shown !== this._code) {
+        editor.setValue(this._code);
+      }
+      this.keepShown();
+    });
+  }
+
+  private keepShown() {
+    const text = this._code ?? "";
+    if (this.api && !/[\r\n]/.test(text)) {
+      // new lines would get the line end of the operating system
+      this.model?.setEOL(this.api.monaco.editor.EndOfLineSequence.LF);
+    }
+    this.initial = this.current = { text, shown: this.editor?.getValue() ?? "" };
   }
 
   getCode(): string | undefined {

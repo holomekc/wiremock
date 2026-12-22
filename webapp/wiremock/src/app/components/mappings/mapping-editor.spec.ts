@@ -37,6 +37,35 @@ describe("MappingEditor", () => {
     expect(editor.dirty).toBeTrue();
   });
 
+  it("keeps the numbers as typed in both views", () => {
+    const editor = new MappingEditor({ response: { jsonBody: {} } });
+    editor.form.setBodyText('{"id":12345678901234567890}');
+
+    editor.setView("JSON");
+    expect(editor.json).toContain('"id": 12345678901234567890');
+
+    editor.setJson('{"response":{"jsonBody":{"id":9007199254740993,"n":1.0}}}');
+    editor.setView("Form");
+    expect(editor.form.body()!.text).toBe('{\n  "id": 9007199254740993,\n  "n": 1.0\n}');
+    expect(editor.dirty).toBeTrue();
+  });
+
+  it("shows numbers in place of texts", () => {
+    const editor = new MappingEditor({});
+    editor.setView("JSON");
+    editor.setJson(
+      `{"name":1.0,"request":{"url":1.0,"headers":{"A":1.0}},"response":{"status":200.0,"headers":{"B":1.0,"C":[1.0,2]}},
+        "serveEventListeners":[{"name":"webhook","parameters":{"url":1.0}}]}`
+    );
+
+    editor.setView("Form");
+
+    expect(editor.form.url()).toBe("1.0");
+    expect(editor.form.requestRows()[0].json).toBe("1.0");
+    expect(editor.form.headerRows("headers").map(row => row.values)).toEqual([["1.0"], ["1.0", "2"]]);
+    expect(editor.form.webhookRows()[0].value).toBe("1.0");
+  });
+
   it("keeps invalid JSON, blocks saving and stays in the view", () => {
     const editor = new MappingEditor(source());
     editor.setView("JSON");

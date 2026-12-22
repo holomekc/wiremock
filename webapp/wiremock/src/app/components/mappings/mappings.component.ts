@@ -40,6 +40,7 @@ import { ProxyConfig } from "../../model/wiremock/proxy-config";
 import { StubMapping } from "../../model/wiremock/stub-mapping";
 import { AutoRefreshService } from "../../services/auto-refresh.service";
 import { LoginService } from "../../services/login.service";
+import { ProxySwitched, ProxySwitchService } from "../../services/proxy-switch.service";
 import { UtilService } from "../../services/util.service";
 import { WebSocketService } from "../../services/web-socket.service";
 import { WiremockService } from "../../services/wiremock.service";
@@ -78,6 +79,7 @@ export class MappingsComponent implements OnInit, OnDestroy, UnsavedChanges {
 
   protected readonly actions = inject(MappingListActions);
   private readonly wiremockService = inject(WiremockService);
+  private readonly proxySwitch = inject(ProxySwitchService);
   private readonly webSocketService = inject(WebSocketService);
   private readonly messageService = inject(MessageService);
   private readonly autoRefreshService = inject(AutoRefreshService);
@@ -145,6 +147,8 @@ export class MappingsComponent implements OnInit, OnDestroy, UnsavedChanges {
         takeUntil(this.ngUnsubscribe)
       )
       .subscribe();
+
+    this.proxySwitch.switched$.pipe(takeUntil(this.ngUnsubscribe)).subscribe(change => this.onProxySwitched(change));
 
     this.refresh$.next(MappingChanges.full());
   }
@@ -247,6 +251,31 @@ export class MappingsComponent implements OnInit, OnDestroy, UnsavedChanges {
       put(response, "proxyBaseUrl", url);
     }
     return { source, proxyOn: false };
+  }
+
+  /** The list switched a proxy. The mapping itself stays the same object, so the list keeps its focus. */
+  private onProxySwitched({ id, on }: ProxySwitched): void {
+    const mapping = this.find(id);
+    if (!mapping) {
+      return;
+    }
+    const { source } = this.stateOf(mapping);
+    this.keepProxy(source, on);
+    mapping.deserialize(source as StubMapping, this.proxyConfig);
+    if (this.editor?.id === id) {
+      this.editor.proxySwitched(on);
+    }
+  }
+
+  /** Remembers what the server knows of the proxy of this mapping. */
+  private keepProxy(source: StubJson, on: boolean): void {
+    const id = source["id"] ?? source["uuid"];
+    const url = read(source, ["response", "proxyBaseUrl"]);
+    if (on || url === undefined) {
+      this.proxyConfig?.proxyConfig.delete(id);
+    } else {
+      this.proxyConfig?.proxyConfig.set(id, url);
+    }
   }
 
   protected get canSwitchProxy(): boolean {
@@ -411,17 +440,13 @@ export class MappingsComponent implements OnInit, OnDestroy, UnsavedChanges {
     if (!this.result) {
       return;
     }
-    const id = source["id"] ?? source["uuid"];
-    const url = read(source, ["response", "proxyBaseUrl"]);
-    if (proxyOn || url === undefined) {
-      this.proxyConfig?.proxyConfig.delete(id);
-    } else {
-      this.proxyConfig?.proxyConfig.set(id, url);
-    }
+    this.keepProxy(source, proxyOn);
     const mapping = new StubMapping().deserialize(source as StubMapping, this.proxyConfig);
     const mappings = this.result.mappings;
     this.result = this.result.withMappings(
-      this.find(id) ? mappings.map(current => (current.getId() === id ? mapping : current)) : [mapping, ...mappings]
+      this.find(mapping.getId())
+        ? mappings.map(current => (current.getId() === mapping.getId() ? mapping : current))
+        : [mapping, ...mappings]
     );
   }
 
