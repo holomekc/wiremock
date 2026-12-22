@@ -1,113 +1,51 @@
-@if ((rootNode?.children?.length || 0) > 0) {
-  <div #childrenContainer class="wmHolyGrailScroll wmListView">
-    <div class="wmListScrollWrapper">
-      <ul class="list-group wmListGroup">
-        @for (row of rows; track row.key) {
-          @let node = row.node;
-          <li
-            #listChildren
-            [id]="node.value.getId()"
-            class="list-group-item wmListItem"
-            [class.active]="node.value === activeItem"
-            [class.wmFolderContainer]="row.folder"
-            [ngClass]="row.depthClass"
-            (click)="selectActiveItem(node)">
-            @for (i of row.lines; track i) {
-              <div [ngClass]="['line', 'line-' + i]"></div>
-            }
-            @if (row.folder) {
-              <div class="chevron">
-                @if (node.collapsed) {
-                  <fa-icon icon="chevron-right"></fa-icon>
-                }
-                @if (!node.collapsed) {
-                  <fa-icon icon="chevron-down"></fa-icon>
-                }
-              </div>
-              <div class="wmFolder">
-                <fa-icon icon="folder"></fa-icon>
-              </div>
-            }
-            <div class="wmListItemTextContainer">
-              <div class="wmListItemTitle">{{ row.title }}</div>
-              <div class="wmListItemSubtitle">{{ row.subtitle }}</div>
-            </div>
-            @if (row.exportable) {
-              <button
-                type="button"
-                class="btn btn-sm btn-link wmFolderExport"
-                ngbTooltip="Export mappings of this folder"
-                [attr.aria-label]="'Export mappings of folder ' + row.title"
-                (click)="exportFolder(row, $event)">
-                <fa-icon icon="download"></fa-icon>
-              </button>
-            }
-            @if (node.value.isProxy()) {
-              <form class="wmProxyContainer">
-                <div class="btn-group wmProxyGroup" role="group" aria-label="proxy-btn-group">
-                  <input
-                    type="radio"
-                    class="btn-check"
-                    name="wmProxy"
-                    [id]="node.value.getId() + '-wmProxyEnable'"
-                    autocomplete="off"
-                    [checked]="node.value.isProxyEnabled()"
-                    wmWriteAction
-                    (click)="enableProxy(node.value)" />
-                  <label
-                    class="btn btn-outline-info wmProxyEnable"
-                    [for]="node.value.getId() + '-wmProxyEnable'"
-                    popoverTitle="Proxying"
-                    ngbPopover="Restore proxying and forward requests to specified url"
-                    triggers="mouseenter:mouseleave"
-                    placement="bottom-right"
-                    >I</label
-                  >
-                  <input
-                    type="radio"
-                    class="btn-check"
-                    name="wmProxy"
-                    [id]="node.value.getId() + '-wmProxyDisable'"
-                    autocomplete="off"
-                    [checked]="!node.value.isProxyEnabled()"
-                    wmWriteAction
-                    (click)="disableProxy(node.value)" />
-                  <label
-                    class="btn btn-outline-info wmProxyDisable"
-                    [for]="node.value.getId() + '-wmProxyDisable'"
-                    popoverTitle="Proxying"
-                    ngbPopover="Disable proxying and use mapping response"
-                    triggers="mouseenter:mouseleave"
-                    placement="bottom-right"
-                    >0</label
-                  >
-                </div>
-              </form>
-            }
-            <div class="wmIndicatorContainer">
-              @if (row.comment) {
-                <fa-icon
-                  icon="comment"
-                  class="wmCommentIndicator"
-                  [ngbTooltip]="row.comment"
-                  [attr.aria-label]="'Comment: ' + row.comment"></fa-icon>
+@if (rows.length > 0) {
+  <div #childrenContainer class="wmScroll">
+    <ul class="wmRows" role="tree" aria-label="Items">
+      @for (row of rows; track row.key; let index = $index) {
+        @let node = row.node;
+        <li
+          #listChildren
+          role="treeitem"
+          [id]="node.value.getId()"
+          class="wmListItem"
+          [class.active]="node.value === activeItem"
+          [class.wmFolderContainer]="row.folder"
+          [ngClass]="row.depthClass"
+          [style.--wm-level]="row.level"
+          [tabIndex]="cursor.key === row.key ? 0 : -1"
+          [attr.aria-level]="row.level + 1"
+          [attr.aria-expanded]="row.folder ? !node.collapsed : null"
+          [attr.aria-selected]="node.value === activeItem"
+          (focus)="cursor.key = row.key"
+          (keydown)="onKeydown($event, row, index)"
+          (click)="selectActiveItem(node)">
+          @if (row.folder) {
+            <fa-icon class="wmChevron" [icon]="node.collapsed ? 'chevron-right' : 'chevron-down'"></fa-icon>
+            <span class="wmListItemTitle">{{ row.title }}</span>
+            <span class="wmFolderEnd">
+              @if (row.exportable) {
+                <button
+                  type="button"
+                  class="btn btn-ghost wmFolderExport"
+                  title="Export"
+                  [attr.aria-label]="'Export mappings of folder ' + row.title"
+                  [tabIndex]="cursor.key === row.key ? 0 : -1"
+                  (click)="exportFolder(row, $event)">
+                  <fa-icon icon="download"></fa-icon>
+                </button>
               }
-              @if (node.value.isHighPrio()) {
-                <fa-icon icon="arrow-up" ngbTooltip="Higher priority"></fa-icon>
-              }
-              @if (node.value.isLowPrio()) {
-                <fa-icon icon="arrow-down" ngbTooltip="Lower priority"></fa-icon>
-              }
-              @if (node.value.hasFile()) {
-                <fa-icon icon="paperclip" ngbTooltip="File body"></fa-icon>
-              }
-              @if (node.value.isPersistent()) {
-                <fa-icon icon="save" ngbTooltip="Persistent"></fa-icon>
-              }
-            </div>
-          </li>
-        }
-      </ul>
-    </div>
+              <span class="wmFolderCount">{{ row.count }}</span>
+            </span>
+          } @else {
+            <wm-list-row
+              [summary]="row.summary!"
+              [flags]="row.flags!"
+              [proxy]="node.value.isProxy() ? node.value.isProxyEnabled() : undefined"
+              [focusable]="cursor.key === row.key"
+              (proxyChange)="setProxy(node.value, $event)"></wm-list-row>
+          }
+        </li>
+      }
+    </ul>
   </div>
 }

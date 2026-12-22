@@ -242,6 +242,11 @@ export class WiremockService {
     return this.defaultPipe(this.http.get<ProxyConfig>(WiremockService.getUrl("proxy")));
   }
 
+  /** Number of all unmatched requests in the journal. */
+  getUnmatchedCount(): Observable<number> {
+    return this.getUnmatched(1).pipe(map(result => result.meta?.total ?? result.requests.length));
+  }
+
   enableProxy(uuid: string): Observable<any> {
     return this.defaultPipe(this.http.put<any>(WiremockService.getUrl("proxy/" + uuid), null));
   }

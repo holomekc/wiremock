@@ -1,8 +1,12 @@
 import {
+  afterNextRender,
   Component,
   ContentChild,
+  effect,
+  ElementRef,
   EventEmitter,
-  HostBinding,
+  inject,
+  Injector,
   Input,
   OnChanges,
   OnDestroy,
@@ -10,6 +14,7 @@ import {
   Output,
   SimpleChanges,
   TemplateRef,
+  ViewChild,
   ChangeDetectionStrategy,
 } from "@angular/core";
 import { Item } from "../../model/wiremock/item";
@@ -20,6 +25,10 @@ import { debounceTime, takeUntil } from "rxjs/operators";
 import { ActivatedRoute, Params, Router } from "@angular/router";
 import { SearchService } from "../../services/search.service";
 import { Subject } from "rxjs/internal/Subject";
+import { PaneService } from "../../ui/pane.service";
+
+/** Step of the arrow keys on the grip in px. */
+const GRIP_STEP = 16;
 
 @Component({
   selector: "wm-layout",
@@ -27,18 +36,31 @@ import { Subject } from "rxjs/internal/Subject";
   styleUrls: ["./layout.component.scss"],
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
+  host: { "[class.wmListHidden]": "pane.listHidden()", "[class.wmDetailOpen]": "pane.detailOpen()" },
 })
 export class LayoutComponent implements OnInit, OnChanges, OnDestroy {
-  @HostBinding("class") classes = "wmHolyGrailBody";
+  protected readonly Pane = PaneService;
+  protected readonly pane = inject(PaneService);
+  private readonly injector = inject(Injector);
 
   private ngUnsubscribe: Subject<boolean> = new Subject();
 
   @ContentChild("content") content!: TemplateRef<{
     $implicit: Item | undefined;
   }>;
-  @ContentChild("actions") actions!: TemplateRef<{
+  /** Buttons next to the search. */
+  @ContentChild("listActions") listActions?: TemplateRef<unknown>;
+  /** Entries for the menu next to the search: button.dropdown-item. */
+  @ContentChild("listMenu") listMenu?: TemplateRef<unknown>;
+  /** A line below the search. */
+  @ContentChild("listFilter") listFilter?: TemplateRef<unknown>;
+  /** Shown in a head above the content. Without it the content needs its own <wm-detail-head>. */
+  @ContentChild("actions") actions?: TemplateRef<{
     $implicit: Item | undefined;
   }>;
+
+  @ViewChild("listPane") private listPane!: ElementRef<HTMLElement>;
+  @ViewChild("detailPane") private detailPane!: ElementRef<HTMLElement>;
 
   @Input()
   items?: Item[];
@@ -59,7 +81,10 @@ export class LayoutComponent implements OnInit, OnChanges, OnDestroy {
   @Output()
   activeItemChange: EventEmitter<Item> = new EventEmitter();
 
-  activeTab = 0;
+  /** Show the items in folders, if the page supports both views. */
+  folders = true;
+
+  private dragStart?: { x: number; width: number };
 
   search = new FormControl();
 
@@ -72,7 +97,72 @@ export class LayoutComponent implements OnInit, OnChanges, OnDestroy {
     private searchService: SearchService,
     private activatedRoute: ActivatedRoute,
     private router: Router
-  ) {}
+  ) {
+    let wasOpen = false;
+    effect(() => {
+      const open = this.pane.detailOpen();
+      if (wasOpen && !open && this.pane.isPhone()) {
+        this.focusAfterRender(() => this.listPane.nativeElement.querySelector("li[tabindex='0']"));
+      }
+      wasOpen = open;
+    });
+  }
+
+  protected showTree(): boolean {
+    // results of a search must not hide in closed folders
+    return this.supportsTreeView && (!this.supportsListView || (this.folders && !this.lastSearch));
+  }
+
+  /** Phone: shows the detail instead of the list. */
+  protected openDetail() {
+    this.pane.openDetail();
+    if (this.pane.isPhone()) {
+      this.focusAfterRender(() => this.detailPane.nativeElement);
+    }
+  }
+
+  private focusAfterRender(find: () => HTMLElement | null) {
+    afterNextRender(() => find()?.focus(), { injector: this.injector });
+  }
+
+  protected startDrag(event: PointerEvent) {
+    if (event.button === 0) {
+      (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+      this.dragStart = { x: event.clientX, width: this.pane.width() };
+    }
+  }
+
+  protected drag(event: PointerEvent) {
+    if (this.dragStart) {
+      this.pane.resize(this.dragStart.width + event.clientX - this.dragStart.x);
+    }
+  }
+
+  protected endDrag() {
+    if (this.dragStart) {
+      this.dragStart = undefined;
+      this.pane.saveWidth();
+    }
+  }
+
+  protected onGripKeydown(event: KeyboardEvent) {
+    const widths: Record<string, number> = {
+      ArrowLeft: this.pane.width() - GRIP_STEP,
+      ArrowRight: this.pane.width() + GRIP_STEP,
+      Home: PaneService.MIN_WIDTH,
+      End: PaneService.MAX_WIDTH,
+    };
+    const width = widths[event.key];
+    if (width !== undefined) {
+      event.preventDefault();
+      this.setWidth(width);
+    }
+  }
+
+  protected setWidth(width: number) {
+    this.pane.resize(width);
+    this.pane.saveWidth();
+  }
 
   ngOnInit() {
     this.search.valueChanges.pipe(takeUntil(this.ngUnsubscribe), debounceTime(200)).subscribe(next => {
@@ -84,8 +174,16 @@ export class LayoutComponent implements OnInit, OnChanges, OnDestroy {
       this.searchClearVisible = Boolean(next);
     });
 
+    let opened = false;
     this.activatedRoute.queryParams.pipe(takeUntil(this.ngUnsubscribe)).subscribe((params: Params) => {
       this.activeItemId = params["active"];
+      // A link to an item shows its detail. Later changes come from the selection of this component.
+      if (!this.activeItemId) {
+        this.pane.closeDetail();
+      } else if (!opened) {
+        this.pane.openDetail();
+      }
+      opened = true;
       if (this.items && this.items?.length > 0) {
         this.setActiveItemById(this.activeItemId, UtilService.isDefined(this.activeItemId));
       }

@@ -1,0 +1,74 @@
+@let s = summary();
+@let f = flags();
+@if (s.text !== undefined) {
+  <div class="wmListItemTitle wmClamp" [class.wmPlain]="!s.note" [title]="s.text">{{ s.text }}</div>
+  @if (s.note) {
+    <div class="wmRowLine">
+      <span class="wmListItemSubtitle wmRowNote">{{ s.note }}</span>
+    </div>
+  }
+} @else if (s.wrap) {
+  <div class="wmListItemTitle wmClamp wmPlain" [title]="s.url">
+    <wm-method [value]="s.method"></wm-method> {{ s.url }}
+  </div>
+} @else {
+  @if (s.name) {
+    <div class="wmListItemTitle wmClamp" [title]="s.name">{{ s.name }}</div>
+  }
+  <div class="wmRowLine">
+    <wm-method [value]="s.method"></wm-method>
+    <span class="wmPath" [title]="s.url"
+      ><span>{{ path()[0] }}</span
+      ><span>{{ path()[1] }}</span></span
+    >
+  </div>
+}
+@if (s.status || s.noMatch || s.time || hasFlags() || proxy() !== undefined || (s.text === undefined && s.note)) {
+  <div class="wmRowLine">
+    @if (s.noMatch) {
+      <span class="wmBad"><fa-icon icon="circle-xmark"></fa-icon> No match</span>
+    } @else if (s.status) {
+      <span class="wmStatus" [class.wmGood]="s.ok === true" [class.wmBad]="s.ok === false">{{ s.status }}</span>
+    }
+    @if (s.text === undefined && s.note) {
+      <span class="wmRowNote" [title]="s.note">{{ s.note }}</span>
+    }
+    <span class="wmFlags">
+      @if (f.priority) {
+        <fa-icon
+          [icon]="f.priority === 'high' ? 'arrow-up' : 'arrow-down'"
+          [title]="f.priority === 'high' ? 'High priority' : 'Low priority'"
+          [attr.aria-label]="f.priority === 'high' ? 'High priority' : 'Low priority'"></fa-icon>
+      }
+      @if (f.comment) {
+        <fa-icon
+          icon="comment"
+          class="wmCommentIndicator"
+          [title]="f.comment"
+          [attr.aria-label]="'Comment: ' + f.comment"></fa-icon>
+      }
+      @if (f.file) {
+        <fa-icon icon="paperclip" title="Body file" aria-label="Body file"></fa-icon>
+      }
+      @if (f.persistent) {
+        <fa-icon icon="save" title="Kept after restart" aria-label="Kept after restart"></fa-icon>
+      }
+    </span>
+    @if (proxy() !== undefined) {
+      <span class="wmProxySwitch">
+        Proxy
+        <button
+          wmSwitch
+          wmWriteAction
+          aria-label="Proxy"
+          [tabIndex]="focusable() ? 0 : -1"
+          [checked]="proxy() === true"
+          (checkedChange)="proxyChange.emit($event)"
+          (click)="$event.stopPropagation()"></button>
+      </span>
+    }
+    @if (s.time) {
+      <span>{{ s.time }}</span>
+    }
+  </div>
+}

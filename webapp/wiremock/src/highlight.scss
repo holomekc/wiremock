@@ -3,19 +3,22 @@ pre code.hljs {
 }
 
 .hljs {
-  background-color: #f8f9fa !important;
+  background-color: var(--wm-code) !important;
+  color: var(--wm-ink) !important;
 }
 
-.hljs-attr {
-  color: #116329 !important;
+.hljs-attr,
+.hljs-attribute,
+.hljs-name {
+  color: var(--wm-key) !important;
 }
 
-@include color-mode(dark) {
-  .hljs {
-    background-color: #1a1d20 !important;
-  }
+.hljs-string {
+  color: var(--wm-string) !important;
+}
 
-  .hljs-attr {
-    color: #7ee787 !important;
-  }
+.hljs-number,
+.hljs-literal,
+.hljs-literal .hljs-keyword {
+  color: var(--wm-number) !important;
 }

@@ -23,6 +23,18 @@ describe("WiremockService journal", () => {
     http.verify();
   });
 
+  it("counts the unmatched requests without loading them", () => {
+    let count: number | undefined;
+
+    service.getUnmatchedCount().subscribe(result => (count = result));
+
+    const request = http.expectOne(r => r.url === environment.url + "requests");
+    expect(request.request.params.get("unmatched")).toBe("true");
+    expect(request.request.params.get("limit")).toBe("1");
+    request.flush({ requests: [], meta: { total: 42 }, requestJournalDisabled: false });
+    expect(count).toBe(42);
+  });
+
   it("asks the server for the near misses of a logged request", () => {
     const journalJson = {
       id: "r1",

@@ -1,86 +1,38 @@
-@if (filteredItems?.length || 0 > 0) {
+@if (rows.length > 0) {
+  <div #childrenContainer class="wmScroll">
+    <ul class="wmRows" role="listbox" aria-label="Items">
+      @for (row of rows; track row.item; let index = $index) {
+        @let item = row.item;
+        <li
+          #listChildren
+          role="option"
+          [id]="item.getId()"
+          class="wmListItem"
+          [class.active]="item === activeItem"
+          [tabIndex]="cursor.key === item.getId() ? 0 : -1"
+          [attr.aria-selected]="item === activeItem"
+          (focus)="cursor.key = item.getId()"
+          (keydown)="onKeydown($event, item)"
+          (click)="selectActiveItem(item, true)">
+          <wm-list-row
+            [summary]="row.summary"
+            [flags]="row.flags"
+            [proxy]="item.isProxy() ? item.isProxyEnabled() : undefined"
+            [focusable]="cursor.key === item.getId()"
+            (proxyChange)="setProxy(item, $event)"></wm-list-row>
+        </li>
+      }
+    </ul>
+  </div>
+}
+@if ((items?.length || 0) > pageSize) {
   <ngb-pagination
+    class="wmPages"
+    size="sm"
     [collectionSize]="items?.length || 0"
     [pageSize]="pageSize"
-    [size]="'sm'"
+    [maxSize]="3"
+    [rotate]="true"
     [page]="page"
     (pageChange)="onPageChange($event)"></ngb-pagination>
-}
-@if (filteredItems?.length || 0 > 0) {
-  <div #childrenContainer class="wmHolyGrailScroll wmListView">
-    <div class="wmListScrollWrapper">
-      <ul class="list-group wmListGroup">
-        @for (item of filteredItems; track item) {
-          <li
-            #listChildren
-            [id]="item.getId()"
-            class="list-group-item wmListItem"
-            [class.active]="item === activeItem"
-            (click)="selectActiveItem(item)">
-            <div class="wmListItemTextContainer">
-              <div class="wmListItemTitle">{{ item.getTitle() }}</div>
-              <div class="wmListItemSubtitle">{{ item.getSubtitle() }}</div>
-            </div>
-            @if (item.isProxy()) {
-              <form class="wmProxyContainer">
-                <div class="btn-group wmProxyGroup" role="group">
-                  <input
-                    type="radio"
-                    class="btn-check"
-                    name="wmProxy"
-                    [id]="item.getId() + '-wmProxyEnable'"
-                    autocomplete="off"
-                    [checked]="item.isProxyEnabled()"
-                    wmWriteAction
-                    (click)="enableProxy(item)" />
-                  <label
-                    class="btn btn-outline-info wmProxyEnable"
-                    [for]="item.getId() + '-wmProxyEnable'"
-                    popoverTitle="Proxying"
-                    ngbPopover="Restore proxying and forward requests to specified url"
-                    triggers="mouseenter:mouseleave"
-                    placement="bottom-right"
-                    >I</label
-                  >
-                  <input
-                    type="radio"
-                    class="btn-check"
-                    name="wmProxy"
-                    [id]="item.getId() + '-wmProxyDisable'"
-                    autocomplete="off"
-                    [checked]="!item.isProxyEnabled()"
-                    wmWriteAction
-                    (click)="disableProxy(item)" />
-                  <label
-                    class="btn btn-outline-info wmProxyDisable"
-                    [for]="item.getId() + '-wmProxyDisable'"
-                    popoverTitle="Proxying"
-                    ngbPopover="Disable proxying and use mapping response"
-                    triggers="mouseenter:mouseleave"
-                    placement="bottom-right"
-                    >0</label
-                  >
-                </div>
-              </form>
-            }
-            <div class="wmIndicatorContainer">
-              @if (commentOf(item); as comment) {
-                <fa-icon
-                  icon="comment"
-                  class="wmCommentIndicator"
-                  [ngbTooltip]="comment"
-                  [attr.aria-label]="'Comment: ' + comment"></fa-icon>
-              }
-              @if (item.hasFile()) {
-                <fa-icon icon="paperclip" ngbTooltip="File body"></fa-icon>
-              }
-              @if (item.isPersistent()) {
-                <fa-icon icon="save" ngbTooltip="Persistent"></fa-icon>
-              }
-            </div>
-          </li>
-        }
-      </ul>
-    </div>
-  </div>
 }

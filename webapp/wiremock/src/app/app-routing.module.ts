@@ -27,6 +27,12 @@ const routes: Routes = [
         path: "mappings",
         component: MappingsComponent,
       },
+      // Will become one page for matched and unmatched requests
+      {
+        path: "requests",
+        redirectTo: "matched",
+        pathMatch: "full",
+      },
       {
         path: "matched",
         component: MatchedComponent,

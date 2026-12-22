@@ -10,7 +10,15 @@ export type Theme = "light" | "dark" | "auto";
 export class ThemeService {
   changes$ = new BehaviorSubject<Theme>("auto");
 
-  constructor(private hljsLoader: HighlightLoader) {}
+  private readonly systemDark = window.matchMedia("(prefers-color-scheme: dark)");
+
+  constructor(private hljsLoader: HighlightLoader) {
+    this.systemDark.addEventListener("change", () => {
+      if (this.getStoredTheme() === "auto") {
+        this.apply("auto");
+      }
+    });
+  }
 
   private getStoredTheme(): Theme {
     const theme = localStorage.getItem("theme");
@@ -27,9 +35,12 @@ export class ThemeService {
     } else {
       localStorage.removeItem("theme");
     }
-    this.changes$.next(theme);
+  }
 
+  private apply(theme: Theme) {
     const actualTheme = this.getPreferredResolvedTheme();
+    document.documentElement.setAttribute("data-bs-theme", actualTheme);
+    this.changes$.next(theme);
 
     if (actualTheme === "dark") {
       this.hljsLoader.setTheme("assets/highlightjs/styles/github-dark.css");
@@ -38,37 +49,18 @@ export class ThemeService {
     }
   }
 
-  public getPreferredResolvedTheme() {
-    const storedTheme = this.getStoredTheme();
-    if (storedTheme) {
-      if (storedTheme === "auto") {
-        if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
-          return "dark";
-        } else {
-          return "light";
-        }
-      }
-      return storedTheme;
-    }
-
-    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  /** The theme that is really used, never auto. */
+  public getPreferredResolvedTheme(): "light" | "dark" {
+    const theme = this.getStoredTheme();
+    return theme === "auto" ? (this.systemDark.matches ? "dark" : "light") : theme;
   }
 
-  public getPreferredTheme() {
-    const storedTheme = this.getStoredTheme();
-    if (storedTheme) {
-      return storedTheme;
-    }
-
-    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  public getPreferredTheme(): Theme {
+    return this.getStoredTheme();
   }
 
   public setTheme(theme: Theme) {
-    if (theme === "auto" && window.matchMedia("(prefers-color-scheme: dark)").matches) {
-      document.documentElement.setAttribute("data-bs-theme", "dark");
-    } else {
-      document.documentElement.setAttribute("data-bs-theme", theme as string);
-    }
     this.setStoredTheme(theme);
+    this.apply(theme);
   }
 }

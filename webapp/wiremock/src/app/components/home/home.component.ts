@@ -1,4 +1,4 @@
-import { Component, HostBinding, OnDestroy, OnInit, ChangeDetectionStrategy } from "@angular/core";
+import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from "@angular/core";
 import { Router } from "@angular/router";
 import { WiremockService } from "../../services/wiremock.service";
 import { UtilService } from "../../services/util.service";
@@ -11,10 +11,14 @@ import { SearchService } from "../../services/search.service";
 import { RecordingStatus } from "../../model/wiremock/recording-status";
 import { Subject } from "rxjs/internal/Subject";
 import { WebSocketService } from "../../services/web-socket.service";
-import { debounceTime, switchMap, takeUntil } from "rxjs/operators";
+import { auditTime, catchError, debounceTime, filter, switchMap, takeUntil } from "rxjs/operators";
+import { EMPTY, merge } from "rxjs";
 import { AutoRefreshService } from "../../services/auto-refresh.service";
 import { Theme, ThemeService } from "../../services/theme.service";
 import { AuthState, LoginService } from "../../services/login.service";
+import { SegOption } from "../../ui/seg.component";
+
+const NAV_COLLAPSED_KEY = "wm.nav.collapsed";
 
 @Component({
   selector: "wm-home",
@@ -24,13 +28,12 @@ import { AuthState, LoginService } from "../../services/login.service";
   standalone: false,
 })
 export class HomeComponent implements OnInit, OnDestroy {
-  @HostBinding("class") classes = "wmHolyGrailBody column";
-
-  protected readonly window = window;
-
   private ngUnsubscribe: Subject<boolean> = new Subject();
 
-  isCollapsed = true;
+  navCollapsed = localStorage.getItem(NAV_COLLAPSED_KEY) !== "false";
+
+  /** Requests in the journal that matched no mapping. */
+  unmatchedCount = 0;
 
   currentRecordingStatus?: RecordingStatus;
   version?: string;
@@ -41,6 +44,11 @@ export class HomeComponent implements OnInit, OnDestroy {
   autoRefreshEnabled = true;
 
   theme: Theme = "auto";
+  readonly themes: SegOption<Theme>[] = [
+    { value: "auto", label: "Auto" },
+    { value: "light", label: "Light" },
+    { value: "dark", label: "Dark" },
+  ];
 
   canLogout = false;
 
@@ -70,7 +78,6 @@ export class HomeComponent implements OnInit, OnDestroy {
         this.loadRecordingStatus();
       });
 
-    this.themeService.setTheme(this.themeService.getPreferredTheme());
     this.theme = this.themeService.getPreferredTheme();
 
     this.loginService.state$.pipe(takeUntil(this.ngUnsubscribe)).subscribe(state => {
@@ -85,6 +92,25 @@ export class HomeComponent implements OnInit, OnDestroy {
     });
 
     this.loadOnInit();
+    this.watchUnmatched();
+  }
+
+  private watchUnmatched() {
+    merge(
+      this.autoRefreshService.autoRefresh$,
+      this.loginService.login$,
+      // under load every request sends an event
+      this.webSocketService.observe("unmatched").pipe(auditTime(1000))
+    )
+      .pipe(
+        filter(() => this.autoRefreshEnabled),
+        // only a hint, so an error needs no message
+        switchMap(() => this.wiremockService.getUnmatchedCount().pipe(catchError(() => EMPTY))),
+        takeUntil(this.ngUnsubscribe)
+      )
+      .subscribe(count => {
+        this.unmatchedCount = count;
+      });
   }
 
   private loadOnInit() {
@@ -106,14 +132,20 @@ export class HomeComponent implements OnInit, OnDestroy {
   private loadVersion() {
     this.wiremockService.getVersion().subscribe({
       next: version => {
-        this.version = `Version: ${version.version}`;
-        this.guiVersion = `GUI Version: ${version.guiVersion}`;
+        this.version = version.version;
+        this.guiVersion = version.guiVersion;
       },
     });
   }
 
-  isActive(url: string): boolean {
-    return this.router.isActive(url, false);
+  /** Matched and unmatched requests share one entry. */
+  isRequestsActive(): boolean {
+    return /^\/(requests|matched|unmatched)\b/.test(this.router.url);
+  }
+
+  toggleNavigation() {
+    this.navCollapsed = !this.navCollapsed;
+    localStorage.setItem(NAV_COLLAPSED_KEY, String(this.navCollapsed));
   }
 
   resetAll() {

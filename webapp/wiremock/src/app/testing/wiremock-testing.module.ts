@@ -46,6 +46,7 @@ import { NearMissesComponent } from "../components/near-misses/near-misses.compo
 import { JournalFilterComponent } from "../components/journal-filter/journal-filter.component";
 import { WebSocketService } from "../services/web-socket.service";
 import { WiremockService } from "../services/wiremock.service";
+import { UI } from "../ui";
 import { WriteActionDirective } from "../directives/write-action.directive";
 
 // Same declarations as AppModule, so a component under test finds its child components,
@@ -97,6 +98,7 @@ const MODULES = [
   FontAwesomeModule,
   HighlightModule,
   WriteActionDirective,
+  ...UI,
 ];
 
 /**

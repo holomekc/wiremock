@@ -1,61 +1,203 @@
 @import "../../../variables";
 
-#wmLogo {
-  height: 20px;
-  margin-right: 10px;
+:host {
+  display: flex;
+  flex: 1;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
 }
 
-#wmSettings,
-#wmThemeSwitcher {
-  cursor: pointer;
+main {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
 }
 
-#wmSettingsButton {
-  padding-top: $nav-link-padding-y;
-  padding-bottom: $nav-link-padding-y;
+.wmNav {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+  width: 176px;
+  padding: 6px;
+  background: var(--wm-nav);
+  color: var(--wm-nav-ink);
+}
+
+.wmNavItem {
+  position: relative;
   display: flex;
   align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 11px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  text-align: left;
+  text-decoration: none;
+
+  &:hover {
+    color: #fff;
+  }
+
+  &:focus-visible {
+    outline-color: #ff9150;
+  }
+
+  &.wmOn {
+    background: var(--wm-nav-on);
+    color: #fff;
+  }
+
+  fa-icon {
+    flex: none;
+    width: 16px;
+    text-align: center;
+  }
+
+  // arrow of the dropdown
+  &::after {
+    display: none;
+  }
 }
 
-nav {
-  padding: 0 1rem !important;
-}
-
-#wmNavigation {
+.wmNavGap {
   flex: 1;
 }
 
+.wmDot {
+  min-width: 16px;
+  margin-left: auto;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: #c92a21;
+  color: #fff;
+  font-size: 10px;
+  line-height: 16px;
+  text-align: center;
+}
+
+.wmCollapsed {
+  width: 50px;
+
+  .wmNavText {
+    display: none;
+  }
+
+  .wmDot {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+  }
+}
+
 #wmRecordingIndicator {
-  padding: $nav-link-padding-y $nav-link-padding-x;
-  display: flex;
-  align-items: center;
+  color: #ff8d85;
+}
 
-  fa-icon {
-    margin-right: 0.25rem;
+#wmSettingsMenu {
+  max-height: calc(100vh - 80px);
+  overflow: auto;
+}
+
+#wmThemeSwitcher {
+  display: block;
+  padding: 3px 5px;
+}
+
+#wmCurrentUser {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  max-width: 240px;
+  margin: 0;
+  color: var(--wm-ink);
+  overflow-wrap: anywhere;
+
+  span {
+    color: var(--wm-mute);
+    font-weight: 400;
   }
 }
 
-.navbar-brand {
-  display: flex;
-  align-items: center;
+.wmVersion {
+  display: grid;
+  padding: 4px 10px;
+  color: var(--wm-mute);
+  font-size: 12px;
+  text-decoration: none;
+
+  &:hover {
+    color: var(--wm-ink);
+  }
 }
 
-#wmThemeSwitcherButton {
-  margin-right: 1rem;
-  padding-top: $nav-link-padding-y;
-  padding-bottom: $nav-link-padding-y;
-}
-
-#wmThemeSwitcherMenu {
-  button {
-    display: flex;
-    align-items: center;
+// Phone: the navigation is a bar at the bottom
+@include phone {
+  :host {
+    flex-direction: column-reverse;
   }
 
-  fa-icon {
+  .wmNav {
+    flex-direction: row;
+    gap: 0;
+    width: 100%;
+    height: 56px;
+    padding: 0;
+  }
+
+  .wmNavGap,
+  #wmToggleNavigation {
+    display: none;
+  }
+
+  .wmNavItem {
+    flex: 1 1 0;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-width: 0;
+    height: 56px;
+    padding: 0 2px;
+    border-radius: 0;
+
+    &.wmOn {
+      background: none;
+      color: #ff9150;
+    }
+
+    &:focus-visible {
+      outline-offset: -2px;
+    }
+
+    fa-icon {
+      width: auto;
+      font-size: 17px;
+    }
+  }
+
+  .wmNavMenu {
     display: flex;
-    align-items: center;
-    width: 21px;
-    height: 21px;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .wmNav .wmNavText {
+    display: block;
+    font-size: 11px;
+  }
+
+  .wmNav .wmDot {
+    position: absolute;
+    top: 5px;
+    right: auto;
+    left: calc(50% + 6px);
   }
 }

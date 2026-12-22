@@ -1,4 +1,10 @@
 <wm-layout #layout [items]="filteredRequests">
+  <ng-template #listFilter>
+    <nav class="wmSeg" aria-label="Requests">
+      <a routerLink="/matched" routerLinkActive="wmOn" ariaCurrentWhenActive="page">Matched</a>
+      <a routerLink="/unmatched" routerLinkActive="wmOn" ariaCurrentWhenActive="page">No match</a>
+    </nav>
+  </ng-template>
   <ng-template #actions let-activeItem>
     <div class="btn-group" role="group">
       <div ngbDropdown class="btn-group" role="group" placement="bottom-left">

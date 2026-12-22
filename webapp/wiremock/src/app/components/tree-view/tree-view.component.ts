@@ -1,9 +1,10 @@
 import {
   AfterViewChecked,
+  ChangeDetectorRef,
   Component,
   ElementRef,
   EventEmitter,
-  HostBinding,
+  inject,
   Input,
   OnChanges,
   Output,
@@ -22,6 +23,9 @@ import { Root } from "../../model/tree/root";
 import { TreeNode } from "../../model/tree/tree-node";
 import { Folder } from "../../model/tree/folder";
 import { TreeHelper } from "./tree-helper";
+import { Proxy } from "../../model/wiremock/proxy";
+import { flagsOf, ItemFlags, ItemSummary, summaryOf } from "../../model/wiremock/item-summary";
+import { RowCursor } from "../../ui/row-cursor";
 import { StubMapping } from "../../model/wiremock/stub-mapping";
 
 /** A visible line of the tree with everything the template needs, computed once per node. */
@@ -29,16 +33,18 @@ export interface TreeRow {
   node: TreeNode;
   /** Stable across reloads, so Angular keeps the DOM of unchanged rows. */
   key: string;
+  /** Name of a folder. Folders that only contain one folder share a row: "com/example". */
   title: string;
-  subtitle: string;
-  /** First line of the comment, if the item has one. */
-  comment?: string;
   /** Has children, so it is shown as an expandable folder. */
   folder: boolean;
   /** Folder of mappings: can be exported. */
   exportable: boolean;
+  /** Items in the folder and its sub folders. */
+  count: number;
+  summary?: ItemSummary;
+  flags?: ItemFlags;
+  level: number;
   depthClass: string;
-  lines: number[];
 }
 
 @Component({
@@ -49,8 +55,6 @@ export interface TreeRow {
   standalone: false,
 })
 export class TreeViewComponent implements OnChanges, AfterViewChecked {
-  @HostBinding("class") classes = "wmHolyGrailBody column";
-
   @Input()
   items?: Item[];
 
@@ -61,6 +65,12 @@ export class TreeViewComponent implements OnChanges, AfterViewChecked {
   @Output()
   activeItemChange: EventEmitter<Item> = new EventEmitter();
 
+  /** The user chose an item, also if it is the active one already. */
+  @Output()
+  itemOpen: EventEmitter<Item> = new EventEmitter();
+
+  readonly cursor = new RowCursor();
+
   rootNode?: TreeNode;
   private rootItem: Item;
 
@@ -68,6 +78,7 @@ export class TreeViewComponent implements OnChanges, AfterViewChecked {
   /** Nodes that are not inside a collapsed folder, in display order. */
   rows: TreeRow[] = [];
   private rowsByNode = new WeakMap<TreeNode, TreeRow>();
+  private counts = new Map<TreeNode, number>();
   private previousTree?: Tree;
 
   @ViewChild("childrenContainer")
@@ -75,6 +86,8 @@ export class TreeViewComponent implements OnChanges, AfterViewChecked {
 
   @ViewChildren("listChildren")
   listChildren!: QueryList<ElementRef>;
+
+  private readonly changeDetector = inject(ChangeDetectorRef);
 
   constructor(
     private wiremockService: WiremockService,
@@ -85,16 +98,78 @@ export class TreeViewComponent implements OnChanges, AfterViewChecked {
 
   selectActiveItem(node: TreeNode) {
     if (node.value instanceof Folder) {
-      node.collapsed = !node.collapsed;
-      this.updateRows();
+      this.setCollapsed(node, !node.collapsed);
       return;
     }
 
+    this.itemOpen.emit(node.value);
     if (this.activeItem === node.value) {
       return;
     }
     this.activeItem = node.value;
     this.activeItemChange.emit(this.activeItem);
+  }
+
+  /** Closes or opens the folder and the folders that share its row. They stay open if they get rows of their own. */
+  private setCollapsed(node: TreeNode, collapsed: boolean) {
+    node.collapsed = collapsed;
+    for (let parent = node.parent; parent && TreeViewComponent.onlyFolderIn(parent); parent = parent.parent) {
+      if (parent !== this.rootNode) {
+        parent.collapsed = collapsed;
+      }
+    }
+    this.updateRows();
+  }
+
+  onKeydown(event: KeyboardEvent, row: TreeRow, index: number) {
+    // not for the buttons in the row
+    if (event.target !== event.currentTarget || event.ctrlKey || event.metaKey || event.altKey) {
+      return;
+    }
+    const target = this.targetOf(event.key, row, index);
+    if (target === undefined) {
+      return;
+    }
+    event.preventDefault();
+    this.cursor.key = this.rows[target].key;
+    this.listChildren.get(target)?.nativeElement.focus();
+  }
+
+  /** Index of the row that gets the focus. Undefined if the key means nothing here. */
+  private targetOf(key: string, row: TreeRow, index: number): number | undefined {
+    const node = row.node;
+    switch (key) {
+      case "Enter":
+      case " ":
+        this.selectActiveItem(node);
+        return index;
+      case "ArrowRight":
+        if (row.folder && node.collapsed) {
+          this.setCollapsed(node, false);
+          return index;
+        }
+        return row.folder ? index + 1 : index;
+      case "ArrowLeft":
+        if (row.folder && !node.collapsed) {
+          this.setCollapsed(node, true);
+          return index;
+        }
+        return this.parentIndex(index);
+      default:
+        return this.cursor.move(
+          this.rows.map(r => r.key),
+          key
+        );
+    }
+  }
+
+  private parentIndex(index: number): number {
+    for (let i = index - 1; i >= 0; i--) {
+      if (this.rows[i].level < this.rows[index].level) {
+        return i;
+      }
+    }
+    return index;
   }
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -119,33 +194,87 @@ export class TreeViewComponent implements OnChanges, AfterViewChecked {
 
       // We actually set a list of tree items to render top-down. Everything is Angular and CSS magic.
       this.treeItems = TreeHelper.sortTreeFoldersFirstAndMapToList(this.previousTree);
+      this.counts = TreeViewComponent.countItems(this.treeItems);
       this.updateRows();
       this.activeItemChanged = true;
+    }
+    if (changes["activeItem"] && this.activeItem) {
+      this.cursor.key = TreeViewComponent.keyOf(this.activeItem);
+      this.syncCursor();
     }
   }
 
   private updateRows() {
-    this.rows = this.treeItems.filter(node => node !== this.rootNode && !node.isHidden()).map(node => this.toRow(node));
+    const rows: TreeRow[] = [];
+    const visit = (parent: TreeNode, level: number) => {
+      for (const child of parent.children) {
+        const names = [child.value];
+        let node = child;
+        while (TreeViewComponent.onlyFolderIn(node)) {
+          node = node.children[0];
+          names.push(node.value);
+        }
+        rows.push(this.toRow(node, names, level));
+        if (!node.collapsed) {
+          visit(node, level + 1);
+        }
+      }
+    };
+    if (this.rootNode) {
+      visit(this.rootNode, 0);
+    }
+    this.rows = rows;
+    this.syncCursor();
   }
 
-  private toRow(node: TreeNode): TreeRow {
+  private syncCursor() {
+    this.cursor.sync(
+      this.rows.map(row => row.key),
+      this.activeItem && TreeViewComponent.keyOf(this.activeItem)
+    );
+  }
+
+  private toRow(node: TreeNode, names: Item[], level: number): TreeRow {
     let row = this.rowsByNode.get(node);
     if (!row) {
+      const folder = !node.isLeaf();
       row = {
         node,
-        // prefix, because a folder path could equal a mapping id
-        key: (node.value instanceof Folder ? "folder:" : "item:") + node.value.getId(),
-        title: node.value.getTitle(),
-        subtitle: node.value.getSubtitle(),
-        comment: UtilService.firstLine(node.value.getComment?.()),
-        folder: !node.isLeaf(),
-        exportable: !node.isLeaf() && TreeViewComponent.firstLeaf(node).value instanceof StubMapping,
-        depthClass: "depth-" + node.depth,
-        lines: Array.from({ length: node.depth }, (_, i) => i),
+        key: TreeViewComponent.keyOf(node.value),
+        title: folder ? names.map(name => name.getTitle()).join("/") : "",
+        folder,
+        exportable: folder && TreeViewComponent.firstLeaf(node).value instanceof StubMapping,
+        count: this.counts.get(node) ?? 0,
+        summary: folder ? undefined : summaryOf(node.value),
+        flags: folder ? undefined : flagsOf(node.value),
+        level,
+        depthClass: "depth-" + level,
       };
       this.rowsByNode.set(node, row);
     }
     return row;
+  }
+
+  private static keyOf(item: Item): string {
+    // prefix, because a folder path could equal a mapping id
+    return (item instanceof Folder ? "folder:" : "item:") + item.getId();
+  }
+
+  private static onlyFolderIn(node: TreeNode): boolean {
+    return node.children.length === 1 && node.children[0].value instanceof Folder;
+  }
+
+  /** Items below each node. The nodes are in display order, so from the end every child comes before its parent. */
+  private static countItems(nodes: TreeNode[]): Map<TreeNode, number> {
+    const counts = new Map<TreeNode, number>();
+    for (let i = nodes.length - 1; i >= 0; i--) {
+      const node = nodes[i];
+      const count = node.value instanceof Folder ? (counts.get(node) ?? 0) : 1;
+      if (node.parent) {
+        counts.set(node.parent, (counts.get(node.parent) ?? 0) + count);
+      }
+    }
+    return counts;
   }
 
   /** Downloads the mappings of the folder and its sub folders. */
@@ -189,25 +318,17 @@ export class TreeViewComponent implements OnChanges, AfterViewChecked {
     }
   }
 
-  enableProxy(item: Item) {
-    this.wiremockService.enableProxy(item.getId()).subscribe(
-      () => {
-        // do nothing
+  setProxy(item: Item, enabled: boolean) {
+    const id = item.getId();
+    const request = enabled ? this.wiremockService.enableProxy(id) : this.wiremockService.disableProxy(id);
+    request.subscribe({
+      next: () => {
+        if (item instanceof Proxy) {
+          item.setProxyEnabled(enabled);
+        }
+        this.changeDetector.markForCheck();
       },
-      err => {
-        UtilService.showErrorMessage(this.messageService, err);
-      }
-    );
-  }
-
-  disableProxy(item: Item) {
-    this.wiremockService.disableProxy(item.getId()).subscribe(
-      () => {
-        // do nothing
-      },
-      err => {
-        UtilService.showErrorMessage(this.messageService, err);
-      }
-    );
+      error: err => UtilService.showErrorMessage(this.messageService, err),
+    });
   }
 }

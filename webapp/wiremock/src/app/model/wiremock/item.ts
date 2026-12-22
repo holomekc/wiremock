@@ -1,7 +1,12 @@
+import { ItemSummary } from "./item-summary";
+
 export interface Item {
   getTitle(): string;
 
   getSubtitle(): string;
+
+  /** Parts of the item for its row in a list. Without it the row shows title and subtitle. */
+  getSummary?(): ItemSummary;
 
   getId(): string;
 

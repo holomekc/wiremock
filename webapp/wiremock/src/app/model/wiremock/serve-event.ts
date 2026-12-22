@@ -5,6 +5,7 @@ import { LoggedRequest } from "./logged-request";
 import { LoggedResponse } from "./logged-response";
 import { UtilService } from "../../services/util.service";
 import { Proxy } from "./proxy";
+import { ItemSummary } from "./item-summary";
 
 export class ServeEvent extends Proxy implements Item {
   id!: string;
@@ -33,6 +34,17 @@ export class ServeEvent extends Proxy implements Item {
     }
 
     return `${this.request.getSubtitle()}, status=${this.response.status}${suffix}`;
+  }
+
+  getSummary(): ItemSummary {
+    const request = this.request.getSummary();
+    return {
+      ...request,
+      noMatch: undefined,
+      status: this.response.status,
+      ok: this.response.status < 400,
+      note: this.isPassThrough() ? "Passed through" : (this.stubMapping?.name ?? request.note),
+    };
   }
 
   getId(): string {

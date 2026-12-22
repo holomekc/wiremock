@@ -1,0 +1,286 @@
+// Colours of the app. Everything else uses these variables, so a page never needs a colour of its own.
+:root,
+[data-bs-theme="light"] {
+  color-scheme: light;
+  --wm-bg: #fff;
+  --wm-list: #f5f7f9;
+  --wm-band: #e7ecf1;
+  --wm-line: #dbe1e7;
+  --wm-edge: #bcc6d0;
+  --wm-ink: #19212a;
+  --wm-mute: #576371;
+  --wm-accent: #c2410c;
+  --wm-accent-rgb: 194, 65, 12;
+  --wm-on-accent: #fff;
+  --wm-selected: #fbe5d8;
+  --wm-code: #f5f7f9;
+  --wm-nav: #1d242c;
+  --wm-nav-ink: #c0cad4;
+  --wm-nav-on: #36414d;
+  --wm-get: #13578f;
+  --wm-post: #1c6b35;
+  --wm-put: #855300;
+  --wm-delete: #a92323;
+  --wm-any: #46515d;
+  --wm-key: #0b5a8a;
+  --wm-string: #a23a12;
+  --wm-number: #1f6f43;
+  --wm-good: #1c6b35;
+  --wm-bad: #b02525;
+}
+
+[data-bs-theme="dark"] {
+  color-scheme: dark;
+  --wm-bg: #171d23;
+  --wm-list: #11161b;
+  --wm-band: #28313a;
+  --wm-line: #2f3943;
+  --wm-edge: #51606e;
+  --wm-ink: #e7ecf1;
+  --wm-mute: #9dabb9;
+  --wm-accent: #ff9150;
+  --wm-accent-rgb: 255, 145, 80;
+  --wm-on-accent: #25130a;
+  --wm-selected: #40291a;
+  --wm-code: #10151a;
+  --wm-nav: #0a0d10;
+  --wm-nav-ink: #a5b2bf;
+  --wm-nav-on: #28323c;
+  --wm-get: #8cc8f7;
+  --wm-post: #86d69d;
+  --wm-put: #f0c06a;
+  --wm-delete: #f39a9a;
+  --wm-any: #b7c2cd;
+  --wm-key: #8cc8f7;
+  --wm-string: #f0a988;
+  --wm-number: #a5d6a7;
+  --wm-good: #86d69d;
+  --wm-bad: #f59b9b;
+}
+
+// Bootstrap uses the same colours
+:root,
+[data-bs-theme="light"],
+[data-bs-theme="dark"] {
+  --bs-body-bg: var(--wm-bg);
+  --bs-body-color: var(--wm-ink);
+  --bs-emphasis-color: var(--wm-ink);
+  --bs-heading-color: var(--wm-ink);
+  --bs-secondary-color: var(--wm-mute);
+  --bs-secondary-bg: var(--wm-band);
+  --bs-tertiary-bg: var(--wm-list);
+  --bs-border-color: var(--wm-edge);
+  --bs-border-color-translucent: var(--wm-edge);
+  --bs-primary: var(--wm-accent);
+  --bs-primary-rgb: var(--wm-accent-rgb);
+  --bs-link-color: var(--wm-accent);
+  --bs-link-color-rgb: var(--wm-accent-rgb);
+  --bs-link-hover-color: var(--wm-accent);
+  --bs-link-hover-color-rgb: var(--wm-accent-rgb);
+  --bs-code-color: var(--wm-string);
+  --bs-form-invalid-color: var(--wm-bad);
+  --bs-form-invalid-border-color: var(--wm-bad);
+}
+
+:focus-visible {
+  outline: 2px solid var(--wm-accent);
+  outline-offset: 1px;
+}
+
+.btn {
+  --bs-btn-focus-box-shadow: none;
+  min-height: 32px;
+
+  &:focus-visible {
+    outline: 2px solid var(--wm-accent);
+    outline-offset: 1px;
+  }
+}
+
+.btn-primary {
+  --bs-btn-bg: var(--wm-accent);
+  --bs-btn-border-color: var(--wm-accent);
+  --bs-btn-color: var(--wm-on-accent);
+  --bs-btn-hover-bg: var(--wm-accent);
+  --bs-btn-hover-border-color: var(--wm-ink);
+  --bs-btn-hover-color: var(--wm-on-accent);
+  --bs-btn-active-bg: var(--wm-accent);
+  --bs-btn-active-border-color: var(--wm-ink);
+  --bs-btn-active-color: var(--wm-on-accent);
+  --bs-btn-disabled-bg: var(--wm-accent);
+  --bs-btn-disabled-border-color: var(--wm-accent);
+  --bs-btn-disabled-color: var(--wm-on-accent);
+  --bs-btn-font-weight: 600;
+}
+
+.btn-secondary,
+.btn-outline-secondary {
+  --bs-btn-bg: var(--wm-bg);
+  --bs-btn-border-color: var(--wm-edge);
+  --bs-btn-color: var(--wm-ink);
+  --bs-btn-hover-bg: var(--wm-bg);
+  --bs-btn-hover-border-color: var(--wm-ink);
+  --bs-btn-hover-color: var(--wm-ink);
+  --bs-btn-active-bg: var(--wm-band);
+  --bs-btn-active-border-color: var(--wm-ink);
+  --bs-btn-active-color: var(--wm-ink);
+  --bs-btn-disabled-bg: var(--wm-bg);
+  --bs-btn-disabled-border-color: var(--wm-edge);
+  --bs-btn-disabled-color: var(--wm-mute);
+}
+
+// Button without a frame
+.btn-ghost {
+  --bs-btn-bg: transparent;
+  --bs-btn-border-color: transparent;
+  --bs-btn-color: var(--wm-mute);
+  --bs-btn-hover-bg: var(--wm-band);
+  --bs-btn-hover-border-color: transparent;
+  --bs-btn-hover-color: var(--wm-ink);
+  --bs-btn-active-bg: var(--wm-band);
+  --bs-btn-active-border-color: transparent;
+  --bs-btn-active-color: var(--wm-ink);
+  --bs-btn-disabled-border-color: transparent;
+  --bs-btn-disabled-color: var(--wm-mute);
+  --bs-btn-padding-x: 0.5rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-group {
+  flex-wrap: wrap;
+}
+
+.form-control,
+.form-select {
+  background-color: var(--wm-bg);
+
+  &:focus {
+    border-color: var(--wm-accent);
+    box-shadow: none;
+    outline: 1px solid var(--wm-accent);
+  }
+}
+
+.form-check-input {
+  --bs-form-check-bg: var(--wm-bg);
+
+  &:checked {
+    background-color: var(--wm-accent);
+    border-color: var(--wm-accent);
+  }
+}
+
+.input-group-text {
+  background-color: var(--wm-list);
+}
+
+.dropdown-menu {
+  --bs-dropdown-bg: var(--wm-bg);
+  --bs-dropdown-border-color: var(--wm-edge);
+  --bs-dropdown-border-radius: 8px;
+  --bs-dropdown-padding-x: 5px;
+  --bs-dropdown-padding-y: 5px;
+  --bs-dropdown-min-width: 190px;
+  --bs-dropdown-link-color: var(--wm-ink);
+  --bs-dropdown-link-hover-color: var(--wm-ink);
+  --bs-dropdown-link-hover-bg: var(--wm-band);
+  --bs-dropdown-link-active-color: var(--wm-ink);
+  --bs-dropdown-link-active-bg: var(--wm-band);
+  --bs-dropdown-link-disabled-color: var(--wm-edge);
+  --bs-dropdown-divider-bg: var(--wm-line);
+  --bs-dropdown-divider-margin-y: 5px;
+  --bs-dropdown-header-color: var(--wm-mute);
+  --bs-dropdown-header-padding-x: 10px;
+  box-shadow: 0 8px 24px #0005;
+}
+
+.text-danger {
+  color: var(--wm-bad) !important;
+}
+
+.text-success {
+  color: var(--wm-good) !important;
+}
+
+.dropdown-item {
+  border-radius: 5px;
+
+  fa-icon {
+    display: inline-block;
+    width: 1.5em;
+    text-align: center;
+  }
+}
+
+.nav-tabs {
+  --bs-nav-tabs-border-color: var(--wm-edge);
+  --bs-nav-tabs-link-active-bg: var(--wm-bg);
+  --bs-nav-tabs-link-active-color: var(--wm-ink);
+  --bs-nav-tabs-link-active-border-color: var(--wm-edge) var(--wm-edge) var(--wm-bg);
+  --bs-nav-link-color: var(--wm-mute);
+  --bs-nav-link-hover-color: var(--wm-ink);
+}
+
+// Flat: a card is only a band with its content below
+.card {
+  --bs-card-border-width: 0;
+  --bs-card-border-radius: 0;
+  --bs-card-inner-border-radius: 0;
+  background: none !important;
+}
+
+.card-header {
+  background: var(--wm-band) !important;
+  color: var(--wm-ink) !important;
+  font-weight: 600;
+}
+
+.table {
+  --bs-table-bg: transparent;
+  --bs-table-color: var(--wm-ink);
+  --bs-table-border-color: var(--wm-line);
+}
+
+.modal-content {
+  --bs-modal-bg: var(--wm-bg);
+  --bs-modal-color: var(--wm-ink);
+}
+
+.pagination {
+  --bs-pagination-color: var(--wm-mute);
+  --bs-pagination-bg: transparent;
+  --bs-pagination-border-color: transparent;
+  --bs-pagination-hover-color: var(--wm-ink);
+  --bs-pagination-hover-bg: var(--wm-band);
+  --bs-pagination-hover-border-color: transparent;
+  --bs-pagination-focus-bg: var(--wm-band);
+  --bs-pagination-focus-box-shadow: none;
+  --bs-pagination-active-color: var(--wm-ink);
+  --bs-pagination-active-bg: var(--wm-selected);
+  --bs-pagination-active-border-color: transparent;
+  --bs-pagination-disabled-color: var(--wm-edge);
+  --bs-pagination-disabled-bg: transparent;
+  --bs-pagination-disabled-border-color: transparent;
+}
+
+@include phone {
+  .btn {
+    min-height: 40px;
+  }
+
+  .dropdown-item {
+    min-height: 42px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  // smaller text makes iOS zoom into the field
+  .form-control,
+  .form-select {
+    font-size: 16px;
+    min-height: 40px;
+  }
+}

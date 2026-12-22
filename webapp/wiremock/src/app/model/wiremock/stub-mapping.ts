@@ -4,6 +4,7 @@ import { Item } from "./item";
 import { UtilService } from "../../services/util.service";
 import { Proxy } from "./proxy";
 import { ProxyConfig } from "./proxy-config";
+import { ItemSummary } from "./item-summary";
 import { ServeEventListenerDefinition } from "./serve-event-listener-definition";
 
 export class StubMapping extends Proxy implements Item {
@@ -102,6 +103,17 @@ export class StubMapping extends Proxy implements Item {
       }
     }
     return result;
+  }
+
+  getSummary(): ItemSummary {
+    const request = this.request;
+    return {
+      name: this.name,
+      method: request.method,
+      url: request.url ?? request.urlPattern ?? request.urlPath ?? request.urlPathPattern ?? request.urlPathTemplate,
+      status: this.response.status,
+      note: this.extractSoapResult(),
+    };
   }
 
   private extractSoapResult(): string {
