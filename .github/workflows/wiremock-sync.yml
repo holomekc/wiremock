@@ -1,7 +1,15 @@
 name: WireMock Sync
 
+# Opens an issue when a newer WireMock is out. The update itself is done by hand: the fork
+# changes too many of the same files for an automatic merge.
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "0 6 1 * *"
+
+permissions:
+  contents: read
+  issues: write
 
 jobs:
   sync:
@@ -9,72 +17,29 @@ jobs:
     name: WireMock Sync
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-      - id: wiremock-remote
-        name: Add WireMock remote
-        run: |
-          #!/bin/bash
-          git remote add upstream https://github.com/wiremock/wiremock.git
-          git fetch upstream
-
-      - id: version-check
-        name: Check Versions
+      - name: Compare versions
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          #!/bin/bash
-          # Check latest semver tag:
-          echo "Searching for latest semver"
-          wiremockVersion=$(git tag -l --sort=-version:refname | grep -P '^\d+\.\d+\.\d+$' -m 1)
-          echo "wiremockVersion=${wiremockVersion}" >> $GITHUB_OUTPUT
-          echo "Found wiremockVersion=${wiremockVersion}"
+          current=$(sed -n 's/^version=//p' src/main/resources/version.properties | tr -d '\r')
+          latest=$(gh api repos/wiremock/wiremock/releases/latest --jq .tag_name)
+          echo "fork is based on ${current}, latest WireMock is ${latest}"
+          [[ $current =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && $latest =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::unexpected version"; exit 1; }
 
-          guiVersion=$(gh release list --exclude-drafts --exclude-pre-releases --repo holomekc/wiremock | grep "Latest" | awk '{print $1}')
-          echo "guiVersion=${guiVersion}" >> $GITHUB_OUTPUT
-          echo "Found guiVersion=${guiVersion}"
-
-          echo "Checking if WireMock version != WireMock-Gui version."
-          echo "${wiremockVersion} != ${guiVersion}"
-
-          [[ $guiVersion = ${wiremockVersion}* ]] && newVersion=0 || newVersion=1
-          echo "newVersion=${newVersion}" >> $GITHUB_OUTPUT
-
-          if [[ $newVersion == 0 ]]
-          then
-          echo "No new version found. Nothing to do."
-          else
-          echo "A new version ${wiremockVersion} found."
+          newest=$(printf '%s\n' "$current" "$latest" | sort -V | tail -n 1)
+          if [[ $newest == "$current" ]]; then
+            echo "Up to date."
+            exit 0
           fi
 
-      - id: create-pr
-        if: ${{ steps.version-check.outputs.newVersion == 1 }}
-        name: Create PR
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          #!/bin/bash
-          git config --global user.name 'holomekc'
-          git config --global user.email '30546982+holomekc@users.noreply.github.com'
-
-          wiremockVersion=${{ steps.version-check.outputs.wiremockVersion }}
-
-          # Let us try to resolve conflicts "automatically".
-          # We start with a new branch from our master branch
-          git branch sync/${wiremockVersion}
-
-          # Then we merge the new tag. This will create at least one expected conflict
-          git merge ${wiremockVersion}
-
-          # We try to automatically resolve the version conflict
-          sed -i '/<<<<<<< HEAD/,/=======/d' build.gradle
-          sed -i '/>>>>>>> ${wiremockVersion}/d' build.gradle
-          sed -i "s/version = '${wiremockVersion}'/version = '${wiremockVersion}.0'/g" build.gradle
-
-          # Then we accept everything else and maybe the build is ok or not and need manual adjustments
-          git add -u
-          git commit -m "Merge tag ${wiremockVersion} into master."
-          git push
-
-          # Create pull request and hope for the best.
-          gh pr create --repo holomekc/wiremock --base master --body "WireMock version=${wiremockVersion} sync." --head sync/${wiremockVersion}  --label enhancement --reviewer holomekc --title "WireMock version=${wiremockVersion} sync"
+          title="Update to WireMock ${latest}"
+          # Closed issues count too, so a version that was skipped on purpose is not reported again.
+          known=$(gh issue list --state all --limit 1000 --json title --jq '.[].title')
+          if grep -qxF "$title" <<< "$known"; then
+            echo "Already reported."
+            exit 0
+          fi
+          gh issue create --title "$title" --label enhancement \
+            --body "This fork is based on WireMock ${current}. Release notes: https://github.com/wiremock/wiremock/releases/tag/${latest}"
