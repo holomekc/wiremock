@@ -55,7 +55,7 @@ By default the admin API and the GUI are open (or protected by `--admin-api-basi
 | Option                         | Environment variable                | Description                                                         |
 |--------------------------------|-------------------------------------|---------------------------------------------------------------------|
 | `--admin-auth=session`         | `WIREMOCK_ADMIN_AUTH=session`       | Enables the login. Cannot be combined with `--admin-api-basic-auth` |
-| `--admin-auth-dir=<dir>`       | `WIREMOCK_ADMIN_AUTH_DIR`           | Where `users.json`, `tokens.json` and `secret.key` live. Default `<root-dir>/auth` |
+| `--admin-auth-dir=<dir>`       | `WIREMOCK_ADMIN_AUTH_DIR`           | Where `users.json`, `tokens.json`, `token-usage.json` and `secret.key` live. Default `<root-dir>/auth` |
 | `--admin-auth-trust-proxy`     | `WIREMOCK_ADMIN_AUTH_TRUST_PROXY`   | Trust `X-Forwarded-For`/`-Proto` of a reverse proxy                 |
 | `--admin-auth-cors-origins=..` | `WIREMOCK_ADMIN_AUTH_CORS_ORIGINS`  | Comma separated origins allowed to call the admin API cross-origin  |
 

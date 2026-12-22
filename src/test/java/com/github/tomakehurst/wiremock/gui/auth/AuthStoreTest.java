@@ -29,6 +29,8 @@ import java.nio.file.attribute.PosixFileAttributeView;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -155,28 +157,46 @@ class AuthStoreTest {
 
   @Test
   void writesTheUseOfATokenAtMostOncePerMinute() throws Exception {
+    Path usage = dir.resolve("token-usage.json");
     String token = store.createToken("ci", ADMIN, "alice").token();
     store.findToken(token);
-    Files.delete(dir.resolve("tokens.json"));
+    Files.delete(usage);
 
     clock.advance(Duration.ofSeconds(59));
     store.findToken(token);
-    assertThat(Files.exists(dir.resolve("tokens.json")), is(false));
+    assertThat(Files.exists(usage), is(false));
 
     clock.advance(Duration.ofSeconds(1));
     store.findToken(token);
     assertThat(
-        Files.readString(dir.resolve("tokens.json"), StandardCharsets.UTF_8),
-        containsString("2026-12-21T10:01:00Z"));
+        Files.readString(usage, StandardCharsets.UTF_8), containsString("2026-12-21T10:01:00Z"));
+  }
+
+  @Test
+  void usingATokenDoesNotBringBackOnesThatAnotherServerRevoked() {
+    AuthStore.CreatedToken revoked = store.createToken("revoked", ADMIN, "alice");
+    String used = store.createToken("used", ADMIN, "alice").token();
+    new AuthStore(dir, hasher, clock).revokeToken(revoked.info().id());
+
+    store.findToken(used);
+
+    AuthStore reloaded = new AuthStore(dir, hasher, clock);
+    assertThat(reloaded.findToken(revoked.token()).isPresent(), is(false));
+    assertThat(reloaded.findToken(used).isPresent(), is(true));
   }
 
   @Test
   void tokensWorkEvenIfTheirUseCannotBeWritten() throws Exception {
     String token = store.createToken("ci", ADMIN, "alice").token();
-    Files.delete(dir.resolve("tokens.json"));
-    Files.createDirectories(dir.resolve("tokens.json").resolve("blocks-the-file"));
+    Files.createDirectories(dir.resolve("token-usage.json").resolve("blocks-the-file"));
 
     assertThat(store.findToken(token).isPresent(), is(true));
+
+    try (Stream<Path> files = Files.list(dir)) {
+      assertThat(
+          files.map(f -> f.getFileName().toString()).collect(Collectors.toList()),
+          containsInAnyOrder("tokens.json", "token-usage.json"));
+    }
   }
 
   @Test

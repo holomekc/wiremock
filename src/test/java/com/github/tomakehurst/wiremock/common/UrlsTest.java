@@ -211,4 +211,10 @@ public class UrlsTest {
     assertThat(encoded, not(containsString("/")));
     assertThat(Urls.decodePath(encoded), is(name));
   }
+
+  @Test
+  void keepsCharactersThatAreAllowedInAPathForServersThatDoNotDecodeThem() {
+    assertThat(
+        Urls.encodePathSegment("order:created@a+b,(c)=!$&'*~"), is("order:created@a+b,(c)=!$&'*~"));
+  }
 }

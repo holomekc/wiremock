@@ -15,6 +15,7 @@
  */
 package com.github.tomakehurst.wiremock.gui.auth;
 
+import static com.github.tomakehurst.wiremock.common.LocalNotifier.notifier;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
@@ -43,11 +44,15 @@ import java.util.stream.Collectors;
  * Users ({@code users.json}) and API tokens ({@code tokens.json}) of the admin session login,
  * persisted in the auth directory. Files are written atomically and, where supported, readable by
  * the owner only.
+ *
+ * <p>When a token was used is kept in {@code token-usage.json}: it changes with normal requests,
+ * which must never write back tokens that were revoked by someone else.
  */
 public class AuthStore {
 
   static final String USERS_FILE = "users.json";
   static final String TOKENS_FILE = "tokens.json";
+  static final String TOKEN_USAGE_FILE = "token-usage.json";
   static final String TOKEN_PREFIX = "wmt_";
   static final Duration LAST_USED_INTERVAL = Duration.ofMinutes(1);
   static final int MIN_PASSWORD_LENGTH = 12;
@@ -259,9 +264,10 @@ public class AuthStore {
     ApiToken used = token.usedAt(now.toString());
     tokensByHash.put(used.tokenHash(), used);
     try {
-      saveTokens();
+      saveTokenUsage();
     } catch (UncheckedIOException e) {
       // a full or read-only disk must not lock out valid tokens; the next interval tries again
+      notifier().error("Unable to record the use of an API token", e);
     }
     return used;
   }
@@ -324,6 +330,14 @@ public class AuthStore {
         .ifPresent(f -> f.users.forEach(u -> users.put(u.username(), u)));
     read(TOKENS_FILE, TokensFile.class)
         .ifPresent(f -> f.tokens.forEach(t -> tokensByHash.put(t.tokenHash(), t)));
+    read(TOKEN_USAGE_FILE, TokenUsageFile.class)
+        .ifPresent(
+            f ->
+                tokensByHash.replaceAll(
+                    (hash, token) ->
+                        f.lastUsedAt.containsKey(token.id())
+                            ? token.usedAt(f.lastUsedAt.get(token.id()))
+                            : token));
   }
 
   private <T> Optional<T> read(String file, Class<T> type) {
@@ -347,21 +361,49 @@ public class AuthStore {
     write(TOKENS_FILE, new TokensFile(new ArrayList<>(tokensByHash.values())));
   }
 
+  private void saveTokenUsage() {
+    Map<String, String> lastUsedAt = new LinkedHashMap<>();
+    tokensByHash.values().stream()
+        .filter(token -> token.lastUsedAt() != null)
+        .forEach(token -> lastUsedAt.put(token.id(), token.lastUsedAt()));
+    write(TOKEN_USAGE_FILE, new TokenUsageFile(lastUsedAt));
+  }
+
   private void write(String file, Object content) {
     try {
       Files.createDirectories(dir);
       Path target = dir.resolve(file);
       Path tmp = Files.createTempFile(dir, file, ".tmp");
-      OwnerOnlyFiles.restrict(tmp);
-      Files.writeString(tmp, Json.write(content), UTF_8);
       try {
-        Files.move(
-            tmp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-      } catch (AtomicMoveNotSupportedException e) {
-        Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
+        OwnerOnlyFiles.restrict(tmp);
+        Files.writeString(tmp, Json.write(content), UTF_8);
+        move(tmp, target);
+      } finally {
+        Files.deleteIfExists(tmp);
       }
     } catch (IOException e) {
       throw new UncheckedIOException("Unable to write " + file + " in " + dir, e);
+    }
+  }
+
+  private static void move(Path source, Path target) throws IOException {
+    try {
+      Files.move(
+          source, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+    } catch (AtomicMoveNotSupportedException e) {
+      Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
+    }
+  }
+
+  @JsonIgnoreProperties(ignoreUnknown = true)
+  static final class TokenUsageFile {
+    /** By token id. */
+    @JsonProperty("lastUsedAt")
+    final Map<String, String> lastUsedAt;
+
+    @JsonCreator
+    TokenUsageFile(@JsonProperty("lastUsedAt") Map<String, String> lastUsedAt) {
+      this.lastUsedAt = lastUsedAt == null ? Collections.emptyMap() : lastUsedAt;
     }
   }
 

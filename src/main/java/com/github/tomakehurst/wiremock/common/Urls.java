@@ -114,9 +114,17 @@ public class Urls {
     }
   }
 
-  /** Encodes a name so that it is one segment of a path and {@link #decodePath} returns it. */
+  /**
+   * Encodes a name so that it is one segment of a path and {@link #decodePath} returns it. What a
+   * path may contain stays as it is, as older servers do not decode names. The exception is ";",
+   * which starts a path parameter.
+   */
   public static String encodePathSegment(String name) {
-    return URLEncoder.encode(name, UTF_8).replace("+", "%20");
+    String encoded = URLEncoder.encode(name, UTF_8).replace("+", "%20");
+    for (char allowed : ":@!$&'()+,=~".toCharArray()) {
+      encoded = encoded.replace(String.format("%%%02X", (int) allowed), String.valueOf(allowed));
+    }
+    return encoded;
   }
 
   private static String decode(String encoded) {
