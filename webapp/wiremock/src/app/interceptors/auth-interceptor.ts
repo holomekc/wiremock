@@ -9,7 +9,7 @@ import { isAllowedForReadOnly, isMutating } from "./read-only-requests";
 export const CSRF_HEADER = "X-WireMock-Csrf";
 
 // A 401 from these routes means "wrong input", not "session expired".
-const NO_LOGOUT_ON_401 = ["auth/me", "auth/login", "auth/setup", "auth/password", "auth/logout"];
+const NO_LOGOUT_ON_401 = ["auth/me", "auth/login", "auth/login/totp", "auth/setup", "auth/password", "auth/logout"];
 
 /**
  * Adds authentication to admin API requests (/__admin/...) depending on the auth mode of the server:

@@ -5,7 +5,7 @@ import { ActivatedRoute, provideRouter, Router } from "@angular/router";
 import { Location } from "@angular/common";
 
 import { SetupComponent } from "./setup.component";
-import { MeResponse } from "../../services/login.service";
+import { AuthMode, LoginService, MeResponse } from "../../services/login.service";
 import { environment } from "../../../environments/environment";
 
 const SETUP = environment.url + "auth/setup";
@@ -29,7 +29,7 @@ describe("SetupComponent", () => {
   let router: Router;
   let location: jasmine.SpyObj<Location>;
 
-  const create = async (fragment: string | null) => {
+  const create = async (fragment: string | null, mode: AuthMode = "session") => {
     location = jasmine.createSpyObj<Location>("Location", ["replaceState"]);
     await TestBed.configureTestingModule({
       imports: [SetupComponent],
@@ -44,6 +44,8 @@ describe("SetupComponent", () => {
     http = TestBed.inject(HttpTestingController);
     router = TestBed.inject(Router);
     spyOn(router, "navigate").and.resolveTo(true);
+    const loginService = TestBed.inject(LoginService);
+    loginService.state$.next({ ...loginService.state, mode });
     fixture = TestBed.createComponent(SetupComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
@@ -87,6 +89,24 @@ describe("SetupComponent", () => {
     expect(component.token).toBeNull();
     expect(fixture.nativeElement.querySelector("form")).toBeNull();
     expect(text()).toContain("token");
+  });
+
+  for (const mode of ["none", "basic"] as const) {
+    it(`leaves the page in mode ${mode}, there is nothing to set up`, async () => {
+      await create("token=abc123", mode);
+
+      expect(router.navigate).toHaveBeenCalledWith(["mappings"]);
+    });
+  }
+
+  it("does not send a user name the server refuses", async () => {
+    await create("token=abc123");
+    fill("ad min", "a-long-password");
+
+    component.submit();
+
+    http.expectNone(SETUP);
+    expect(component.error).toContain("Only letters");
   });
 
   it("does not send mismatching passwords", async () => {

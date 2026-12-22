@@ -44,7 +44,7 @@ describe("AuthAdminService", () => {
     update.flush({ username: "bob", role: "ADMIN" });
 
     http
-      .expectOne(r => r.method === "DELETE" && r.url === AUTH + "users/bob%40example.org")
+      .expectOne(r => r.method === "DELETE" && r.url === AUTH + "users/bob@example.org")
       .flush(null, { status: 204, statusText: "No Content" });
   });
 
@@ -52,7 +52,7 @@ describe("AuthAdminService", () => {
     service.resetTotp("bob@example.org").subscribe();
 
     http
-      .expectOne(r => r.method === "DELETE" && r.url === AUTH + "users/bob%40example.org/totp")
+      .expectOne(r => r.method === "DELETE" && r.url === AUTH + "users/bob@example.org/totp")
       .flush(null, { status: 204, statusText: "No Content" });
   });
 

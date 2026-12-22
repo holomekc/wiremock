@@ -5,6 +5,7 @@ import { provideRouter } from "@angular/router";
 
 import { TwoFactorComponent } from "./two-factor.component";
 import { AuthState, LoginService, MeResponse } from "../../services/login.service";
+import { UtilService } from "../../services/util.service";
 import { environment } from "../../../environments/environment";
 
 const AUTH = environment.url + "auth/";
@@ -81,17 +82,18 @@ describe("TwoFactorComponent", () => {
   it("is off by default and offers the setup", () => {
     create({ totpEnabled: false });
 
-    expect(text()).toContain("Two-factor login is off");
+    expect(text()).toContain("Off");
     expect(el("#wmTotpStart")).not.toBeNull();
   });
 
-  it("shows secret and otpauth URI for the authenticator app", () => {
+  it("shows QR code, secret and otpauth link for the authenticator app", () => {
     create({ totpEnabled: false });
 
     startSetup();
 
     expect(text()).toContain("JBSW Y3DP EHPK 3PXP JBSW Y3DP EHPK 3PXP");
-    expect((el("#wmTotpUri") as HTMLInputElement).value).toContain("otpauth://totp/WireMock:alice");
+    expect(el("#wmTotpQr path")?.getAttribute("d")).toMatch(/^M/);
+    expect((el("#wmTotpUri") as HTMLAnchorElement).href).toContain("otpauth://totp/WireMock:alice");
     expect(el("#wmTotpCode")).not.toBeNull();
   });
 
@@ -107,7 +109,7 @@ describe("TwoFactorComponent", () => {
     component.finishRecoveryCodes();
     fixture.detectChanges();
     expect(text()).not.toContain(CODES[0]);
-    expect(text()).toContain("Two-factor login is on");
+    expect(text()).toContain("On");
     expect(text()).toContain("2 recovery codes left");
   });
 
@@ -155,15 +157,15 @@ describe("TwoFactorComponent", () => {
     expect(content).toContain("alice");
   });
 
-  it("copies the recovery codes", async () => {
+  it("copies the recovery codes", () => {
     create({ totpEnabled: false });
     startSetup();
     enable();
-    const writeText = spyOn(navigator.clipboard, "writeText").and.resolveTo();
+    const copy = spyOn(UtilService, "copyToClipboard").and.returnValue(true);
 
-    await component.copyRecoveryCodes();
+    component.copyRecoveryCodes();
 
-    expect(writeText).toHaveBeenCalledWith(CODES.join("\n"));
+    expect(copy).toHaveBeenCalledWith(CODES.join("\n"));
     expect(component.copied).toBeTrue();
   });
 
@@ -181,6 +183,47 @@ describe("TwoFactorComponent", () => {
 
     expect(component.password).toBe("");
     expect(el("#wmTotpStart")).not.toBeNull();
+  });
+
+  it("copies the secret", () => {
+    create({ totpEnabled: false });
+    startSetup();
+    const copy = spyOn(UtilService, "copyToClipboard").and.returnValue(true);
+
+    el("#wmTotpCopySecret")?.click();
+
+    expect(copy).toHaveBeenCalledWith("JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP");
+  });
+
+  it("asks for the password only after a click", () => {
+    create({ totpEnabled: true, recoveryCodesLeft: 7 });
+    expect(el("#wmTotpPassword")).toBeNull();
+
+    el("#wmTotpOff")?.click();
+    fixture.detectChanges();
+
+    expect(el("#wmTotpPassword")).not.toBeNull();
+    expect(el("#wmTotpRenew")).toBeNull();
+  });
+
+  it("gets new recovery codes through a new setup", () => {
+    create({ totpEnabled: true, recoveryCodesLeft: 1 });
+    el("#wmTotpNewCodes")?.click();
+    fixture.detectChanges();
+    expect(el("#wmTotpRenew")).not.toBeNull();
+
+    component.password = "a-long-password";
+    component.disable();
+    http.expectOne(AUTH + "totp/disable").flush(null, { status: 204, statusText: "No Content" });
+    http.expectOne(AUTH + "me").flush(me({ totpEnabled: false }));
+    http
+      .expectOne(AUTH + "totp/setup")
+      .flush({ secret: "JBSW", otpauthUri: "otpauth://totp/x?secret=JBSW", issuer: "WireMock", account: "alice" });
+    fixture.detectChanges();
+
+    expect(el("#wmTotpCode")).not.toBeNull();
+    enable();
+    expect(text()).toContain(CODES[0]);
   });
 
   it("reports a wrong password when turning off", () => {

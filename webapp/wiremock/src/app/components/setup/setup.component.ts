@@ -2,9 +2,10 @@ import { Component, inject, ChangeDetectionStrategy, OnInit } from "@angular/cor
 import { Location } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
-import { LoginService, PASSWORD_MIN_LENGTH, USERNAME_PATTERN } from "../../services/login.service";
+import { LoginService, PASSWORD_MIN_LENGTH } from "../../services/login.service";
 import { authErrorMessage } from "../../services/auth-errors";
-import { passwordProblem } from "../../services/password-rules";
+import { passwordProblem, usernameProblem } from "../../services/password-rules";
+import { injectFocus } from "../login/focus";
 
 /**
  * First start: WireMock logs a one-time link /__admin/webapp/setup#token=... to create the first admin user.
@@ -15,15 +16,16 @@ import { passwordProblem } from "../../services/password-rules";
   imports: [FormsModule, RouterLink],
   templateUrl: "./setup.component.html",
   changeDetection: ChangeDetectionStrategy.Eager,
-  styleUrl: "../login/login.component.scss",
+  styleUrl: "../login/auth-form.scss",
+  host: { class: "flex-fill" },
 })
 export class SetupComponent implements OnInit {
   private readonly loginService = inject(LoginService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly location = inject(Location);
+  private readonly focus = injectFocus();
 
-  readonly usernamePattern = USERNAME_PATTERN;
   readonly passwordMinLength = PASSWORD_MIN_LENGTH;
 
   token: string | null = null;
@@ -36,17 +38,28 @@ export class SetupComponent implements OnInit {
   busy = false;
 
   ngOnInit() {
+    const mode = this.loginService.state.mode;
+    if (mode === "none" || mode === "basic") {
+      this.router.navigate(["mappings"]);
+      return;
+    }
     const fragment = this.route.snapshot.fragment;
     this.token = fragment ? new URLSearchParams(fragment).get("token") : null;
     if (this.token) {
       // keep the token out of the browser history
       this.location.replaceState("/setup");
+      this.focus("#username");
     }
   }
 
   submit() {
-    this.error = passwordProblem(this.password, this.passwordRepeat) ?? undefined;
-    if (this.error || !this.token) {
+    const wrongUsername = usernameProblem(this.username);
+    this.error = wrongUsername ?? passwordProblem(this.password, this.passwordRepeat) ?? undefined;
+    if (this.error) {
+      this.focus(wrongUsername ? "#username" : "#password");
+      return;
+    }
+    if (!this.token) {
       return;
     }
     this.busy = true;

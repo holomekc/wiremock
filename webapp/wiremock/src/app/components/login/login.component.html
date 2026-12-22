@@ -1,116 +1,86 @@
-<div id="login-container">
-  <div class="card login-card p-md-4 p-3">
-    <div class="row g-0">
-      <div class="col-md-6 login-logo">
-        <div class="mb-1">
-          <a href="https://wiremock.org" target="_blank">
-            <img
-              class="img-fluid rounded-start"
-              id="wmLogo"
-              alt="WireMock"
-              [src]="'assets/img/wiremock-concept-icon-01.png'"
-          /></a>
-        </div>
-        <div class="mb-3">Welcome to wiremock-gui</div>
-      </div>
-      <div class="col-md-6">
-        @if (state?.mode === "session" && state?.setupRequired) {
-          <div id="wmSetupHint" class="alert alert-info mb-0">
-            <h6 class="alert-heading">No users yet</h6>
-            <p class="mb-2">
-              Open the setup link that WireMock printed to its log on startup to create the first admin user:
-            </p>
-            <code class="d-block text-break">{{ setupLink }}</code>
-          </div>
-        } @else if (pendingToken) {
-          <form id="wmSecondFactor" class="row g-3" #mfaForm="ngForm" (ngSubmit)="submitSecondFactor()">
-            <div class="col-12 text-body-secondary small">Two-factor login for {{ username }}</div>
-            @if (useRecoveryCode) {
-              <div class="col-12">
-                <label for="recoveryCode" class="form-label">Recovery code</label>
-                <input
-                  type="text"
-                  class="form-control"
-                  id="recoveryCode"
-                  name="recoveryCode"
-                  autocomplete="off"
-                  spellcheck="false"
-                  [(ngModel)]="recoveryCode"
-                  required />
-                <div class="form-text">Each recovery code works only once.</div>
-              </div>
-            } @else {
-              <div class="col-12">
-                <label for="totpCode" class="form-label">Code from your authenticator app</label>
-                <input
-                  type="text"
-                  class="form-control"
-                  id="totpCode"
-                  name="totpCode"
-                  inputmode="numeric"
-                  autocomplete="one-time-code"
-                  maxlength="7"
-                  [(ngModel)]="code"
-                  required />
-              </div>
-            }
-            @if (error) {
-              <div class="col-12">
-                <div id="wmLoginError" class="alert alert-danger py-2 mb-0">{{ error }}</div>
-              </div>
-            }
-            <div class="col-12 d-flex flex-wrap gap-2 align-items-center">
-              <button type="submit" class="btn btn-primary" [disabled]="mfaForm.invalid || busy">Verify</button>
-              <button type="button" id="wmToggleRecoveryCode" class="btn btn-link px-0" (click)="toggleRecoveryCode()">
-                {{ useRecoveryCode ? "Use the authenticator app" : "Use a recovery code" }}
-              </button>
-              <button type="button" class="btn btn-link px-0 ms-auto" (click)="cancelSecondFactor()">Back</button>
-            </div>
-          </form>
-        } @else if (state?.mode === "session" || state?.mode === "basic") {
-          <form class="row g-3" #form="ngForm" (ngSubmit)="login()">
-            @if (state?.mode === "basic") {
-              <div class="col-12 text-body-secondary small">Basic authentication</div>
-            }
-            <div class="col-12">
-              <label for="username" class="form-label">Username</label>
-              <input
-                #usernameInput="ngModel"
-                type="text"
-                class="form-control"
-                id="username"
-                name="username"
-                autocomplete="username"
-                [(ngModel)]="username"
-                required
-                [class.is-invalid]="usernameInput.touched && usernameInput.invalid"
-                [class.is-valid]="usernameInput.valid" />
-            </div>
-            <div class="col-12">
-              <label for="password" class="form-label">Password</label>
-              <input
-                #passwordInput="ngModel"
-                type="password"
-                class="form-control"
-                id="password"
-                name="password"
-                autocomplete="current-password"
-                [(ngModel)]="password"
-                required
-                [class.is-invalid]="passwordInput.touched && passwordInput.invalid"
-                [class.is-valid]="passwordInput.valid" />
-            </div>
-            @if (error) {
-              <div class="col-12">
-                <div id="wmLoginError" class="alert alert-danger py-2 mb-0">{{ error }}</div>
-              </div>
-            }
-            <div class="col-12">
-              <button type="submit" class="btn btn-primary" [disabled]="form.invalid || busy">Submit</button>
-            </div>
-          </form>
-        }
-      </div>
+<main class="wmAuth">
+  @if (state?.mode === "session" && state?.setupRequired) {
+    <div id="wmSetupHint" class="wmForm">
+      <h1 class="wmTitle">No users yet</h1>
+      <span>Open the setup link from the WireMock log:</span>
+      <code>{{ setupLink }}</code>
     </div>
-  </div>
-</div>
+  } @else if (pendingToken) {
+    <form id="wmSecondFactor" class="wmForm" ngNativeValidate (ngSubmit)="submitSecondFactor()">
+      <h1 class="wmTitle">{{ useRecoveryCode ? "Recovery code" : "Authenticator code" }}</h1>
+      <span class="wmMute">{{ username }}</span>
+      @if (useRecoveryCode) {
+        <label>
+          Recovery code, works once
+          <input
+            type="text"
+            class="form-control"
+            id="recoveryCode"
+            name="recoveryCode"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            [(ngModel)]="recoveryCode"
+            required />
+        </label>
+      } @else {
+        <label>
+          6-digit code
+          <input
+            type="text"
+            class="form-control"
+            id="totpCode"
+            name="totpCode"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            maxlength="7"
+            [(ngModel)]="code"
+            required />
+        </label>
+      }
+      @if (error) {
+        <p id="wmLoginError" role="alert" class="wmBad">{{ error }}</p>
+      }
+      <button type="submit" class="btn btn-primary" [disabled]="busy">Continue</button>
+      <button type="button" id="wmToggleRecoveryCode" class="btn btn-secondary" (click)="toggleRecoveryCode()">
+        {{ useRecoveryCode ? "Use authenticator code" : "Use recovery code" }}
+      </button>
+      <button type="button" class="btn btn-ghost" (click)="cancelSecondFactor()">Back</button>
+    </form>
+  } @else if (state?.mode === "session" || state?.mode === "basic") {
+    <form class="wmForm" ngNativeValidate (ngSubmit)="login()">
+      <h1 class="wmTitle">WireMock</h1>
+      @if (state?.mode === "basic") {
+        <span class="wmMute">Basic authentication</span>
+      }
+      <label>
+        Username
+        <input
+          type="text"
+          class="form-control"
+          id="username"
+          name="username"
+          autocomplete="username"
+          autocapitalize="off"
+          spellcheck="false"
+          [(ngModel)]="username"
+          required />
+      </label>
+      <label>
+        Password
+        <input
+          type="password"
+          class="form-control"
+          id="password"
+          name="password"
+          autocomplete="current-password"
+          [(ngModel)]="password"
+          required />
+      </label>
+      @if (error) {
+        <p id="wmLoginError" role="alert" class="wmBad">{{ error }}</p>
+      }
+      <button type="submit" class="btn btn-primary" [disabled]="busy">Log in</button>
+    </form>
+  }
+</main>

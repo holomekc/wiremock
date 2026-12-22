@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from "@angular/common
 import { provideRouter } from "@angular/router";
 
 import { ChangePasswordComponent } from "./change-password.component";
+import { LoginService } from "../../services/login.service";
 import { environment } from "../../../environments/environment";
 
 const PASSWORD = environment.url + "auth/password";
@@ -52,6 +53,17 @@ describe("ChangePasswordComponent", () => {
 
     http.expectNone(PASSWORD);
     expect(component.error).toContain("match");
+  });
+
+  it("tells password managers whose password changes", () => {
+    TestBed.inject(LoginService).state$.next({ ...TestBed.inject(LoginService).state, user: "alice" });
+    fixture.detectChanges();
+
+    const field = (name: string) =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(`input[autocomplete="${name}"]`);
+    expect(field("username")?.value).toBe("alice");
+    expect(field("current-password")).not.toBeNull();
+    expect(field("new-password")).not.toBeNull();
   });
 
   it("shows when the current password is wrong", () => {

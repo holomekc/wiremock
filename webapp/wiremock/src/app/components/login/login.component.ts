@@ -4,17 +4,20 @@ import { Router } from "@angular/router";
 import { HttpErrorResponse } from "@angular/common/http";
 import { AuthState, isMfaChallenge, LoginService, SecondFactor } from "../../services/login.service";
 import { authErrorMessage } from "../../services/auth-errors";
+import { injectFocus } from "./focus";
 
 @Component({
   selector: "wm-login",
   imports: [FormsModule],
   templateUrl: "./login.component.html",
   changeDetection: ChangeDetectionStrategy.Eager,
-  styleUrl: "./login.component.scss",
+  styleUrl: "./auth-form.scss",
+  host: { class: "flex-fill" },
 })
 export class LoginComponent implements OnInit {
   private readonly loginService = inject(LoginService);
   private readonly router = inject(Router);
+  private readonly focus = injectFocus();
 
   username: string = "";
   password: string = "";
@@ -37,7 +40,9 @@ export class LoginComponent implements OnInit {
       this.state = state;
       if (state.authenticated) {
         this.router.navigate(["mappings"]);
+        return;
       }
+      this.focus("#username");
     });
   }
 
@@ -50,6 +55,7 @@ export class LoginComponent implements OnInit {
         this.password = "";
         if (isMfaChallenge(result)) {
           this.pendingToken = result.pendingToken;
+          this.focus("#totpCode");
           return;
         }
         this.router.navigate(["mappings"]);
@@ -60,6 +66,7 @@ export class LoginComponent implements OnInit {
           401: "Invalid username or password",
           429: "Too many failed attempts. Please try again later.",
         });
+        this.focus("#password");
       },
     });
   }
@@ -87,6 +94,9 @@ export class LoginComponent implements OnInit {
         this.error = authErrorMessage(err, { 429: "Too many failed attempts. Please try again later." });
         if (LoginComponent.isExpired(err)) {
           this.resetSecondFactor();
+          this.focus("#password");
+        } else {
+          this.focus(this.useRecoveryCode ? "#recoveryCode" : "#totpCode");
         }
       },
     });
@@ -95,11 +105,13 @@ export class LoginComponent implements OnInit {
   toggleRecoveryCode() {
     this.useRecoveryCode = !this.useRecoveryCode;
     this.error = undefined;
+    this.focus(this.useRecoveryCode ? "#recoveryCode" : "#totpCode");
   }
 
   cancelSecondFactor() {
     this.error = undefined;
     this.resetSecondFactor();
+    this.focus("#password");
   }
 
   private resetSecondFactor() {

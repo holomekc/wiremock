@@ -1,0 +1,13 @@
+// Always black on white: many scanners can not read an inverted code
+.wmQr {
+  width: 220px;
+  max-width: 100%;
+  background: #fff;
+  fill: #000;
+}
+
+.wmCodes {
+  columns: 2;
+  padding: 0;
+  list-style: none;
+}

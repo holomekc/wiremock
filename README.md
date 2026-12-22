@@ -68,7 +68,7 @@ By default the admin API and the GUI are open (or protected by `--admin-api-basi
   CSRF header.
 - Passwords are stored as Argon2id hashes, tokens only as SHA-256 hashes. Sessions are kept in memory (a restart
   logs everyone out) and expire after 12 hours without activity.
-- **Two-factor login (optional, per user):** under *Password & two-factor login* every user can add an
+- **Two-factor login (optional, per user):** under *Settings > Account* every user can add an
   authenticator app (TOTP: 6 digits, 30 s). After the password the login then asks for a code; 10 one-time
   recovery codes are shown once when turning it on. Turning it off needs the password; admins can reset it for a
   user under *Users*. Users without it log in as before. The TOTP keys are stored AES-GCM encrypted with

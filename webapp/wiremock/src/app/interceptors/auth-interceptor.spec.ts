@@ -115,7 +115,7 @@ describe("AuthInterceptor", () => {
       expect(error).not.toHaveBeenCalled();
     });
 
-    for (const path of ["auth/me", "auth/login", "auth/setup", "auth/password", "auth/logout"]) {
+    for (const path of ["auth/me", "auth/login", "auth/login/totp", "auth/setup", "auth/password", "auth/logout"]) {
       it(`does not log out on 401 from ${path}`, () => {
         const error = jasmine.createSpy("error");
         client.post(ADMIN + path, {}).subscribe({ error });
@@ -236,6 +236,13 @@ describe("isAllowedForReadOnly", () => {
     expect(isAllowedForReadOnly("POST", "requests/count")).toBeTrue();
     expect(isAllowedForReadOnly("POST", "requests/find?limit=1")).toBeTrue();
     expect(isAllowedForReadOnly("POST", "near-misses/request-pattern/")).toBeTrue();
+  });
+
+  it("allows the own two-factor login, like the server", () => {
+    for (const path of ["auth/totp/setup", "auth/totp/enable", "auth/totp/disable"]) {
+      expect(isAllowedForReadOnly("POST", path)).toBeTrue();
+    }
+    expect(isAllowedForReadOnly("DELETE", "auth/users/bob/totp")).toBeFalse();
   });
 
   it("rejects other mutations", () => {

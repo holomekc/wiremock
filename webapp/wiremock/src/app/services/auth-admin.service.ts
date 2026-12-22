@@ -22,6 +22,10 @@ export interface CreatedApiToken extends ApiToken {
   token: string;
 }
 
+/** The server does not decode the path. Of the characters allowed in user names only @ would be encoded. */
+const userUrl = (username: string): string =>
+  LoginService.url("auth/users/" + encodeURIComponent(username).replace(/%40/g, "@"));
+
 /** User and API token management of the admin API (ADMIN only). */
 @Injectable({
   providedIn: "root",
@@ -38,16 +42,16 @@ export class AuthAdminService {
   }
 
   updateUser(username: string, change: { password?: string; role?: Role }): Observable<AdminUser> {
-    return this.http.put<AdminUser>(LoginService.url("auth/users/" + encodeURIComponent(username)), change);
+    return this.http.put<AdminUser>(userUrl(username), change);
   }
 
   deleteUser(username: string): Observable<void> {
-    return this.http.delete<void>(LoginService.url("auth/users/" + encodeURIComponent(username)));
+    return this.http.delete<void>(userUrl(username));
   }
 
   /** Turns off the two-factor login of a user, e.g. after a lost phone. */
   resetTotp(username: string): Observable<void> {
-    return this.http.delete<void>(LoginService.url("auth/users/" + encodeURIComponent(username) + "/totp"));
+    return this.http.delete<void>(userUrl(username) + "/totp");
   }
 
   getTokens(): Observable<ApiToken[]> {

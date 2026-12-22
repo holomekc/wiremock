@@ -11,6 +11,9 @@ export const READ_ONLY_ALLOWED_POSTS: readonly string[] = [
   "mappings/find-by-metadata",
   "auth/logout",
   "auth/password",
+  "auth/totp/setup",
+  "auth/totp/enable",
+  "auth/totp/disable",
 ];
 
 const READING_METHODS = ["GET", "HEAD", "OPTIONS"];
