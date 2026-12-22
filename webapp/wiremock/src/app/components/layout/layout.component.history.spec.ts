@@ -99,6 +99,19 @@ describe("LayoutComponent history", () => {
     expect(router.url).toBe("/other");
   }));
 
+  it("the last of two quick selections wins", fakeAsync(() => {
+    setUp(false);
+    go("/page");
+    expect(active()).toBe(NAMES[0]);
+
+    row(NAMES[1]).click();
+    row(NAMES[0]).click();
+    settle();
+
+    expect(active()).toBe(NAMES[0]);
+    expect(el(".content").textContent).toBe(NAMES[0]);
+  }));
+
   it("phone: the selected item gets an entry as well, and Forward opens it again", fakeAsync(() => {
     setUp(true);
     go("/other");

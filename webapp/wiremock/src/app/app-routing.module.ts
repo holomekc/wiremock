@@ -9,6 +9,7 @@ import { HomeComponent } from "./components/home/home.component";
 import { SetupComponent } from "./components/setup/setup.component";
 import { ChangePasswordComponent } from "./components/change-password/change-password.component";
 import { UsersComponent } from "./components/users/users.component";
+import { unsavedChangesGuard } from "./guards/unsaved-changes.guard";
 import { adminGuard, authGuard, sessionGuard } from "./guards/auth.guard";
 
 const toRequests =
@@ -30,6 +31,7 @@ export const routes: Routes = [
       {
         path: "mappings",
         component: MappingsComponent,
+        canDeactivate: [unsavedChangesGuard],
       },
       {
         path: "requests",

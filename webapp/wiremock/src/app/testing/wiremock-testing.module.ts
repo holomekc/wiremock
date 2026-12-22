@@ -11,6 +11,7 @@ import { HighlightModule, provideHighlightOptions } from "ngx-highlightjs";
 import { NEVER } from "rxjs";
 import { AppComponent } from "../app.component";
 import { HomeComponent } from "../components/home/home.component";
+import { MappingFormComponent } from "../components/mappings/mapping-form.component";
 import { MappingsComponent } from "../components/mappings/mappings.component";
 import { ListViewComponent } from "../components/list-view/list-view.component";
 import { RequestsComponent } from "../components/requests/requests.component";
@@ -48,6 +49,10 @@ import { WebSocketService } from "../services/web-socket.service";
 import { WiremockService } from "../services/wiremock.service";
 import { UI } from "../ui";
 import { WriteActionDirective } from "../directives/write-action.directive";
+import * as hljs from "highlight.js/lib/core";
+import * as hljsJson from "highlight.js/lib/languages/json";
+import * as hljsXml from "highlight.js/lib/languages/xml";
+import * as hljsHttp from "highlight.js/lib/languages/http";
 
 // Same declarations as AppModule, so a component under test finds its child components,
 // directives and pipes. Keep in sync with app.module.ts.
@@ -55,6 +60,7 @@ const DECLARATIONS = [
   AppComponent,
   HomeComponent,
   MappingsComponent,
+  MappingFormComponent,
   ListViewComponent,
   RequestsComponent,
   RequestDetailComponent,
@@ -115,11 +121,11 @@ const MODULES = [
     provideHttpClientTesting(),
     provideRouter([]),
     provideHighlightOptions({
-      coreLibraryLoader: () => import("highlight.js/lib/core"),
+      coreLibraryLoader: () => Promise.resolve(hljs),
       languages: {
-        json: () => import("highlight.js/lib/languages/json"),
-        xml: () => import("highlight.js/lib/languages/xml"),
-        http: () => import("highlight.js/lib/languages/http"),
+        json: () => Promise.resolve(hljsJson),
+        xml: () => Promise.resolve(hljsXml),
+        http: () => Promise.resolve(hljsHttp),
       },
     }),
     WiremockService,

@@ -1,47 +1,23 @@
-.wmEditorContainer {
-  position: relative;
+:host {
+  flex: none;
+  max-height: 55%;
+  overflow: auto;
+  border-top: 2px solid var(--wm-accent);
+}
+
+.wmResult {
   display: flex;
-  flex: 1;
-  height: 200px;
-}
-
-.wmEditorResponseContainer {
-  height: 400px;
-}
-
-.wmContainer {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-}
-
-.wmMatches {
-  align-self: center;
-  padding: 5px;
-}
-
-.wmMatchContainer {
-  display: flex;
-  flex-direction: row;
-  justify-content: flex-start;
+  flex-wrap: wrap;
   align-items: baseline;
+  gap: 4px 12px;
+  margin: 8px 0;
+
+  > * {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
 }
 
-.wmMappingId {
-  font-size: 75%;
-  margin-left: 10px;
-}
-
-form {
-  margin-bottom: 0;
-}
-
-.http-method-wrapper {
-  padding: 0;
-}
-
-.http-method {
-  border-bottom-right-radius: 0;
-  border-top-right-radius: 0;
-  font-weight: bolder;
+#wmTestRequest {
+  margin-top: 10px;
 }

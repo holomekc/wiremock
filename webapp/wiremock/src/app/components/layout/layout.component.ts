@@ -25,6 +25,7 @@ import { debounceTime, takeUntil } from "rxjs/operators";
 import { ActivatedRoute, Params, Router } from "@angular/router";
 import { SearchService } from "../../services/search.service";
 import { Subject } from "rxjs/internal/Subject";
+import { UnsavedChanges } from "../../interfaces/unsaved-changes";
 import { PaneService } from "../../ui/pane.service";
 
 /** Step of the arrow keys on the grip in px. */
@@ -82,6 +83,13 @@ export class LayoutComponent implements OnInit, OnChanges, OnDestroy {
   @Input()
   emptyText = "Empty";
 
+  /** For a page with a draft: the selection only changes when the user chooses another item, and asks before. */
+  @Input()
+  unsaved?: UnsavedChanges;
+
+  /** Chosen, but the user is still asked about the unsaved changes. */
+  protected pendingItem?: Item;
+
   @Output()
   activeItemChange: EventEmitter<Item> = new EventEmitter();
 
@@ -123,16 +131,6 @@ export class LayoutComponent implements OnInit, OnChanges, OnDestroy {
     if (this.pane.isPhone()) {
       this.focusAfterRender(() => this.detailPane.nativeElement);
     }
-  }
-
-  /** The user selects an item. Resolves when the URL names it. */
-  protected choose(item: Item): Promise<unknown> | undefined {
-    if (item === this.activeItem) {
-      return undefined;
-    }
-    const navigation = this.setActiveItem(item, true);
-    this.activeItemChange.emit(this.activeItem);
-    return navigation;
   }
 
   private focusAfterRender(find: () => HTMLElement | null) {
@@ -190,6 +188,10 @@ export class LayoutComponent implements OnInit, OnChanges, OnDestroy {
 
     let opened = false;
     this.activatedRoute.queryParams.pipe(takeUntil(this.ngUnsubscribe)).subscribe((params: Params) => {
+      if (this.unsaved && this.items && (this.activeItem || this.unsaved.detached)) {
+        this.followLink(params["active"]);
+        return;
+      }
       this.activeItemId = params["active"];
       // A link to an item shows its detail. Later changes come from the selection of this component.
       if (!opened || !this.activeItemId) {
@@ -207,6 +209,47 @@ export class LayoutComponent implements OnInit, OnChanges, OnDestroy {
         this.search.setValue(newSearch);
       }
     });
+  }
+
+  /** A link or the browser history leads to an item of a page with a draft. */
+  private followLink(id: string | undefined) {
+    if (this.unsaved?.detached && !id) {
+      return;
+    }
+    if (!id) {
+      this.pane.restoreDetail(false);
+    }
+    const item = this.items?.find(candidate => candidate.getId() === id);
+    if (item && item.getId() !== this.activeItem?.getId()) {
+      this.choose(item);
+    } else {
+      this.setActiveItem(this.activeItem);
+    }
+  }
+
+  /**
+   * The user wants another item. The list reports a click as selected and as opened.
+   * @returns resolves when the URL names the item, undefined if that needs no navigation or the user is asked first
+   */
+  protected choose(item: Item): Promise<unknown> | undefined {
+    if (item === this.activeItem || item === this.pendingItem) {
+      return undefined;
+    }
+    const unsaved = this.unsaved;
+    if (!unsaved?.dirty || (!unsaved.detached && item.getId() === this.activeItem?.getId())) {
+      return this.select(item, true);
+    }
+    this.pendingItem = item;
+    unsaved.confirmLeave().subscribe(leave => {
+      this.pendingItem = undefined;
+      if (leave) {
+        // the list may have been loaded again in the meantime
+        this.select(this.items?.find(current => current.getId() === item.getId()) ?? item, true);
+      } else {
+        this.setActiveItem(this.activeItem);
+      }
+    });
+    return undefined;
   }
 
   private setActiveItemById(itemId: string | undefined, noClear = false) {
@@ -227,12 +270,16 @@ export class LayoutComponent implements OnInit, OnChanges, OnDestroy {
     }
 
     const active = this.activeItemId ?? null;
-    if (this.router.parseUrl(this.router.url).queryParamMap.get("active") === active) {
+    const path = this.router.url.split("?")[0];
+    // a selection that is still on its way to the URL counts as well, otherwise it would win over this one
+    const pending = this.router.currentNavigation()?.extractedUrl;
+    const url = pending?.toString().split("?")[0] === path ? pending : this.router.parseUrl(this.router.url);
+    if (url.queryParamMap.get("active") === active) {
       return undefined;
     }
     const phone = this.pane.isPhone();
     // merge keeps other query params, like the journal filter
-    return this.router.navigate([this.router.url.split("?")[0]], {
+    return this.router.navigate([path], {
       queryParams: { active },
       queryParamsHandling: "merge",
       replaceUrl: phone || !chosen,
@@ -264,6 +311,10 @@ export class LayoutComponent implements OnInit, OnChanges, OnDestroy {
       }
     }
 
+    if (this.unsaved && this.keepsActiveItem()) {
+      return;
+    }
+
     if (this.filteredItems && this.filteredItems.length > 0) {
       const foundIndex = this.filteredItems.findIndex((item: Item) => {
         return UtilService.isDefined(this.activeItemId) && item.getId() === this.activeItemId;
@@ -280,9 +331,26 @@ export class LayoutComponent implements OnInit, OnChanges, OnDestroy {
     }
   }
 
-  onActiveItemChange(item?: Item) {
-    this.setActiveItem(item);
+  private keepsActiveItem(): boolean {
+    const current = this.items?.find(item => item.getId() === this.activeItemId);
+    if (this.unsaved?.detached) {
+      return true;
+    }
+    if (current) {
+      this.onActiveItemChange(current);
+    }
+    return !!current || !!this.unsaved?.dirty;
+  }
+
+  /** @returns resolves when the URL names the item, undefined if it already does */
+  onActiveItemChange(item?: Item): Promise<unknown> | undefined {
+    return this.select(item);
+  }
+
+  private select(item?: Item, chosen = false): Promise<unknown> | undefined {
+    const navigation = this.setActiveItem(item, chosen);
     this.activeItemChange.emit(this.activeItem);
+    return navigation;
   }
 
   onCaseSensitiveChanged() {

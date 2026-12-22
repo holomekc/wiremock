@@ -1,4 +1,48 @@
+@import "../../../variables";
+
+// the detail scrolls, not the page, so the save bar stays in view
+:host {
+  min-height: 0;
+}
+
 :host(.wmImportDropActive) {
-  outline: 2px dashed var(--bs-primary);
+  outline: 2px dashed var(--wm-accent);
   outline-offset: -4px;
+}
+
+.wmNoCaret::after {
+  display: none;
+}
+
+.wmDetail {
+  display: flex;
+  flex-direction: column;
+
+  > * {
+    flex: none;
+  }
+}
+
+.wmUrlLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 10px;
+  padding: 0 16px 14px;
+
+  .wmUrl {
+    flex: 1 1 300px;
+    width: auto;
+  }
+}
+
+.wmDetail > .wmJson {
+  position: relative;
+  flex: 1 0 320px;
+}
+
+@include phone {
+  .wmUrlLine .wmUrl {
+    flex-basis: 200px;
+  }
 }

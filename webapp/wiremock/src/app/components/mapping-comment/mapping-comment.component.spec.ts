@@ -74,6 +74,19 @@ describe("MappingCommentComponent", () => {
     expect(setMessage.calls.mostRecent().args[0].type).toBe(MessageType.INFO);
   });
 
+  it("keeps fields the page does not know", async () => {
+    await setMapping(
+      new StubMapping().deserialize(<any>{ uuid: "a", request: { url: "/", basicAuth: { username: "u" } }, x: 1 })
+    );
+    await type("new");
+
+    saveButton().click();
+
+    const saved = JSON.parse(saveMapping.calls.mostRecent().args[1]);
+    expect(saved.x).toBe(1);
+    expect(saved.request.basicAuth).toEqual({ username: "u" });
+  });
+
   it("does not change the shown mapping object while saving", async () => {
     const shown = mapping("a", "old");
     await setMapping(shown);

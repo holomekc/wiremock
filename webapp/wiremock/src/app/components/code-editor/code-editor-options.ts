@@ -41,4 +41,6 @@ export const toMonacoOptions = (options: CodeEditorOptions): editor.IEditorOptio
   fixedOverflowWidgets: true,
   automaticLayout: true,
   tabSize: 2,
+  // at its end the page scrolls on
+  scrollbar: { alwaysConsumeMouseWheel: false },
 });

@@ -63,13 +63,13 @@
   } @else if (showTree()) {
     <wm-tree-view
       [items]="filteredItems"
-      [activeItem]="activeItem"
+      [activeItem]="pendingItem ?? activeItem"
       (activeItemChange)="choose($event)"
       (itemOpen)="openDetail($event)"></wm-tree-view>
   } @else {
     <wm-list-view
       [items]="filteredItems"
-      [activeItem]="activeItem"
+      [activeItem]="pendingItem ?? activeItem"
       (activeItemChange)="choose($event)"
       (itemOpen)="openDetail($event)"></wm-list-view>
   }
