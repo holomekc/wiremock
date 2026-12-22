@@ -31,6 +31,7 @@
                     [id]="item.getId() + '-wmProxyEnable'"
                     autocomplete="off"
                     [checked]="item.isProxyEnabled()"
+                    wmWriteAction
                     (click)="enableProxy(item)" />
                   <label
                     class="btn btn-outline-info wmProxyEnable"
@@ -48,6 +49,7 @@
                     [id]="item.getId() + '-wmProxyDisable'"
                     autocomplete="off"
                     [checked]="!item.isProxyEnabled()"
+                    wmWriteAction
                     (click)="disableProxy(item)" />
                   <label
                     class="btn btn-outline-info wmProxyDisable"

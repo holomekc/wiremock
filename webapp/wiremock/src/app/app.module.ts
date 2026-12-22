@@ -1,5 +1,6 @@
 import { BrowserModule } from "@angular/platform-browser";
-import { NgModule } from "@angular/core";
+import { inject, NgModule, provideAppInitializer } from "@angular/core";
+import { firstValueFrom } from "rxjs";
 
 import { AppRoutingModule } from "./app-routing.module";
 import { AppComponent } from "./app.component";
@@ -38,6 +39,7 @@ import {
   faExchangeAlt,
   faFileAlt,
   faFolder,
+  faKey,
   faLink,
   faList,
   faMoon,
@@ -54,6 +56,8 @@ import {
   faTimes,
   faTrash,
   faUpload,
+  faUser,
+  faUsers,
 } from "@fortawesome/free-solid-svg-icons";
 import { ListViewComponent } from "./components/list-view/list-view.component";
 import { MatchedComponent } from "./components/matched/matched.component";
@@ -91,6 +95,8 @@ import { FilesComponent } from "./components/files/files.component";
 import { FileNameComponent } from "./dialogs/file-name/file-name.component";
 import { ConfirmDialogComponent } from "./dialogs/confirm-dialog/confirm-dialog.component";
 import { AuthInterceptor } from "./interceptors/auth-interceptor";
+import { LoginService } from "./services/login.service";
+import { WriteActionDirective } from "./directives/write-action.directive";
 
 @NgModule({
   declarations: [
@@ -143,6 +149,7 @@ import { AuthInterceptor } from "./interceptors/auth-interceptor";
     NgbPaginationModule,
     NgbToastModule,
     HighlightModule,
+    WriteActionDirective,
   ],
   providers: [
     WiremockService,
@@ -170,6 +177,8 @@ import { AuthInterceptor } from "./interceptors/auth-interceptor";
       useClass: AuthInterceptor,
       multi: true,
     },
+    // detect the auth mode (session / basic / none) before the first navigation
+    provideAppInitializer(() => firstValueFrom(inject(LoginService).init())),
   ],
   bootstrap: [AppComponent],
 })
@@ -211,5 +220,8 @@ export class AppModule {
     library.addIcons(faArrowUp);
     library.addIcons(faArrowDown);
     library.addIcons(faDoorOpen);
+    library.addIcons(faKey);
+    library.addIcons(faUser);
+    library.addIcons(faUsers);
   }
 }

@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2013-2025 Thomas Akehurst
+ * Copyright (C) 2013-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,6 +19,7 @@ import com.github.tomakehurst.wiremock.common.*;
 import com.github.tomakehurst.wiremock.common.filemaker.FilenameMaker;
 import com.github.tomakehurst.wiremock.extension.ExtensionDeclarations;
 import com.github.tomakehurst.wiremock.extension.Extensions;
+import com.github.tomakehurst.wiremock.gui.auth.AdminAuthSettings;
 import com.github.tomakehurst.wiremock.http.CaseInsensitiveKey;
 import com.github.tomakehurst.wiremock.http.HttpServerFactory;
 import com.github.tomakehurst.wiremock.http.ThreadPoolFactory;
@@ -119,6 +120,11 @@ public interface Options {
   Authenticator getAdminAuthenticator();
 
   boolean getHttpsRequiredForAdminApi();
+
+  /** The opt-in session login for the admin API and web app, disabled by default. */
+  default AdminAuthSettings getAdminAuthSettings() {
+    return AdminAuthSettings.DISABLED;
+  }
 
   default Function<Extensions, NotMatchedRenderer> getNotMatchedRendererFactory() {
     return PlainTextStubNotMatchedRenderer::new;

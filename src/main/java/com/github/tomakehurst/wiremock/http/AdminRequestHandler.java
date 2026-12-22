@@ -110,6 +110,14 @@ public class AdminRequestHandler extends AbstractRequestHandler {
     return url.replace(ADMIN_CONTEXT_ROOT, "");
   }
 
+  /** Bodies of the session login routes contain passwords, setup and API tokens. */
+  @Override
+  protected String loggableBody(Request request) {
+    return Urls.getPath(withoutAdminRoot(request.getUrl())).startsWith("/auth/")
+        ? "<redacted>"
+        : super.loggableBody(request);
+  }
+
   @Override
   protected HttpHeaders loggableHeaders(Request request) {
     return new HttpHeaders(

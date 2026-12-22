@@ -6,13 +6,13 @@
   <ng-template #actions let-activeItem>
     <div class="btn-group" role="group">
       @if (editMode === State.NEW) {
-        <button type="button" class="btn btn-secondary" (click)="saveNewMapping()">
+        <button type="button" class="btn btn-secondary" wmWriteAction (click)="saveNewMapping()">
           <fa-icon icon="save"></fa-icon>
           Save
         </button>
       }
       @if (editMode === State.EDIT) {
-        <button type="button" class="btn btn-secondary" (click)="saveEditMapping(activeItem)">
+        <button type="button" class="btn btn-secondary" wmWriteAction (click)="saveEditMapping(activeItem)">
           <fa-icon icon="save"></fa-icon>
           Save
         </button>
@@ -121,11 +121,11 @@
               Download
             </button>
             <input type="file" class="file-input hidden" (change)="uploadFile($event)" #fileUpload />
-            <button type="button" class="dropdown-item" (click)="fileUpload.click()">
+            <button type="button" class="dropdown-item" wmWriteAction (click)="fileUpload.click()">
               <fa-icon icon="upload"></fa-icon>
               Upload
             </button>
-            <button type="button" class="dropdown-item" (click)="deleteFile()" [disabled]="!bodyFileName">
+            <button type="button" class="dropdown-item" wmWriteAction (click)="deleteFile()" [disabled]="!bodyFileName">
               <fa-icon icon="trash"></fa-icon>
               Delete
             </button>
@@ -138,19 +138,25 @@
       }
 
       @if (editMode === State.NORMAL) {
-        <button type="button" class="btn btn-secondary" (click)="newMapping()">
+        <button type="button" class="btn btn-secondary" wmWriteAction (click)="newMapping()">
           <fa-icon icon="plus"></fa-icon>
           New
         </button>
         <button
           type="button"
           class="btn btn-secondary"
+          wmWriteAction
           (click)="editMapping(activeItem)"
           [disabled]="!activeItem || (activeItem.isProxy() && !activeItem.isProxyEnabled())">
           <fa-icon icon="pencil-alt"></fa-icon>
           Edit
         </button>
-        <button type="button" class="btn btn-secondary" (click)="removeMapping(activeItem)" [disabled]="!activeItem">
+        <button
+          type="button"
+          class="btn btn-secondary"
+          wmWriteAction
+          (click)="removeMapping(activeItem)"
+          [disabled]="!activeItem">
           <fa-icon icon="trash"></fa-icon>
           Remove
         </button>
@@ -159,16 +165,16 @@
             Mappings
           </button>
           <div ngbDropdownMenu class="dropdown-menu">
-            <button type="button" class="dropdown-item" (click)="saveMappings()">
+            <button type="button" class="dropdown-item" wmWriteAction (click)="saveMappings()">
               <fa-icon icon="save"></fa-icon>
               Save Mappings
             </button>
-            <button type="button" class="dropdown-item" (click)="resetMappings()">
+            <button type="button" class="dropdown-item" wmWriteAction (click)="resetMappings()">
               <fa-icon icon="sync-alt"></fa-icon>
               Reset Mappings
             </button>
             <div class="dropdown-divider"></div>
-            <button type="button" class="dropdown-item" (click)="removeAllMappings()">
+            <button type="button" class="dropdown-item" wmWriteAction (click)="removeAllMappings()">
               <fa-icon icon="trash"></fa-icon>
               Remove all Mappings
             </button>
@@ -179,7 +185,7 @@
             Scenarios
           </button>
           <div ngbDropdownMenu class="dropdown-menu">
-            <button type="button" class="dropdown-item" (click)="resetAllScenarios()">
+            <button type="button" class="dropdown-item" wmWriteAction (click)="resetAllScenarios()">
               <fa-icon icon="sync-alt"></fa-icon>
               Reset all Scenarios
             </button>

@@ -47,6 +47,30 @@ The gui is part of the Wiremock admin interface. Therefore, just open the follow
 
 \<Wiremock baseUrl\>/__admin/webapp
 
+## Login (optional)
+
+By default the admin API and the GUI are open (or protected by `--admin-api-basic-auth`). With
+`--admin-auth=session` WireMock gets user accounts and a login page instead:
+
+| Option                         | Environment variable                | Description                                                         |
+|--------------------------------|-------------------------------------|---------------------------------------------------------------------|
+| `--admin-auth=session`         | `WIREMOCK_ADMIN_AUTH=session`       | Enables the login. Cannot be combined with `--admin-api-basic-auth` |
+| `--admin-auth-dir=<dir>`       | `WIREMOCK_ADMIN_AUTH_DIR`           | Where `users.json` and `tokens.json` live. Default `<root-dir>/auth` |
+| `--admin-auth-trust-proxy`     | `WIREMOCK_ADMIN_AUTH_TRUST_PROXY`   | Trust `X-Forwarded-For`/`-Proto` of a reverse proxy                 |
+| `--admin-auth-cors-origins=..` | `WIREMOCK_ADMIN_AUTH_CORS_ORIGINS`  | Comma separated origins allowed to call the admin API cross-origin  |
+
+- **First start:** as long as no user exists, WireMock logs a one-time setup link
+  (`.../__admin/webapp/setup#token=...`, valid 15 minutes, a restart creates a new one). Open it and create the
+  first admin. There is no default password.
+- **Roles:** `ADMIN` may do everything, `READ_ONLY` may only read mappings, requests, files etc. Users and API
+  tokens are managed in the GUI under *Users*.
+- **Scripts/CI:** create an API token in the GUI and send it as `Authorization: Bearer wmt_...`. Tokens need no
+  CSRF header.
+- Passwords are stored as Argon2id hashes, tokens only as SHA-256 hashes. Sessions are kept in memory (a restart
+  logs everyone out) and expire after 12 hours without activity.
+- Behind a TLS terminating proxy set `--admin-auth-trust-proxy` so the session cookie gets the `Secure` flag.
+  Without `--admin-auth-cors-origins` the admin API only accepts same-origin browser calls.
+
 ## Folder view
 
 Since 2.32.0.2
