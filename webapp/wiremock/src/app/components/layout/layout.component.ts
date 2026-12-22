@@ -49,9 +49,9 @@ export class LayoutComponent implements OnInit, OnChanges, OnDestroy {
   @ContentChild("content") content!: TemplateRef<{
     $implicit: Item | undefined;
   }>;
-  /** Buttons next to the search. */
+  /** Buttons next to the heading. */
   @ContentChild("listActions") listActions?: TemplateRef<unknown>;
-  /** Entries for the menu next to the search: button.dropdown-item. */
+  /** Entries for the menu next to the heading: button.dropdown-item. */
   @ContentChild("listMenu") listMenu?: TemplateRef<unknown>;
   /** A line below the search. */
   @ContentChild("listFilter") listFilter?: TemplateRef<unknown>;
@@ -62,6 +62,9 @@ export class LayoutComponent implements OnInit, OnChanges, OnDestroy {
 
   @ViewChild("listPane") private listPane!: ElementRef<HTMLElement>;
   @ViewChild("detailPane") private detailPane!: ElementRef<HTMLElement>;
+
+  @Input()
+  heading = "";
 
   @Input()
   items?: Item[];

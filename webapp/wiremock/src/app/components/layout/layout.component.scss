@@ -34,14 +34,22 @@
   display: none;
 }
 
+.wmListHead h1 {
+  flex: 1;
+  min-width: 0;
+  margin: 0 0 0 4px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
 .wmSearch {
   display: flex;
-  flex: 1 1 140px;
+  flex: 1 0 100%;
   align-items: center;
   gap: 7px;
   min-width: 0;
-  min-height: 32px;
-  padding: 0 9px;
+  min-height: 34px;
+  padding: 0 4px 0 9px;
   border: 1px solid var(--wm-edge);
   border-radius: 6px;
   background: var(--wm-bg);
@@ -63,11 +71,16 @@
   }
 
   button {
-    margin-right: -6px;
     padding: 4px 6px;
     border: 0;
+    border-radius: 4px;
     background: none;
     color: inherit;
+
+    &[aria-pressed="true"] {
+      background: var(--wm-accent);
+      color: var(--wm-on-accent);
+    }
   }
 }
 
@@ -109,6 +122,7 @@
   min-width: 0;
   min-height: 0;
   outline: 0;
+  container: detail / inline-size;
 }
 
 #wmContent {

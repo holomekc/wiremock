@@ -13,20 +13,24 @@ look in `src/ui.scss`, colours in `src/theme.scss`.
 - Below 700px: bottom navigation, list or detail with Back. In SCSS `@include phone { }` from `variables.scss`.
 - Everything works with the keyboard, focus is visible, targets are at least 40px high on a phone.
 - Controls that change WireMock carry `wmWriteAction`.
+- Actions of the open item are visible buttons, not a menu. A menu is for rare actions of a list or a row.
 
 ## Page
 
 ```html
-<wm-layout [items]="items" [supportsTreeView]="true" (activeItemChange)="select($event)">
+<wm-layout heading="Things" [items]="items" [supportsTreeView]="true" (activeItemChange)="select($event)">
   <ng-template #listActions><button class="btn btn-secondary" wmWriteAction>New</button></ng-template>
   <ng-template #listMenu><button class="dropdown-item">Export</button></ng-template>
   <ng-template #listFilter><wm-seg label="Show" [options]="filters" [(value)]="filter"></wm-seg></ng-template>
   <ng-template #content let-item>
     <wm-detail-head
-      ><b wmTitle class="wmTitle">{{ item?.name }}</b><button wmActions class="btn">Test</button></wm-detail-head
+      ><b wmTitle class="wmTitle">{{ item?.name }}</b
+      ><button wmActions class="btn btn-secondary wmIconButton" title="Remove" aria-label="Remove" wmWriteAction>
+        <fa-icon icon="trash"></fa-icon> <span>Remove</span>
+      </button></wm-detail-head
     >
     <div class="wmScroll">
-      <wm-band heading="Request"></wm-band>
+      <wm-band heading="Request" tone="request"></wm-band>
       <div class="wmSection">...</div>
     </div>
     <wm-save-bar [visible]="dirty" (save)="save()" (discard)="discard()"></wm-save-bar>
@@ -44,7 +48,8 @@ On a phone the open detail has an own history entry, so the system Back button r
 
 | Block         | Use                                                                                                              |
 | ------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Band          | `<wm-band heading="Response"><b>200</b><button wmActions class="btn btn-ghost">Add</button></wm-band>`           |
+| Band          | `<wm-band heading="Response" tone="response"><button wmActions>Add</button></wm-band>`                           |
+| Icon button   | `btn wmIconButton` in `wmActions`, text in a `<span>` that a narrow detail hides, so also a `title`              |
 | Fact          | `<wm-fact label="Host" [value]="host" tone="bad"></wm-fact>`, more than 200 characters get "Show all"            |
 | Editable row  | `<wm-edit-row label="Header" [removable]="true" (remove)="..."> fields </wm-edit-row>`                           |
 | Text field    | `<textarea wmAutoGrow singleLine class="wmField" [(ngModel)]="url"></textarea>`, also `wmTitle`, `wmUrl`         |

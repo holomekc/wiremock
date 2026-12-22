@@ -1,49 +1,109 @@
-<wm-band heading="Test">
+<form class="wmTestLine" (submit)="$event.preventDefault(); send()">
+  <select
+    class="wmField wmMethod"
+    id="wmTestMethod"
+    aria-label="Method"
+    [attr.data-method]="request.method"
+    (change)="request.method = $any($event.target).value">
+    @for (method of methods; track method) {
+      <option [value]="method" [selected]="method === request.method">{{ method }}</option>
+    }
+  </select>
+  <textarea
+    wmAutoGrow
+    singleLine
+    class="wmField wmUrl"
+    id="wmTestUrl"
+    placeholder="URL"
+    aria-label="URL"
+    [value]="request.url"
+    (input)="request.url = $any($event.target).value"></textarea>
+  <button type="submit" class="btn btn-primary" id="wmSend"><fa-icon icon="paper-plane"></fa-icon> Send</button>
+</form>
+<wm-band heading="Request" tone="request">
   <ng-container ngProjectAs="[wmActions]">
-    <button type="button" class="btn btn-secondary" id="wmSend" (click)="send()">
-      <fa-icon icon="paper-plane"></fa-icon> Send
-    </button>
-    <button type="button" class="btn btn-ghost" title="Close" aria-label="Close test" (click)="closed.emit()">
-      <fa-icon icon="times"></fa-icon>
+    @if (changed) {
+      <button type="button" class="btn btn-ghost" id="wmTestReset" (click)="reset()">Reset</button>
+    }
+    <button
+      type="button"
+      class="btn btn-ghost"
+      id="wmTestAddHeader"
+      (click)="request.headers.push({ name: '', value: '' })">
+      <fa-icon icon="plus"></fa-icon> Header
     </button>
   </ng-container>
 </wm-band>
 <div class="wmSection">
-  <div role="status">
-    @if (error) {
-      <p class="wmResult wmBad">{{ error }}</p>
-    }
+  @for (header of request.headers; track header) {
+    <wm-edit-row label="Header" class="wmTestHeader" [removable]="true" (remove)="request.headers.splice($index, 1)">
+      <input
+        type="text"
+        class="wmField wmMono wmHeaderName"
+        placeholder="Name"
+        aria-label="Name"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+        [value]="header.name"
+        (input)="header.name = $any($event.target).value" />
+      <textarea
+        wmAutoGrow
+        singleLine
+        class="wmField"
+        placeholder="Value"
+        aria-label="Value"
+        [value]="header.value"
+        (input)="header.value = $any($event.target).value"></textarea>
+    </wm-edit-row>
+  }
+  <div class="wmTestBody">
+    <span class="wmMute">Body</span>
+    <div class="wmTestEditor">
+      <wm-code-editor
+        raw
+        [code]="request.body"
+        [language]="bodyLanguage"
+        [options]="bodyOptions"
+        (valueChange)="request.body = $event"></wm-code-editor>
+    </div>
+  </div>
+</div>
+<div #answer>
+  <wm-band heading="Response" tone="response">
     @if (result; as result) {
-      <p class="wmResult">
-        <b class="wmMono" [class.wmGood]="result.status < 400" [class.wmBad]="result.status >= 400">{{
-          result.status
-        }}</b>
+      <b class="wmMono" [class.wmGood]="result.status < 400" [class.wmBad]="result.status >= 400">{{
+        result.status
+      }}</b>
+      <span class="wmMute">{{ result.duration }} ms</span>
+    }
+  </wm-band>
+  <div class="wmSection">
+    <div role="status">
+      @if (error) {
+        <p class="wmResult wmBad">{{ error }}</p>
+      } @else if (result; as result) {
         @if (matched) {
-          <span class="wmGood"><fa-icon icon="check"></fa-icon> Matched</span>
+          <p class="wmResult wmGood"><fa-icon icon="check"></fa-icon> Matched</p>
         } @else if (result.known) {
-          <span class="wmBad"><fa-icon icon="times"></fa-icon> No match</span>
-          @if (result.mappingId) {
-            <a routerLink="/mappings" [queryParams]="{ active: result.mappingId }">{{ titleOf(result.mappingId) }}</a>
-          }
+          <p class="wmResult">
+            <span class="wmBad"><fa-icon icon="times"></fa-icon> No match</span>
+            @if (result.mappingId) {
+              <a routerLink="/mappings" [queryParams]="{ active: result.mappingId }">{{ titleOf(result.mappingId) }}</a>
+            }
+          </p>
         }
-        <span class="wmMute">{{ result.duration }} ms</span>
-      </p>
+      } @else {
+        <p class="wmResult wmMute">Not sent yet</p>
+      }
+    </div>
+    @if (result; as result) {
+      @if (result.body) {
+        <wm-code-entry [code]="result.body" [language]="result.language"></wm-code-entry>
+      }
+      @for (header of result.headers; track header.name) {
+        <wm-fact [label]="header.name" [value]="header.value"></wm-fact>
+      }
     }
   </div>
-  @if (result; as result) {
-    @if (result.body) {
-      <wm-code-entry [code]="result.body" [language]="result.language"></wm-code-entry>
-    }
-    @for (header of result.headers; track header.name) {
-      <wm-fact [label]="header.name" [value]="header.value"></wm-fact>
-    }
-  }
-  <textarea
-    wmAutoGrow
-    class="wmField"
-    id="wmTestRequest"
-    placeholder="GET /"
-    aria-label="Request"
-    [value]="request"
-    (input)="request = $any($event.target).value"></textarea>
 </div>

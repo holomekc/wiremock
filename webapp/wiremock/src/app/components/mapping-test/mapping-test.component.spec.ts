@@ -10,17 +10,28 @@ describe("MappingTestComponent", () => {
   let fixture: ComponentFixture<MappingTestComponent>;
   let test: jasmine.Spy;
 
-  const field = (): HTMLTextAreaElement => fixture.nativeElement.querySelector("#wmTestRequest");
+  const el = <T extends HTMLElement = HTMLElement>(selector: string): T =>
+    fixture.nativeElement.querySelector(selector);
+  const url = () => el<HTMLTextAreaElement>("#wmTestUrl");
+  const rows = () => Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll(".wmTestHeader"));
+  const answerBand = () => el("wm-band[data-tone=response]").textContent;
   const result = (): HTMLElement => fixture.nativeElement.querySelector(".wmResult");
   const send = () => {
-    fixture.nativeElement.querySelector("#wmSend").click();
+    el("#wmSend").click();
+    update();
+  };
+  const update = () => {
     fixture.changeDetectorRef.markForCheck();
     fixture.detectChanges();
   };
-  const type = (text: string) => {
-    field().value = text;
-    field().dispatchEvent(new Event("input"));
-    fixture.detectChanges();
+  const click = (selector: string) => {
+    el(selector).click();
+    update();
+  };
+  const type = (field: HTMLTextAreaElement | HTMLInputElement | HTMLSelectElement, text: string) => {
+    field.value = text;
+    field.dispatchEvent(new Event(field instanceof HTMLSelectElement ? "change" : "input"));
+    update();
   };
   const answer = (status: number, id?: string) =>
     of(new HttpResponse({ status, body: '{"a":1}', headers: new HttpHeaders(id ? { "matched-stub-id": id } : {}) }));
@@ -35,13 +46,52 @@ describe("MappingTestComponent", () => {
     fixture.detectChanges();
   });
 
-  it("sends the suggested request and shows the answer directly below Send", () => {
+  it("sends the suggested request and shows the answer", () => {
     send();
 
-    expect(test).toHaveBeenCalledOnceWith("/a", "PUT", undefined, { "content-type": "application/json" });
-    expect(result().textContent).toContain("200");
+    expect(test).toHaveBeenCalledOnceWith("/a", "PUT", undefined, {});
+    expect(answerBand()).toContain("200");
     expect(result().textContent).toContain("Matched");
-    expect(result().compareDocumentPosition(field()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("scrolls to the answer, also to an error", async () => {
+    const scroll = spyOn(Element.prototype, "scrollIntoView");
+    send();
+    await fixture.whenStable();
+    expect(scroll).toHaveBeenCalledTimes(1);
+
+    type(url(), "");
+    send();
+    await fixture.whenStable();
+    expect(scroll).toHaveBeenCalledTimes(2);
+  });
+
+  it("sends what is in the fields", () => {
+    type(el<HTMLSelectElement>("#wmTestMethod"), "POST");
+    type(url(), "/b?c=1");
+    click("#wmTestAddHeader");
+    click("#wmTestAddHeader");
+    type(rows()[0].querySelector("input")!, "X-A");
+    type(rows()[0].querySelector("textarea")!, "1");
+    type(rows()[1].querySelector("input")!, "X-B");
+    fixture.componentInstance.request.body = "text";
+
+    send();
+    expect(test).toHaveBeenCalledOnceWith("/b?c=1", "POST", "text", { "X-A": "1", "X-B": "" });
+
+    rows()[0].querySelector<HTMLElement>(".wmRemove")!.click();
+    send();
+    expect(test.calls.mostRecent().args[3]).toEqual({ "X-B": "" });
+  });
+
+  it("goes back to the suggested request", () => {
+    expect(el("#wmTestReset")).toBeNull();
+    type(url(), "/other");
+
+    click("#wmTestReset");
+
+    expect(url().value).toBe("/a");
+    expect(el("#wmTestReset")).toBeNull();
   });
 
   it("links to the mapping that answered instead", () => {
@@ -65,7 +115,7 @@ describe("MappingTestComponent", () => {
     let getRequests: jasmine.Spy;
 
     beforeEach(() => {
-      type("PUT /{a}");
+      type(url(), "/{a}");
       test.and.returnValue(answer(200).pipe(delay(0)));
       getRequests = spyOn(TestBed.inject(WiremockService), "getRequests");
     });
@@ -98,8 +148,8 @@ describe("MappingTestComponent", () => {
 
       await sendAndWait();
 
-      expect(result().textContent).toContain("200");
-      expect(result().textContent).not.toMatch(/match/i);
+      expect(answerBand()).toContain("200");
+      expect(fixture.nativeElement.textContent).not.toMatch(/match/i);
     });
   });
 
@@ -109,7 +159,7 @@ describe("MappingTestComponent", () => {
 
     send();
 
-    expect(result().textContent).toContain("503");
+    expect(answerBand()).toContain("503");
     expect(result().textContent).toContain("Matched");
   });
 
@@ -119,7 +169,7 @@ describe("MappingTestComponent", () => {
     expect(result().classList).toContain("wmBad");
 
     test.calls.reset();
-    type("GET");
+    type(url(), "");
     send();
     expect(result().textContent).toBe("No URL");
     expect(test).not.toHaveBeenCalled();
@@ -128,12 +178,12 @@ describe("MappingTestComponent", () => {
   it("keeps a typed request when the mapping is saved", () => {
     fixture.componentRef.setInput("stub", { request: { url: "/b" } });
     fixture.detectChanges();
-    expect(field().value).toContain("/b");
+    expect(url().value).toBe("/b");
 
-    type("GET /mine");
+    type(url(), "/mine");
     fixture.componentRef.setInput("stub", { request: { url: "/c" } });
     fixture.detectChanges();
 
-    expect(field().value).toBe("GET /mine");
+    expect(url().value).toBe("/mine");
   });
 });

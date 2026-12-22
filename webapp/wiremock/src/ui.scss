@@ -74,6 +74,16 @@ wm-band {
   padding: 0 16px;
   background: var(--wm-band);
 
+  &[data-tone="request"] {
+    background: var(--wm-band-request);
+    box-shadow: inset 4px 0 var(--wm-get);
+  }
+
+  &[data-tone="response"] {
+    background: var(--wm-band-response);
+    box-shadow: inset 4px 0 var(--wm-post);
+  }
+
   // an open menu lies above the next band
   &:has(.dropdown-menu.show) {
     z-index: 8;
@@ -393,6 +403,13 @@ wm-detail-head {
   }
 }
 
+// Buttons with an icon and a <span>: in a narrow detail only the icon is left
+@container detail (max-width: 700px) {
+  .wmHeadActions > .wmIconButton > span {
+    display: none;
+  }
+}
+
 // Rows of the tree and the list
 .wmRows {
   margin: 0;
@@ -612,6 +629,10 @@ wm-list-row {
     > .wmHeadActions {
       flex: 1 1 0;
       justify-content: flex-end;
+
+      > .wmIconButton {
+        min-width: 40px;
+      }
     }
 
     > .wmToggleList {

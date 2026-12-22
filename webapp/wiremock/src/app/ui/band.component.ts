@@ -7,7 +7,10 @@ import { ChangeDetectionStrategy, Component, input } from "@angular/core";
     <ng-content></ng-content>
     <div class="wmBandActions"><ng-content select="[wmActions]"></ng-content></div>`,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { "[attr.data-tone]": "tone()" },
 })
 export class BandComponent {
   readonly heading = input.required<string>();
+  /** Colour of the band, to find the two halves of a mapping or a request at a glance. */
+  readonly tone = input<"request" | "response">();
 }

@@ -68,6 +68,34 @@ describe("LayoutComponent panes", () => {
     expect(el(".content").textContent).toBe("one");
   });
 
+  it("switches Match case next to the search", () => {
+    create();
+    load();
+    const type = (text: string) => {
+      const field = el<HTMLInputElement>("#wmSearchInput");
+      field.value = text;
+      field.dispatchEvent(new Event("input"));
+      jasmine.clock().tick(1000);
+      fixture.detectChanges();
+    };
+    const matchCase = () => el("#wmMatchCase");
+    jasmine.clock().install();
+    try {
+      type("ONE");
+      expect(el('li[id="one"]')).not.toBeNull();
+      expect(matchCase().getAttribute("aria-pressed")).toBe("false");
+
+      matchCase().click();
+      jasmine.clock().tick(1000);
+      fixture.detectChanges();
+
+      expect(matchCase().getAttribute("aria-pressed")).toBe("true");
+      expect(el('li[id="one"]')).toBeNull();
+    } finally {
+      jasmine.clock().uninstall();
+    }
+  });
+
   it("starts with the list and opens the detail on click, also for the selected item", () => {
     create();
     load();

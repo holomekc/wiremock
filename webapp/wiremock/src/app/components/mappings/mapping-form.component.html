@@ -1,4 +1,4 @@
-<wm-band heading="Request">
+<wm-band heading="Request" tone="request">
   @if (!readOnly) {
     <div wmActions ngbDropdown placement="bottom-end bottom-start">
       <button
@@ -84,7 +84,7 @@
   }
 </div>
 
-<wm-band heading="Response">
+<wm-band heading="Response" tone="response">
   @if (!proxied || form.errorOf("status")) {
     <input
       type="text"
@@ -324,7 +324,7 @@
         </button>
         <div ngbDropdownMenu>
           @for (helper of templateHelpers; track helper.name) {
-            <button type="button" ngbDropdownItem (click)="copyHelper(helper.name, helper.text)">
+            <button type="button" ngbDropdownItem (click)="copy(helper.name, helper.text)">
               {{ helper.name }}
             </button>
           }
@@ -347,35 +347,46 @@
         [readOnly]="readOnly"
         [value]="form.text('bodyFileName')"
         (input)="form.setText('bodyFileName', $any($event.target).value)"></textarea>
-      <input type="file" class="hidden" aria-label="Upload file" (change)="uploadFile($event)" #fileInput />
-      <div ngbDropdown class="d-inline-block" placement="bottom-end bottom-start">
+      <input type="file" class="hidden" aria-label="Body file" (change)="uploadFile($event)" #fileInput />
+      <div class="wmFileActions">
+        @if (form.text("bodyFileName")) {
+          <a
+            class="btn btn-ghost"
+            title="Open file"
+            aria-label="Open file"
+            routerLink="/files"
+            [queryParams]="{ active: form.text('bodyFileName') }"
+            ><fa-icon icon="file-alt"></fa-icon
+          ></a>
+          <button
+            type="button"
+            class="btn btn-ghost"
+            title="Download file"
+            aria-label="Download file"
+            (click)="downloadFile()">
+            <fa-icon icon="download"></fa-icon>
+          </button>
+        }
         <button
           type="button"
-          class="btn btn-ghost wmNoCaret"
-          id="wmFileMenu"
-          ngbDropdownToggle
-          title="File"
-          aria-label="File">
-          <fa-icon icon="ellipsis"></fa-icon>
+          class="btn btn-ghost"
+          title="Upload file"
+          aria-label="Upload file"
+          wmWriteAction
+          (click)="fileInput.click()">
+          <fa-icon icon="upload"></fa-icon>
         </button>
-        <div ngbDropdownMenu>
-          @if (form.text("bodyFileName")) {
-            <a ngbDropdownItem routerLink="/files" [queryParams]="{ active: form.text('bodyFileName') }"
-              ><fa-icon icon="file-alt"></fa-icon> Open</a
-            >
-          }
-          <button type="button" ngbDropdownItem wmWriteAction (click)="fileInput.click()">
-            <fa-icon icon="upload"></fa-icon> Upload
+        @if (form.text("bodyFileName")) {
+          <button
+            type="button"
+            class="btn btn-ghost"
+            title="Delete file"
+            aria-label="Delete file"
+            wmWriteAction
+            (click)="deleteFile()">
+            <fa-icon icon="trash"></fa-icon>
           </button>
-          @if (form.text("bodyFileName")) {
-            <button type="button" ngbDropdownItem (click)="downloadFile()">
-              <fa-icon icon="download"></fa-icon> Download
-            </button>
-            <button type="button" ngbDropdownItem wmWriteAction (click)="deleteFile()">
-              <fa-icon icon="trash"></fa-icon> Delete file
-            </button>
-          }
-        </div>
+        }
       </div>
     </wm-edit-row>
   }
@@ -554,15 +565,29 @@
         (input)="form.setText('comment', $any($event.target).value)"></textarea>
     </wm-edit-row>
   }
-  <wm-edit-row label="Keep after restart" data-row="persistent">
+  <wm-edit-row label="Persistent" data-row="persistent">
     <button
       wmSwitch
       wmWriteAction
       id="wmPersistent"
-      aria-label="Keep after restart"
+      aria-label="Persistent"
       [checked]="persistent"
       (checkedChange)="persistent = $event"></button>
   </wm-edit-row>
+  @if (editor.id; as id) {
+    <wm-edit-row label="ID" data-row="id">
+      <span class="wmMono wmId">{{ id }}</span>
+      <button
+        type="button"
+        class="btn btn-ghost"
+        id="wmCopyId"
+        title="Copy ID"
+        aria-label="Copy ID"
+        (click)="copy('ID', id)">
+        <fa-icon icon="copy"></fa-icon>
+      </button>
+    </wm-edit-row>
+  }
   @if (other.stub.length) {
     <button type="button" class="btn btn-ghost wmMore" data-more="settings" title="Edit as JSON" (click)="openJson()">
       <fa-icon icon="code"></fa-icon> {{ other.stub.join(", ") }}

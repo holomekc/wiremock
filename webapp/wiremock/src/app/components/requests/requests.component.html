@@ -1,4 +1,4 @@
-<wm-layout #layout [items]="filteredRequests" [emptyText]="emptyText()">
+<wm-layout #layout heading="Requests" [items]="filteredRequests" [emptyText]="emptyText()">
   <ng-template #listMenu>
     @for (option of limits; track option.value) {
       <button

@@ -11,6 +11,7 @@ import { MonacoLoaderService } from "../../services/monaco/monaco-loader.service
 import { WebSocketMessage, WebSocketService } from "../../services/web-socket.service";
 import { WiremockService } from "../../services/wiremock.service";
 import { FakeMonaco } from "../../testing/fake-monaco";
+import { UtilService } from "../../services/util.service";
 import { WiremockTestingModule } from "../../testing/wiremock-testing.module";
 import { PaneService } from "../../ui/pane.service";
 import { Message, MessageService, MessageType } from "../message/message.service";
@@ -71,7 +72,8 @@ describe("MappingsComponent editing", () => {
     items.find(item => item.textContent?.trim() === label)!.click();
     await settle();
   };
-  const view = (label: string) => click(all("wm-seg button").find(button => button.textContent?.trim() === label)!);
+  const viewButton = (label: string) => all("wm-seg button").find(button => button.textContent?.trim() === label);
+  const view = (label: string) => click(viewButton(label)!);
   const ctrlS = async () => {
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "s", ctrlKey: true, cancelable: true }));
     await settle();
@@ -488,7 +490,7 @@ describe("MappingsComponent editing", () => {
       expect(name()).toBe("fresh");
       expect(rows().length).toBe(4);
       expect(router.url).toContain("active=new-id");
-      expect(el("#wmTest")).not.toBeNull();
+      expect(viewButton("Test")).toBeDefined();
     });
 
     it("goes back to the mapping before when discarded", async () => {
@@ -695,7 +697,7 @@ describe("MappingsComponent editing", () => {
     it("is deleted only once confirmed", async () => {
       const deleteFile = spyOn(wiremock, "deleteFile").and.returnValue(of(undefined));
       await create();
-      const button = () => all('[data-row="bodyFileName"] button').find(b => b.textContent?.includes("Delete file"))!;
+      const button = () => el('[data-row="bodyFileName"] button[title="Delete file"]');
 
       await click(button());
       expect(confirm.calls.mostRecent().args[1].message).toContain("a.json");
@@ -736,6 +738,53 @@ describe("MappingsComponent editing", () => {
     });
   });
 
+  describe("testing", () => {
+    const testUrl = () => el<HTMLTextAreaElement>("#wmTestUrl");
+    const testShown = () => !!el("wm-mapping-test") && !el("wm-mapping-test").hidden;
+
+    it("shows the test instead of the form and keeps its request while the mapping is edited", async () => {
+      await create("/mappings?active=b");
+      await view("Test");
+      expect(testShown()).toBeTrue();
+      expect(el("#wmMappingUrl")).toBeNull();
+      await type(testUrl(), "/b?x=1");
+
+      await view("Form");
+      expect(testShown()).toBeFalse();
+      await type("#wmMappingName", "new");
+      await click(saveButton());
+      await view("Test");
+
+      expect(testUrl().value).toBe("/b?x=1");
+    });
+
+    it("starts with the form again for another mapping", async () => {
+      await create("/mappings?active=b");
+      await view("Test");
+
+      await click(rows()[0]);
+
+      expect(el("wm-mapping-test")).toBeNull();
+      expect(el("#wmMappingUrl")).not.toBeNull();
+    });
+
+    it("is not there for a mapping the server does not have yet", async () => {
+      await create();
+      await click("#wmNewMapping");
+
+      expect(viewButton("Test")).toBeUndefined();
+    });
+  });
+
+  it("copies the ID", async () => {
+    const copy = spyOn(UtilService, "copyToClipboard").and.returnValue(true);
+    await create("/mappings?active=b");
+
+    await click("#wmCopyId");
+
+    expect(copy).toHaveBeenCalledOnceWith("b");
+  });
+
   it("can only be read without the right to write", async () => {
     readOnly = true;
     server = [raw("a", { response: { headers: { A: "1" }, body: "x", bodyFileName: "f" }, scenarioName: "s" })];
@@ -744,7 +793,7 @@ describe("MappingsComponent editing", () => {
     expect(all<HTMLTextAreaElement>("textarea.wmField").every(field => field.readOnly)).toBeTrue();
     expect(all<HTMLSelectElement>("select.wmField").every(field => field.disabled)).toBeTrue();
     expect(all(".wmRemove, [data-add]")).toEqual([]);
-    expect(el("#wmTest")).not.toBeNull();
+    expect(viewButton("Test")).toBeDefined();
     expect(fake.editor.options["readOnly"]).toBeTrue();
   });
 });

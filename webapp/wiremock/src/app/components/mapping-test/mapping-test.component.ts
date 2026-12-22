@@ -1,19 +1,23 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
-  EventEmitter,
+  ElementRef,
   inject,
+  Injector,
   Input,
   OnChanges,
   OnDestroy,
-  Output,
+  ViewChild,
 } from "@angular/core";
 import { HttpErrorResponse, HttpHeaders, HttpResponse } from "@angular/common/http";
 import { EMPTY, Observable, of, Subscription, throwError } from "rxjs";
 import { catchError, filter, switchMap, tap } from "rxjs/operators";
 import { StubJson, toText } from "../../model/stub-form/json-tree";
 import { WiremockService } from "../../services/wiremock.service";
-import { parseRequest, RawRequest, requestFor } from "./raw-request";
+import { CodeEditorOptions } from "../code-editor/code-editor-options";
+import { UtilService } from "../../services/util.service";
+import { contentTypeOf, RawRequest, rawRequestOf, requestFor, TestRequest } from "./test-request";
 
 interface TestResult {
   /** 0 without an answer. */
@@ -34,13 +38,15 @@ const encodedUrl = (path: string): string => {
   return pathname + search;
 };
 
+const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
+
 const languageOf = (contentType: string | null): string =>
-  ["json", "xml"].find(language => (contentType ?? "json").includes(language)) ?? "text";
+  ["json", "xml"].find(language => (contentType || "json").includes(language)) ?? "text";
 
 /** Other requests can arrive between the answer and the look into the journal. */
 const JOURNAL_LIMIT = 20;
 
-/** Sends a request to WireMock and shows below Send what came back. */
+/** Sends a request to WireMock and shows what came back. */
 @Component({
   selector: "wm-mapping-test",
   templateUrl: "./mapping-test.component.html",
@@ -54,11 +60,15 @@ export class MappingTestComponent implements OnChanges, OnDestroy {
   @Input({ required: true }) mappingId!: string;
   @Input() titleOf: (id: string) => string = id => id;
 
-  @Output() closed = new EventEmitter<void>();
+  @ViewChild("answer") private answer!: ElementRef<HTMLElement>;
 
   private readonly wiremockService = inject(WiremockService);
 
-  request = "";
+  private readonly injector = inject(Injector);
+
+  protected readonly bodyOptions: CodeEditorOptions = { ...UtilService.editorWriteOptions(), showLineNumbers: false };
+
+  request!: TestRequest;
   /** What the mapping suggested. Anything else is typed and stays. */
   private suggested = "";
   error?: string;
@@ -66,9 +76,8 @@ export class MappingTestComponent implements OnChanges, OnDestroy {
   private sending?: Subscription;
 
   ngOnChanges(): void {
-    if (this.request === this.suggested) {
-      this.request = requestFor(this.stub);
-      this.suggested = this.request;
+    if (!this.changed) {
+      this.reset();
     }
   }
 
@@ -76,16 +85,36 @@ export class MappingTestComponent implements OnChanges, OnDestroy {
     this.sending?.unsubscribe();
   }
 
+  protected get changed(): boolean {
+    return !!this.request && JSON.stringify(this.request) !== this.suggested;
+  }
+
+  /** Back to the request that fits the mapping. */
+  protected reset(): void {
+    this.request = requestFor(this.stub);
+    this.suggested = JSON.stringify(this.request);
+  }
+
+  protected get methods(): string[] {
+    const { method } = this.request;
+    return METHODS.includes(method) ? METHODS : [method, ...METHODS];
+  }
+
+  protected get bodyLanguage(): string {
+    return languageOf(contentTypeOf(this.request));
+  }
+
   get matched(): boolean {
     return this.result?.mappingId === this.mappingId;
   }
 
   send(): void {
-    const request = parseRequest(this.request);
+    const request = rawRequestOf(this.request);
     this.sending?.unsubscribe();
     this.result = undefined;
     this.error = "error" in request ? request.error : undefined;
     if ("error" in request) {
+      this.showAnswer();
       return;
     }
     const start = performance.now();
@@ -98,10 +127,21 @@ export class MappingTestComponent implements OnChanges, OnDestroy {
         ),
         switchMap(response => {
           this.result = this.resultOf(response, Math.round(performance.now() - start));
+          this.showAnswer();
           return this.result.mappingId ? EMPTY : this.lookUp(this.result, request);
         })
       )
-      .subscribe({ error: err => (this.error = err.message) });
+      .subscribe({
+        error: err => {
+          this.error = err.message;
+          this.showAnswer();
+        },
+      });
+  }
+
+  /** On a small screen it is below the request. */
+  private showAnswer(): void {
+    afterNextRender(() => this.answer.nativeElement.scrollIntoView({ block: "nearest" }), { injector: this.injector });
   }
 
   private resultOf(response: HttpResponse<unknown> | HttpErrorResponse, duration: number): TestResult {

@@ -7,6 +7,7 @@
   (change)="onImportFileSelected($event)"
   #importInput />
 <wm-layout
+  heading="Mappings"
   [items]="result ? result.mappings : []"
   [supportsTreeView]="true"
   [unsaved]="this"
@@ -60,102 +61,104 @@
           <ng-container ngProjectAs="[wmActions]">
             <wm-seg
               label="View"
-              [options]="views"
-              [value]="editor.view"
+              [options]="editor.id ? viewsAndTest : views"
+              [value]="testOpen ? 'Test' : editor.view"
               (valueChange)="switchView(viewSeg)"
               #viewSeg></wm-seg>
             @if (editor.id) {
               <button
                 type="button"
-                class="btn btn-secondary"
-                id="wmTest"
-                [attr.aria-expanded]="testOpen"
-                (click)="testOpen = !testOpen">
-                <fa-icon icon="play"></fa-icon> Test
+                class="btn btn-secondary wmIconButton"
+                id="wmDuplicate"
+                title="Duplicate"
+                aria-label="Duplicate"
+                wmWriteAction
+                (click)="duplicate()">
+                <fa-icon icon="copy"></fa-icon> <span>Duplicate</span>
               </button>
-              <div ngbDropdown class="d-inline-block" placement="bottom-end bottom-start">
-                <button
-                  type="button"
-                  class="btn btn-ghost wmNoCaret"
-                  id="wmMappingMenu"
-                  ngbDropdownToggle
-                  title="More"
-                  aria-label="More">
-                  <fa-icon icon="ellipsis"></fa-icon>
-                </button>
-                <div ngbDropdownMenu>
-                  <button type="button" ngbDropdownItem id="wmDuplicate" wmWriteAction (click)="duplicate()">
-                    <fa-icon icon="copy"></fa-icon> Duplicate
-                  </button>
-                  <button type="button" ngbDropdownItem id="wmExportMapping" (click)="exportMapping()">
-                    <fa-icon icon="download"></fa-icon> Export
-                  </button>
-                  <button type="button" ngbDropdownItem id="wmCopyId" (click)="copyId()">
-                    <fa-icon icon="hashtag"></fa-icon> Copy ID
-                  </button>
-                  <button type="button" ngbDropdownItem id="wmRemoveMapping" wmWriteAction (click)="remove()">
-                    <fa-icon icon="trash"></fa-icon> Remove
-                  </button>
-                </div>
-              </div>
+              <button
+                type="button"
+                class="btn btn-secondary wmIconButton"
+                id="wmExportMapping"
+                title="Export"
+                aria-label="Export"
+                (click)="exportMapping()">
+                <fa-icon icon="download"></fa-icon> <span>Export</span>
+              </button>
+              <button
+                type="button"
+                class="btn btn-secondary wmIconButton"
+                id="wmRemoveMapping"
+                title="Remove"
+                aria-label="Remove"
+                wmWriteAction
+                (click)="remove()">
+                <fa-icon icon="trash"></fa-icon> <span>Remove</span>
+              </button>
             }
           </ng-container>
         </wm-detail-head>
-        <div class="wmUrlLine">
-          <select
-            class="wmField wmMethod"
-            id="wmMappingMethod"
-            aria-label="Method"
-            [attr.data-method]="method"
-            [disabled]="headReadOnly"
-            (change)="setMethod($any($event.target).value)">
-            @for (option of methods; track option) {
-              <option [value]="option" [selected]="option === method">{{ option }}</option>
-            }
-          </select>
-          <textarea
-            wmAutoGrow
-            singleLine
-            id="wmMappingUrl"
-            class="wmField wmUrl"
-            placeholder="URL"
-            aria-label="URL"
-            [readOnly]="headReadOnly"
-            [value]="editor.form.url()"
-            (input)="setUrl($any($event.target).value)"></textarea>
-          <select
-            class="wmField"
-            id="wmMappingUrlType"
-            aria-label="URL match"
-            [disabled]="headReadOnly"
-            (change)="setUrlType($any($event.target).value)">
-            <option value="" [selected]="!editor.form.urlType()">any URL</option>
-            @for (type of urlTypes; track type) {
-              <option [value]="type" [selected]="type === editor.form.urlType()">{{ type }}</option>
-            }
-          </select>
-        </div>
-        @if (editor.view === "JSON") {
-          <div class="wmJson">
-            <wm-code-editor
-              raw
-              [code]="editor.json"
-              language="json"
-              schema="stub-mapping"
-              [options]="readOnly ? codeReadOnlyOptions : codeOptions"
-              (valueChange)="editor.setJson($event)"></wm-code-editor>
+        @if (!testOpen) {
+          <div class="wmUrlLine">
+            <select
+              class="wmField wmMethod"
+              id="wmMappingMethod"
+              aria-label="Method"
+              [attr.data-method]="method"
+              [disabled]="headReadOnly"
+              (change)="setMethod($any($event.target).value)">
+              @for (option of methods; track option) {
+                <option [value]="option" [selected]="option === method">{{ option }}</option>
+              }
+            </select>
+            <textarea
+              wmAutoGrow
+              singleLine
+              id="wmMappingUrl"
+              class="wmField wmUrl"
+              placeholder="URL"
+              aria-label="URL"
+              [readOnly]="headReadOnly"
+              [value]="editor.form.url()"
+              (input)="setUrl($any($event.target).value)"></textarea>
+            <select
+              class="wmField"
+              id="wmMappingUrlType"
+              aria-label="URL match"
+              [disabled]="headReadOnly"
+              (change)="setUrlType($any($event.target).value)">
+              <option value="" [selected]="!editor.form.urlType()">any URL</option>
+              @for (type of urlTypes; track type) {
+                <option [value]="type" [selected]="type === editor.form.urlType()">{{ type }}</option>
+              }
+            </select>
           </div>
-        } @else {
-          <wm-mapping-form [editor]="editor" [readOnly]="readOnly" [canSwitchProxy]="canSwitchProxy"></wm-mapping-form>
+          @if (editor.view === "JSON") {
+            <div class="wmJson">
+              <wm-code-editor
+                raw
+                [code]="editor.json"
+                language="json"
+                schema="stub-mapping"
+                [options]="readOnly ? codeReadOnlyOptions : codeOptions"
+                (valueChange)="editor.setJson($event)"></wm-code-editor>
+            </div>
+          } @else {
+            <wm-mapping-form
+              [editor]="editor"
+              [readOnly]="readOnly"
+              [canSwitchProxy]="canSwitchProxy"></wm-mapping-form>
+          }
+        }
+        @if (testUsed && editor.id) {
+          <!-- stays while the mapping is edited, so the same request can be sent again -->
+          <wm-mapping-test
+            [hidden]="!testOpen"
+            [stub]="editor.source"
+            [mappingId]="editor.id"
+            [titleOf]="titleOf"></wm-mapping-test>
         }
       </div>
-      @if (testOpen && editor.id) {
-        <wm-mapping-test
-          [stub]="editor.source"
-          [mappingId]="editor.id"
-          [titleOf]="titleOf"
-          (closed)="testOpen = false"></wm-mapping-test>
-      }
       <wm-save-bar [visible]="editor.dirty" [error]="editor.error" (save)="save()" (discard)="discard()"></wm-save-bar>
     } @else {
       <wm-detail-head></wm-detail-head>

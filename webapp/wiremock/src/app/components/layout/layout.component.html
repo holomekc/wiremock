@@ -1,5 +1,35 @@
 <section #listPane class="wmListPane" aria-label="List" [style.width.px]="pane.width()">
   <div class="wmListHead">
+    <h1>{{ heading }}</h1>
+    <ng-container [ngTemplateOutlet]="listActions || null"></ng-container>
+    @if (listMenu) {
+      <div ngbDropdown class="d-inline-block" placement="bottom-end bottom-start">
+        <button
+          id="wmListMenu"
+          type="button"
+          class="btn btn-ghost wmNoCaret"
+          ngbDropdownToggle
+          title="More"
+          aria-label="More">
+          <fa-icon icon="ellipsis"></fa-icon>
+        </button>
+        <div ngbDropdownMenu>
+          @if (supportsTreeView && supportsListView) {
+            <button
+              id="wmShowFolders"
+              type="button"
+              ngbDropdownItem
+              role="menuitemcheckbox"
+              [attr.aria-checked]="folders"
+              (click)="folders = !folders">
+              <fa-icon icon="check" [class.invisible]="!folders"></fa-icon> Folders
+            </button>
+            <div class="dropdown-divider"></div>
+          }
+          <ng-container [ngTemplateOutlet]="listMenu"></ng-container>
+        </div>
+      </div>
+    }
     <div class="wmSearch">
       <fa-icon icon="search"></fa-icon>
       <input
@@ -15,45 +45,16 @@
           <fa-icon icon="times"></fa-icon>
         </button>
       }
-    </div>
-    <div ngbDropdown class="d-inline-block" placement="bottom-end bottom-start">
       <button
-        id="wmListMenu"
+        id="wmMatchCase"
         type="button"
-        class="btn btn-ghost wmNoCaret"
-        ngbDropdownToggle
-        title="More"
-        aria-label="More">
-        <fa-icon icon="ellipsis"></fa-icon>
+        title="Match case"
+        aria-label="Match case"
+        [attr.aria-pressed]="caseSensitiveSearchEnabled"
+        (click)="onCaseSensitiveChanged()">
+        Aa
       </button>
-      <div ngbDropdownMenu>
-        @if (supportsTreeView && supportsListView) {
-          <button
-            id="wmShowFolders"
-            type="button"
-            ngbDropdownItem
-            role="menuitemcheckbox"
-            [attr.aria-checked]="folders"
-            (click)="folders = !folders">
-            <fa-icon icon="check" [class.invisible]="!folders"></fa-icon> Folders
-          </button>
-        }
-        <button
-          id="wmCaseSensitiveSearch"
-          type="button"
-          ngbDropdownItem
-          role="menuitemcheckbox"
-          [attr.aria-checked]="caseSensitiveSearchEnabled"
-          (click)="onCaseSensitiveChanged()">
-          <fa-icon icon="check" [class.invisible]="!caseSensitiveSearchEnabled"></fa-icon> Match case
-        </button>
-        @if (listMenu) {
-          <div class="dropdown-divider"></div>
-          <ng-container [ngTemplateOutlet]="listMenu"></ng-container>
-        }
-      </div>
     </div>
-    <ng-container [ngTemplateOutlet]="listActions || null"></ng-container>
     @if (listFilter) {
       <div class="wmListFilter"><ng-container [ngTemplateOutlet]="listFilter"></ng-container></div>
     }

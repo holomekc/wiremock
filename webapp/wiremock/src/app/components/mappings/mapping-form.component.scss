@@ -23,6 +23,16 @@ input.wmField {
   width: 90px;
 }
 
+.wmFileActions {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.wmId {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .wmFieldError {
   border-bottom-color: var(--wm-bad);
 }

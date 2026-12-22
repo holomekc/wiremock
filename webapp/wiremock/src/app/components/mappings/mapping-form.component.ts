@@ -173,7 +173,7 @@ export class MappingFormComponent implements OnChanges {
     return Math.min(BODY_LINES.max, Math.max(BODY_LINES.min, lines)) * BODY_LINE_HEIGHT;
   }
 
-  protected copyHelper(name: string, text: string): void {
+  protected copy(name: string, text: string): void {
     const copied = UtilService.copyToClipboard(text);
     this.show(copied ? `${name} copied` : "Could not copy", copied ? MessageType.INFO : MessageType.ERROR);
   }

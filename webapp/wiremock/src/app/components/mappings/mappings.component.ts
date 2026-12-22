@@ -56,6 +56,8 @@ const METHODS = ["ANY", "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTION
 
 const NEW_MAPPING: StubJson = { request: { method: "GET", urlPath: "" }, response: { status: 200 } };
 
+type DetailView = EditorView | "Test";
+
 /** A mapping as the server has it, with the state of its proxy. */
 interface Saved {
   source: StubJson;
@@ -92,7 +94,8 @@ export class MappingsComponent implements OnInit, OnDestroy, UnsavedChanges {
   private readonly ngUnsubscribe = new Subject<void>();
   private readonly refresh$ = new Subject<MappingChanges>();
 
-  protected readonly views: readonly EditorView[] = ["Form", "JSON"];
+  protected readonly views: readonly DetailView[] = ["Form", "JSON"];
+  protected readonly viewsAndTest: readonly DetailView[] = [...this.views, "Test"];
   protected readonly urlTypes = URL_TYPES;
   protected readonly codeOptions = UtilService.editorWriteOptions();
   protected readonly codeReadOnlyOptions = UtilService.editorReadOnlyOptions();
@@ -104,6 +107,8 @@ export class MappingsComponent implements OnInit, OnDestroy, UnsavedChanges {
   /** The mapping in the detail. */
   editor?: MappingEditor;
   protected testOpen = false;
+  /** The test was opened for this mapping. */
+  protected testUsed = false;
   private saving = false;
   private leaving$?: Observable<boolean>;
   /** Where Discard of a new mapping leads. */
@@ -233,7 +238,7 @@ export class MappingsComponent implements OnInit, OnDestroy, UnsavedChanges {
       return;
     }
     if (!same) {
-      this.testOpen = false;
+      this.closeTest();
     }
     this.editor = new MappingEditor(source, proxyOn, source, this.editor?.view);
   }
@@ -282,10 +287,21 @@ export class MappingsComponent implements OnInit, OnDestroy, UnsavedChanges {
     return !!this.proxyConfig;
   }
 
-  protected switchView(seg: SegComponent<EditorView>): void {
-    this.editor!.setView(seg.value()!);
+  protected switchView(seg: SegComponent<DetailView>): void {
+    const view = seg.value()!;
+    this.testOpen = view === "Test";
+    if (view === "Test") {
+      this.testUsed = true;
+      return;
+    }
+    this.editor!.setView(view);
     // the view stays when it has text the other one cannot show
     seg.value.set(this.editor!.view);
+  }
+
+  private closeTest(): void {
+    this.testOpen = false;
+    this.testUsed = false;
   }
 
   /** Back on a phone asks through the pane and through the URL. Both get the answer of one dialog. */
@@ -353,7 +369,7 @@ export class MappingsComponent implements OnInit, OnDestroy, UnsavedChanges {
   private start(editor: MappingEditor): void {
     this.previousId = this.editor?.id ?? this.previousId;
     const navigation = this.layout?.onActiveItemChange();
-    this.testOpen = false;
+    this.closeTest();
     this.editor = editor;
     this.pane.openDetail(navigation);
     afterNextRender(
@@ -479,13 +495,6 @@ export class MappingsComponent implements OnInit, OnDestroy, UnsavedChanges {
     if (id) {
       this.actions.export(this.titleOf(id), [id]);
     }
-  }
-
-  protected copyId(): void {
-    const copied = UtilService.copyToClipboard(this.editor!.id!);
-    this.messageService.setMessage(
-      new Message(copied ? "ID copied" : "Could not copy", copied ? MessageType.INFO : MessageType.ERROR)
-    );
   }
 
   // ##### HEAD #####
