@@ -47,6 +47,11 @@ The gui is part of the Wiremock admin interface. Therefore, just open the follow
 
 \<Wiremock baseUrl\>/__admin/webapp
 
+## Java
+
+The standalone jar of the [releases](https://github.com/holomekc/wiremock/releases) needs Java 25 or newer. The docker
+images already contain it.
+
 ## Login (optional)
 
 By default the admin API and the GUI are open (or protected by `--admin-api-basic-auth`). With
@@ -157,8 +162,9 @@ Custom Handlebars helpers
 
 ### Breaking Change > 2.35.0.1
 
-The docker images are based on the official [wiremock](https://hub.docker.com/r/wiremock/wiremock) images now.
-Therefore, check the official guide regarding configuration etc. The docker compose example below is alread updated.
+The docker images work like the official [wiremock](https://hub.docker.com/r/wiremock/wiremock) images now. Therefore,
+check the official guide regarding configuration etc. The docker compose example below is already updated. The images run
+on Java 25 (eclipse-temurin).
 
 ### Docker Compose
 
@@ -191,8 +197,9 @@ In the past only alpine images existed. New versioning concept is:
 holomekc/wiremock-gui:{version} or holomekc/wiremock-gui:latest
 
 - linux/amd64
-- linux/arm/v7
 - linux/arm64
+
+linux/arm/v7 is no longer available, because eclipse-temurin does not support it for Java 25.
 
 holomekc/wiremock-gui:{version}-alpine or holomekc/wiremock-gui:latest-alpine
 
@@ -200,12 +207,8 @@ holomekc/wiremock-gui:{version}-alpine or holomekc/wiremock-gui:latest-alpine
 
 #### Mac M[1-2]
 
-In case you want to use this Docker image on an Apple Mac with M1 or M2 processor you cannot use the alpine image. The
-docker images are based on the official wiremock docker images. I only replace the wiremock jar file in the image. The
-official wiremock docker images use eclipse-temurin as base image for the alpine and none alpine version. Sadly the
-alpine version of temurin does not support arm yet. See: https://github.com/adoptium/containers/issues/158.
-Theoretically, I could switch to a different base image, but this would create increased maintenance. I hope temurin is
-updated soon-ish. Please use the none alpine version on a Mac for the time being.
+The alpine image is only available for linux/amd64. Please use the none alpine version on an Apple Mac with M1 or M2
+processor.
 
 #### Images
 

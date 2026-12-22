@@ -13,14 +13,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Job and matrix names are required status checks of master ("build (ubuntu-latest, 17)", ...):
+  # Job and matrix names are required status checks of master ("build (ubuntu-latest, 25)", ...):
   # rename them only together with the branch protection.
   build:
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-        jdk: [17]
+        jdk: [25]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
