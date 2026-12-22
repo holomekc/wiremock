@@ -175,10 +175,22 @@ class AdminSessionAuthJettyAcceptanceTest {
             "/__admin/webapp/../events",
             "/__admin/events/",
             "/__admin/events/x")) {
-      assertThat(path, http2HandshakeStatus(https, path, null), not(is(200)));
+      assertThat(path, http2HandshakeStatus(https, path, null, null), not(is(200)));
     }
-    assertThat(http2HandshakeStatus(https, "/__admin/events", null), is(401));
-    assertThat(http2HandshakeStatus(https, "/__admin/events", cookie), is(200));
+    assertThat(http2HandshakeStatus(https, "/__admin/events", null, null), is(401));
+    assertThat(http2HandshakeStatus(https, "/__admin/events", cookie, null), is(200));
+  }
+
+  /** HTTP/2 requests have an authority instead of a Host header. */
+  @Test
+  void eventsWebSocketOverHttp2ChecksTheOrigin() throws Exception {
+    start(sessionConfig(List.of()).dynamicHttpsPort());
+    String cookie = setUpAdmin();
+    String own = "https://localhost:" + server.httpsPort();
+
+    assertThat(http2HandshakeStatus(true, "/__admin/events", cookie, own), is(200));
+    assertThat(
+        http2HandshakeStatus(true, "/__admin/events", cookie, "https://evil.example"), is(403));
   }
 
   @Test
@@ -359,7 +371,8 @@ class AdminSessionAuthJettyAcceptanceTest {
     }
   }
 
-  int http2HandshakeStatus(boolean https, String path, String cookie) throws Exception {
+  int http2HandshakeStatus(boolean https, String path, String cookie, String origin)
+      throws Exception {
     int port = https ? server.httpsPort() : server.port();
     ClientConnector connector = new ClientConnector();
     connector.setSslContextFactory(new SslContextFactory.Client(true));
@@ -384,6 +397,9 @@ class AdminSessionAuthJettyAcceptanceTest {
       HttpFields.Mutable headers = HttpFields.build().put("Sec-WebSocket-Version", "13");
       if (cookie != null) {
         headers.put("Cookie", cookie);
+      }
+      if (origin != null) {
+        headers.put("Origin", origin);
       }
       MetaData.Request handshake =
           new MetaData.ConnectRequest(

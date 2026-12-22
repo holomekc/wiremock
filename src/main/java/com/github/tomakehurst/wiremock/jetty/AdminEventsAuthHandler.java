@@ -58,11 +58,17 @@ public class AdminEventsAuthHandler extends Handler.Wrapper {
       return true;
     }
     String origin = request.getHeaders().get(HttpHeader.ORIGIN);
-    if (origin != null && !isAllowedOrigin(origin, request.getHeaders().get(HttpHeader.HOST))) {
+    if (origin != null && !isAllowedOrigin(origin, host(request))) {
       Response.writeError(request, response, callback, HttpStatus.FORBIDDEN_403);
       return true;
     }
     return super.handle(request, response, callback);
+  }
+
+  private static String host(Request request) {
+    String host = request.getHeaders().get(HttpHeader.HOST);
+    // HTTP/2 requests have an authority instead
+    return host != null ? host : request.getHttpURI().getAuthority();
   }
 
   private static boolean isEventsPath(String pathInContext) {
