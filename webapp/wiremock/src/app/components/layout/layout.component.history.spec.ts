@@ -14,7 +14,7 @@ const NAMES = ["one", "two & drei/ü"];
 @Component({
   selector: "wm-history-host",
   standalone: false,
-  template: `<wm-layout [items]="items()"
+  template: `<wm-layout [items]="items()" (activeItemChange)="chosen.push($event?.getId())"
     ><ng-template #content let-item
       ><wm-detail-head></wm-detail-head>
       <p class="content">{{ item?.getId() }}</p></ng-template
@@ -23,6 +23,7 @@ const NAMES = ["one", "two & drei/ü"];
 })
 class HistoryHostComponent {
   items = signal<TreeTestItem[]>([]);
+  chosen: (string | undefined)[] = [];
 }
 
 @Component({ selector: "wm-history-other", template: "other" })
@@ -43,11 +44,12 @@ describe("LayoutComponent history", () => {
     tick(300);
     fixture.detectChanges();
   };
+  const page = (): HistoryHostComponent | undefined =>
+    fixture.debugElement.query(node => node.componentInstance instanceof HistoryHostComponent)?.componentInstance;
   const go = (url: string) => {
     router.navigateByUrl(url);
     settle();
-    const page = fixture.debugElement.query(node => node.componentInstance instanceof HistoryHostComponent);
-    page?.componentInstance.items.set(NAMES.map(name => new TreeTestItem(name)));
+    page()?.items.set(NAMES.map(name => new TreeTestItem(name)));
     settle();
   };
   const back = () => {
@@ -213,5 +215,39 @@ describe("LayoutComponent history", () => {
     expect(active()).toBe(NAMES[0]);
     back();
     expect(router.url).toBe("/other");
+  }));
+
+  it("desktop: tells the page once which item Back and Forward show", fakeAsync(() => {
+    setUp(false);
+    go("/page");
+    row(NAMES[1]).click();
+    settle();
+    const chosen = page()!.chosen;
+    expect(chosen).toEqual([NAMES[0], NAMES[1]]);
+    const navigate = spyOn(router, "navigate").and.callThrough();
+
+    back();
+    expect(el(".content").textContent).toBe(NAMES[0]);
+    expect(chosen.slice(2)).toEqual([NAMES[0]]);
+
+    location.forward();
+    settle();
+    expect(el(".content").textContent).toBe(NAMES[1]);
+    expect(chosen.slice(3)).toEqual([NAMES[1]]);
+    expect(navigate).not.toHaveBeenCalled();
+  }));
+
+  it("desktop: tells the page which item it gets instead of one that is gone", fakeAsync(() => {
+    setUp(false);
+    go("/page");
+    row(NAMES[1]).click();
+    settle();
+    page()!.items.set([new TreeTestItem("three"), new TreeTestItem(NAMES[1])]);
+    settle();
+    page()!.chosen = [];
+
+    back();
+    expect(active()).toBe("three");
+    expect(page()!.chosen).toEqual(["three"]);
   }));
 });

@@ -24,6 +24,7 @@ import {
   finalize,
   map,
   share,
+  shareReplay,
   switchMap,
   takeUntil,
   tap,
@@ -102,6 +103,7 @@ export class MappingsComponent implements OnInit, OnDestroy, UnsavedChanges {
   editor?: MappingEditor;
   protected testOpen = false;
   private saving = false;
+  private leaving$?: Observable<boolean>;
   /** Where Discard of a new mapping leads. */
   private previousId?: string;
 
@@ -257,8 +259,9 @@ export class MappingsComponent implements OnInit, OnDestroy, UnsavedChanges {
     seg.value.set(this.editor!.view);
   }
 
+  /** Back on a phone asks through the pane and through the URL. Both get the answer of one dialog. */
   confirmLeave(): Observable<boolean> {
-    return ConfirmDialogComponent.open(this.modalService, {
+    return (this.leaving$ ??= ConfirmDialogComponent.open(this.modalService, {
       title: "Unsaved changes",
       message: this.editor?.form.text("name") || this.editor?.form.url() || "New mapping",
       confirmLabel: "Discard",
@@ -266,8 +269,10 @@ export class MappingsComponent implements OnInit, OnDestroy, UnsavedChanges {
     }).pipe(
       map(() => true),
       defaultIfEmpty(false),
-      tap(leave => leave && this.editor?.discard())
-    );
+      tap(leave => leave && this.editor?.discard()),
+      finalize(() => (this.leaving$ = undefined)),
+      shareReplay(1)
+    ));
   }
 
   private afterLeaving(action: () => void): void {
