@@ -57,6 +57,7 @@ public class AuthStore {
   static final Duration LAST_USED_INTERVAL = Duration.ofMinutes(1);
   static final int MIN_PASSWORD_LENGTH = 12;
   static final int MAX_PASSWORD_LENGTH = 1024;
+  static final int MAX_PASSKEYS = 20;
 
   private static final Pattern USERNAME = Pattern.compile("^[A-Za-z0-9._@-]{1,64}$");
 
@@ -115,6 +116,15 @@ public class AuthStore {
 
   /** Changes password and/or role; {@code null} keeps the current value. */
   public void updateUser(String username, String password, Role role) {
+    updateUser(username, password, role, false);
+  }
+
+  /** Like {@link #updateUser}, for a password reset: whoever added the passkeys is locked out. */
+  public void updateUserAndRemovePasskeys(String username, String password, Role role) {
+    updateUser(username, password, role, true);
+  }
+
+  private void updateUser(String username, String password, Role role, boolean removePasskeys) {
     if (password != null) {
       validatePassword(password);
     }
@@ -128,9 +138,13 @@ public class AuthStore {
       if (current.role() == Role.ADMIN && newRole != Role.ADMIN && adminCount() == 1) {
         throw AuthException.conflict("The last admin can't be demoted");
       }
+      User updated =
+          current.withPasswordAndRole(hash == null ? current.passwordHash() : hash, newRole);
       users.put(
           username,
-          current.withPasswordAndRole(hash == null ? current.passwordHash() : hash, newRole));
+          removePasskeys
+              ? updated.withPasskeys(updated.userHandle(), Collections.emptyList())
+              : updated);
       saveUsers();
     }
   }
@@ -210,6 +224,89 @@ public class AuthStore {
     }
     users.put(username, current.withTotp(current.totpSecret(), current.totpLastStep(), hashes));
     saveUsers();
+    return true;
+  }
+
+  public synchronized boolean hasPasskeys() {
+    return users.values().stream().anyMatch(u -> !u.passkeys().isEmpty());
+  }
+
+  /** The user who has the passkey with this (credential) id. */
+  public synchronized Optional<User> findPasskeyOwner(String id) {
+    return users.values().stream().filter(u -> u.passkey(id).isPresent()).findFirst();
+  }
+
+  /**
+   * Adds a passkey to a user.
+   *
+   * @param userHandle the handle the passkey was created for; stored with the first passkey
+   */
+  public synchronized void addPasskey(String username, String userHandle, Passkey passkey) {
+    User current = existing(username);
+    if (findPasskeyOwner(passkey.id()).isPresent()) {
+      throw AuthException.conflict("This passkey is registered already");
+    }
+    requireRoomForPasskey(current);
+    List<Passkey> passkeys = new ArrayList<>(current.passkeys());
+    passkeys.add(passkey);
+    users.put(
+        username,
+        current.withPasskeys(
+            current.userHandle() == null ? userHandle : current.userHandle(), passkeys));
+    saveUsers();
+  }
+
+  static void requireRoomForPasskey(User user) {
+    if (user.passkeys().size() >= MAX_PASSKEYS) {
+      throw AuthException.badRequest("A user can have at most " + MAX_PASSKEYS + " passkeys");
+    }
+  }
+
+  public synchronized void removePasskey(String username, String id) {
+    User current = existing(username);
+    List<Passkey> remaining = new ArrayList<>(current.passkeys());
+    if (!remaining.removeIf(p -> p.id().equals(id))) {
+      throw AuthException.notFound("Passkey not found");
+    }
+    users.put(username, current.withPasskeys(current.userHandle(), remaining));
+    saveUsers();
+  }
+
+  /** Removes all passkeys of a user. {@code false} if there were none. */
+  public synchronized boolean removePasskeys(String username) {
+    User current = existing(username);
+    if (current.passkeys().isEmpty()) {
+      return false;
+    }
+    users.put(username, current.withPasskeys(current.userHandle(), Collections.emptyList()));
+    saveUsers();
+    return true;
+  }
+
+  /**
+   * Records a login with a passkey. {@code false} if its signature counter did not grow, or if it
+   * was removed in the meantime.
+   */
+  public synchronized boolean recordPasskeyUse(String username, String id, long signCount) {
+    User current = users.get(username);
+    if (current == null
+        || current.passkey(id).filter(p -> p.acceptsSignCount(signCount)).isEmpty()) {
+      return false;
+    }
+    String now = clock.instant().toString();
+    users.put(
+        username,
+        current.withPasskeys(
+            current.userHandle(),
+            current.passkeys().stream()
+                .map(p -> p.id().equals(id) ? p.usedAt(now, signCount) : p)
+                .collect(Collectors.toList())));
+    try {
+      saveUsers();
+    } catch (UncheckedIOException e) {
+      // a full or read-only disk must not lock out users; the next login tries again
+      notifier().error("Unable to record the use of a passkey", e);
+    }
     return true;
   }
 

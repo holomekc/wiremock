@@ -111,7 +111,10 @@ public final class AdminAuthSettings {
     return authDir;
   }
 
-  /** Whether {@code X-Forwarded-Proto} and {@code X-Forwarded-For} from a proxy are trusted. */
+  /**
+   * Whether {@code X-Forwarded-Proto}, {@code X-Forwarded-For} and (for passkeys) {@code
+   * X-Forwarded-Host} from a proxy are trusted.
+   */
   public boolean isTrustProxy() {
     return trustProxy;
   }

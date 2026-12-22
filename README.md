@@ -56,7 +56,7 @@ By default the admin API and the GUI are open (or protected by `--admin-api-basi
 |--------------------------------|-------------------------------------|---------------------------------------------------------------------|
 | `--admin-auth=session`         | `WIREMOCK_ADMIN_AUTH=session`       | Enables the login. Cannot be combined with `--admin-api-basic-auth` |
 | `--admin-auth-dir=<dir>`       | `WIREMOCK_ADMIN_AUTH_DIR`           | Where `users.json`, `tokens.json`, `token-usage.json` and `secret.key` live. Default `<root-dir>/auth` |
-| `--admin-auth-trust-proxy`     | `WIREMOCK_ADMIN_AUTH_TRUST_PROXY`   | Trust `X-Forwarded-For`/`-Proto` of a reverse proxy                 |
+| `--admin-auth-trust-proxy`     | `WIREMOCK_ADMIN_AUTH_TRUST_PROXY`   | Trust `X-Forwarded-For`/`-Proto`/`-Host` of a reverse proxy         |
 | `--admin-auth-cors-origins=..` | `WIREMOCK_ADMIN_AUTH_CORS_ORIGINS`  | Comma separated origins allowed to call the admin API cross-origin  |
 
 - **First start:** as long as no user exists, WireMock logs a one-time setup link
@@ -76,6 +76,11 @@ By default the admin API and the GUI are open (or protected by `--admin-api-basi
   `secret.key` from the auth directory (created on first use, owner-only). This protects them if only
   `users.json` leaks, not if the whole directory does; deleting `secret.key` invalidates all TOTP setups.
 - **New recovery codes:** in the same place, with the password (`POST /__admin/auth/totp/recovery-codes`); the old ones stop working.
+- **Passkeys (optional, per user):** also under *Settings > Account*, several per user. A passkey logs in without
+  user name, password and code; the password keeps working. They need https and a host name (no IP address), or
+  `localhost`, and only work under the host name they were added for. Behind a proxy that changes the `Host`
+  header use `--admin-auth-trust-proxy` (and let the proxy set `X-Forwarded-Host`). A password reset by an admin
+  removes them. Only public keys are stored.
 - Behind a TLS terminating proxy set `--admin-auth-trust-proxy` so the session cookie gets the `Secure` flag.
   Without `--admin-auth-cors-origins` the admin API only accepts same-origin browser calls.
 
