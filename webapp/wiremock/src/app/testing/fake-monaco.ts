@@ -1,3 +1,4 @@
+import type { editor } from "monaco-editor/editor";
 import { MonacoApi } from "../services/monaco/monaco-api";
 
 /**
@@ -6,26 +7,79 @@ import { MonacoApi } from "../services/monaco/monaco-api";
  */
 export class FakeModel {
   disposed = false;
+  value = "";
+  private eol = "\r\n";
+  private listeners: ((event: Partial<editor.IModelContentChangedEvent>) => void)[] = [];
 
   constructor(
-    public value: string,
+    value: string,
     public languageId: string,
     public uri?: string
-  ) {}
+  ) {
+    this.setValue(value);
+  }
 
   getValue(): string {
     return this.value;
   }
 
+  /** Like Monaco: drops a byte order mark and only knows one kind of line end, on Windows \r\n if there is none. */
+  setValue(value: string): void {
+    const ends = value.match(/\r\n|\r|\n/g) ?? [];
+    const withCr = ends.filter(end => end !== "\n").length;
+    this.eol = ends.length === 0 || withCr > ends.length / 2 ? "\r\n" : "\n";
+    this.value = this.normalize(value.replace(/^\uFEFF/, ""));
+    this.emit({ isFlush: true, changes: [] });
+  }
+
+  /** Replaces the text between two offsets, as an edit of the user. */
+  edit(start: number, end: number, text: string): void {
+    const position = (offset: number) => {
+      const lines = this.value.substring(0, offset).split(this.eol);
+      return { line: lines.length, column: lines[lines.length - 1].length + 1 };
+    };
+    const [from, to] = [position(start), position(end)];
+    const range = {
+      startLineNumber: from.line,
+      startColumn: from.column,
+      endLineNumber: to.line,
+      endColumn: to.column,
+    };
+    const change = { range, rangeOffset: start, rangeLength: end - start, text: this.normalize(text) };
+    this.value = this.value.substring(0, start) + change.text + this.value.substring(end);
+    this.emit({ changes: [change] });
+  }
+
+  setEOL(sequence: editor.EndOfLineSequence): void {
+    const eol = sequence === 0 ? "\n" : "\r\n";
+    if (eol !== this.eol) {
+      this.eol = eol;
+      this.value = this.normalize(this.value);
+      this.emit({ isEolChange: true, changes: [] });
+    }
+  }
+
+  onDidChangeContent(listener: (event: any) => void) {
+    this.listeners.push(listener);
+    return { dispose: () => (this.listeners = this.listeners.filter(l => l !== listener)) };
+  }
+
   dispose(): void {
     this.disposed = true;
+  }
+
+  private normalize(text: string): string {
+    return text.replace(/\r\n|\r|\n/g, this.eol);
+  }
+
+  private emit(event: Partial<editor.IModelContentChangedEvent>): void {
+    this.listeners.forEach(listener => listener(event));
   }
 }
 
 export class FakeEditor {
   disposed = false;
   layoutCalls = 0;
-  private listeners: (() => void)[] = [];
 
   constructor(
     public element: HTMLElement,
@@ -42,22 +96,20 @@ export class FakeEditor {
   }
 
   setValue(value: string): void {
-    this.model.value = value;
-    this.listeners.forEach(listener => listener());
+    this.model.setValue(value);
   }
 
-  /** Simulates the user typing into the editor. */
+  /** Simulates the user replacing the whole text. */
   type(value: string): void {
-    this.setValue(value);
+    this.model.edit(0, this.model.value.length, value);
   }
 
   updateOptions(options: Record<string, unknown>): void {
     this.options = { ...this.options, ...options };
   }
 
-  onDidChangeModelContent(listener: () => void) {
-    this.listeners.push(listener);
-    return { dispose: () => (this.listeners = this.listeners.filter(l => l !== listener)) };
+  onDidChangeModelContent(listener: (event: any) => void) {
+    return this.model.onDidChangeContent(listener);
   }
 
   layout(): void {
@@ -97,6 +149,7 @@ export class FakeMonaco {
           new FakeModel(value, languageId, uri?.toString()),
         setModelLanguage: (model: FakeModel, languageId: string) => (model.languageId = languageId),
         setTheme: (theme: string) => this.themes.push(theme),
+        EndOfLineSequence: { LF: 0, CRLF: 1 },
         defineTheme: (name: string, data: unknown) => (this.definedThemes[name] = data),
       },
       Uri: {

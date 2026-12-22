@@ -1,5 +1,5 @@
 import { TestBed } from "@angular/core/testing";
-import { provideHttpClient, withXhr } from "@angular/common/http";
+import { HttpErrorResponse, provideHttpClient, withXhr } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
 
 import { WiremockService } from "./wiremock.service";
@@ -68,9 +68,48 @@ describe("WiremockService", () => {
 
       const request = http.expectOne(environment.url + "mappings/abc");
       expect(request.request.method).toBe("GET");
-      request.flush({ id: "abc" });
+      request.flush('{"id":"abc"}');
 
       expect(emitted).toEqual({ id: "abc" });
+    });
+
+    it("keeps the numbers of mappings", () => {
+      const json = '{"id":"abc","request":{},"response":{"jsonBody":[12345678901234567890,1.0]}}';
+      const texts: string[] = [];
+      const collect = (value: any) => texts.push(JSON.stringify(value));
+
+      service.getMapping("abc").subscribe(collect);
+      http.expectOne(environment.url + "mappings/abc").flush(json);
+      service.getMappings().subscribe(result => collect(result.mappings[0]));
+      http.expectOne(environment.url + "mappings").flush(`{"mappings":[${json}]}`);
+      service.saveMapping("abc", json).subscribe(mapping => collect(mapping.getRaw()));
+      http.expectOne({ method: "PUT", url: environment.url + "mappings/abc" }).flush(json);
+      service.saveNewMapping(json).subscribe(mapping => collect(mapping.getRaw()));
+      http.expectOne({ method: "POST", url: environment.url + "mappings" }).flush(json);
+
+      expect(texts).toEqual([json, json, json, json]);
+    });
+
+    it("reads why the server refused a mapping", () => {
+      let error: any;
+      service.getMapping("abc").subscribe({ error: err => (error = err) });
+
+      http
+        .expectOne(environment.url + "mappings/abc")
+        .flush('{"errors":[{"title":"Bad"}]}', { status: 422, statusText: "Unprocessable" });
+
+      expect(error.error).toEqual({ errors: [{ title: "Bad" }] });
+      expect(error.status).toBe(422);
+      expect(error).toBeInstanceOf(HttpErrorResponse);
+    });
+
+    it("keeps the text of an error that is no JSON", () => {
+      let error: any;
+      service.getMapping("abc").subscribe({ error: err => (error = err) });
+
+      http.expectOne(environment.url + "mappings/abc").flush("<html>", { status: 502, statusText: "Bad Gateway" });
+
+      expect(error.error).toBe("<html>");
     });
 
     it("limits the journal for matched requests", () => {

@@ -52,6 +52,24 @@ describe("StubDraft", () => {
     expect(JSON.parse(draft.text)).toEqual({ uuid: "a", request: { url: "/a" }, response: { status: 404 } });
   });
 
+  it("keeps numbers as they are written", () => {
+    const text = '{\n  "id": 12345678901234567890,\n  "n": [\n    1.0\n  ]\n}';
+    const draft = new StubDraft({});
+
+    expect(draft.setText(text)).toBeUndefined();
+
+    expect(draft.text).toBe(text);
+    draft.markSaved();
+    expect(draft.dirty).toBeFalse();
+    draft.discard();
+    expect(draft.text).toBe(text);
+
+    draft.setText(text.replace("1.0", "1"));
+    expect(draft.dirty).withContext("1 is another text than 1.0").toBeTrue();
+    draft.setText(text);
+    expect(draft.dirty).toBeFalse();
+  });
+
   it("is dirty only while the content differs from the saved stub", () => {
     const draft = new StubDraft({ priority: 1, name: "a" });
 

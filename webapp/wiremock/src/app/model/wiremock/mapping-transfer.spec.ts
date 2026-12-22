@@ -59,6 +59,12 @@ describe("MappingTransfer", () => {
       expect(MappingTransfer.parseImport(JSON.stringify(single))).toEqual([single]);
     });
 
+    it("keeps numbers as they are written", () => {
+      const file = '[{"response":{"jsonBody":{"id":12345678901234567890,"price":1.0}}}]';
+
+      expect(JSON.stringify(MappingTransfer.parseImport(file))).toBe(file);
+    });
+
     it("explains invalid json", () => {
       expect(() => MappingTransfer.parseImport("{ nope")).toThrowError(/not valid JSON/);
     });

@@ -59,7 +59,7 @@ describe("WiremockService export", () => {
     let count: number | undefined;
 
     service.downloadMappings("all").subscribe(c => (count = c));
-    http.expectOne(environment.url + "mappings").flush({ mappings: [raw("a"), raw("b")], meta: { total: 2 } });
+    http.expectOne(environment.url + "mappings").flush(JSON.stringify({ mappings: [raw("a"), raw("b")] }));
 
     expect(count).toBe(2);
     const [fileName, content] = download.calls.mostRecent().args;
@@ -67,9 +67,16 @@ describe("WiremockService export", () => {
     expect(JSON.parse(content as string)).toEqual({ mappings: [raw("a"), raw("b")] });
   });
 
+  it("keeps the numbers of the mappings", () => {
+    service.downloadMappings("all").subscribe();
+    http.expectOne(environment.url + "mappings").flush('{"mappings":[{"response":{"jsonBody":[1.0]}}]}');
+
+    expect(download.calls.mostRecent().args[1]).toContain("1.0");
+  });
+
   it("downloads only the mappings with the given ids", () => {
     service.downloadMappings("team/a", ["b"]).subscribe();
-    http.expectOne(environment.url + "mappings").flush({ mappings: [raw("a"), raw("b")], meta: { total: 2 } });
+    http.expectOne(environment.url + "mappings").flush(JSON.stringify({ mappings: [raw("a"), raw("b")] }));
 
     const [fileName, content] = download.calls.mostRecent().args;
     expect(fileName).toMatch(/^wiremock-mappings-team-a-/);

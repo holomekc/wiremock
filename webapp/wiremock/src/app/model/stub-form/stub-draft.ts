@@ -1,3 +1,4 @@
+import { parseJson } from "../json-number";
 import { copy, isObject, jsonEquals, parse, StubJson, toText } from "./json-tree";
 
 /** A stub in editing. The form functions change `stub` in place, the JSON view reads and writes `text`. */
@@ -12,8 +13,8 @@ export class StubDraft {
    * @param saved what discard goes back to when that is not the source, e.g. for a copy or a new stub
    */
   constructor(source: object | string, saved: object | string = source) {
-    this.saved = typeof saved === "string" ? JSON.parse(saved) : copy(saved);
-    this.stub = typeof source === "string" ? JSON.parse(source) : copy(source);
+    this.saved = typeof saved === "string" ? parseJson(saved) : copy(saved);
+    this.stub = typeof source === "string" ? parseJson(source) : copy(source);
   }
 
   get text(): string {

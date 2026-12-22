@@ -68,10 +68,6 @@ export class MappingEditor {
   }
 
   setJson(text: string): void {
-    // the code editor also reports what was set from here
-    if (text === this.json) {
-      return;
-    }
     this.json = text;
     this.jsonError = this.draft.setText(text) && "Invalid JSON";
     if (!this.jsonError) {

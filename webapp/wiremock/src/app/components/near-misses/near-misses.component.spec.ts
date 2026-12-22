@@ -7,6 +7,7 @@ import { WiremockTestingModule } from "../../testing/wiremock-testing.module";
 import { WiremockService } from "../../services/wiremock.service";
 import { LoggedRequest } from "../../model/wiremock/logged-request";
 import { NearMiss } from "../../model/wiremock/near-miss";
+import { parseJson } from "../../model/json-number";
 
 describe("NearMissesComponent", () => {
   let fixture: ComponentFixture<NearMissesComponent>;
@@ -66,6 +67,23 @@ describe("NearMissesComponent", () => {
     expect(text).toContain("POST");
     const link: HTMLAnchorElement = fixture.nativeElement.querySelector("a.wmNearMissStub");
     expect(link.getAttribute("href")).toContain("/mappings?active=s1");
+  });
+
+  it("shows the numbers as they are written", async () => {
+    const stub = '{"id":"s1","request":{"bodyPatterns":[{"equalToJson":{"id":9007199254740993}}]}}';
+    spyOn(wiremockService, "findNearMisses").and.returnValue(
+      of(parseJson(`[{"request":{},"stubMapping":${stub},"matchResult":{"distance":1.0}}]`))
+    );
+
+    select(request("r1", { body: '{"id":9007199254740995}' }));
+    // highlight.js loads and colours asynchronously
+    await new Promise(resolve => setTimeout(resolve, 100));
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain("9007199254740993");
+    expect(text).toContain("9007199254740995");
+    expect(text).toContain("distance 1.00");
   });
 
   it("shows expected above received and opens the other near misses on demand", () => {

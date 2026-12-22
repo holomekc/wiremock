@@ -34,6 +34,12 @@ describe("RequestBodyComponent", () => {
     expect(code()).toBe('{"a":[1]}');
   });
 
+  it("keeps the numbers of formatted JSON", async () => {
+    await show('{"id":9007199254740993,"n":1.0}');
+
+    expect(code()).toBe('{\n  "id": 9007199254740993,\n  "n": 1.0\n}');
+  });
+
   it("formats XML", async () => {
     await show("<a><b>1</b></a>");
 

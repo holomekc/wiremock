@@ -1,3 +1,5 @@
+import { parseJson } from "../json-number";
+
 /** Options of POST /__admin/mappings/import (StubImport.Options in the server). */
 export interface ImportOptions {
   duplicatePolicy: "OVERWRITE" | "IGNORE";
@@ -46,7 +48,7 @@ export class MappingTransfer {
   static parseImport(text: string): any[] {
     let parsed: any;
     try {
-      parsed = JSON.parse(text);
+      parsed = parseJson(text);
     } catch (err: any) {
       throw new Error(`The file is not valid JSON: ${err?.message ?? err}`);
     }

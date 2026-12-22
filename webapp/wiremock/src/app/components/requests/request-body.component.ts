@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, signal } from "@angular/core";
 import xmlFormat from "xml-formatter";
+import { parseJson } from "../../model/json-number";
+import { toText } from "../../model/stub-form/json-tree";
 
 const FOLD_CHARS = 3000;
 /** Colouring a larger text blocks the browser. */
@@ -57,7 +59,7 @@ export class RequestBodyComponent {
 
   private static format(body: string): FormattedBody {
     try {
-      return { text: JSON.stringify(JSON.parse(body), null, 2), language: "json" };
+      return { text: toText(parseJson(body)), language: "json" };
     } catch {
       // no JSON
     }

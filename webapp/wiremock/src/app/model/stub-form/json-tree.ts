@@ -1,3 +1,5 @@
+import { JsonNumber, parseJson } from "../json-number";
+
 /** The stub exactly as it is in its JSON. Fields the form does not know stay in it untouched. */
 export type StubJson = Record<string, any>;
 
@@ -7,18 +9,18 @@ export type JsonPath = readonly string[];
 const created = new WeakSet<object>();
 
 export const isObject = (value: unknown): value is StubJson =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
+  typeof value === "object" && value !== null && !Array.isArray(value) && !(value instanceof JsonNumber);
 
 export const isUnset = (value: unknown): value is null | undefined => value === null || value === undefined;
 
 /** Deep copy with the fields that end up in the JSON. */
-export const copy = (value: object): StubJson => JSON.parse(JSON.stringify(value));
+export const copy = (value: object): StubJson => parseJson(JSON.stringify(value));
 
 export const toText = (value: unknown): string => JSON.stringify(value, null, 2);
 
 export const parse = (text: string): { value: any } | { error: string } => {
   try {
-    return { value: JSON.parse(text) };
+    return { value: parseJson(text) };
   } catch (err) {
     return { error: err instanceof Error ? err.message : String(err) };
   }
@@ -138,7 +140,7 @@ export const jsonEquals = (a: any, b: any): boolean => {
   }
   const keys = Object.keys(a);
   return (
-    Array.isArray(a) === Array.isArray(b) &&
+    isObject(a) === isObject(b) &&
     keys.length === Object.keys(b).length &&
     keys.every(key => Object.hasOwn(b, key) && jsonEquals(a[key], b[key]))
   );

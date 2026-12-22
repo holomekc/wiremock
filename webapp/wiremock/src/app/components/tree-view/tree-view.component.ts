@@ -16,6 +16,7 @@ import {
 } from "@angular/core";
 import { Item } from "../../model/wiremock/item";
 import { UtilService } from "../../services/util.service";
+import { ProxySwitchService } from "../../services/proxy-switch.service";
 import { WiremockService } from "../../services/wiremock.service";
 import { MessageService } from "../message/message.service";
 import { Tree } from "../../model/tree/tree";
@@ -23,7 +24,6 @@ import { Root } from "../../model/tree/root";
 import { TreeNode } from "../../model/tree/tree-node";
 import { Folder } from "../../model/tree/folder";
 import { TreeHelper } from "./tree-helper";
-import { Proxy } from "../../model/wiremock/proxy";
 import { flagsOf, ItemFlags, ItemSummary, summaryOf } from "../../model/wiremock/item-summary";
 import { RowCursor } from "../../ui/row-cursor";
 import { StubMapping } from "../../model/wiremock/stub-mapping";
@@ -88,6 +88,7 @@ export class TreeViewComponent implements OnChanges, AfterViewChecked {
   listChildren!: QueryList<ElementRef>;
 
   private readonly changeDetector = inject(ChangeDetectorRef);
+  private readonly proxySwitch = inject(ProxySwitchService);
 
   constructor(
     private wiremockService: WiremockService,
@@ -319,15 +320,8 @@ export class TreeViewComponent implements OnChanges, AfterViewChecked {
   }
 
   setProxy(item: Item, enabled: boolean) {
-    const id = item.getId();
-    const request = enabled ? this.wiremockService.enableProxy(id) : this.wiremockService.disableProxy(id);
-    request.subscribe({
-      next: () => {
-        if (item instanceof Proxy) {
-          item.setProxyEnabled(enabled);
-        }
-        this.changeDetector.markForCheck();
-      },
+    this.proxySwitch.switch(item, enabled).subscribe({
+      next: () => this.changeDetector.markForCheck(),
       error: err => UtilService.showErrorMessage(this.messageService, err),
     });
   }

@@ -10,6 +10,7 @@ import {
 } from "@angular/core";
 
 const LONG = 55;
+const LINE_BREAKS = /[\r\n]+/g;
 
 /** Text field that is as high as its text, so nothing is ever cut or scrolls sideways. */
 @Directive({
@@ -30,6 +31,11 @@ export class AutoGrowDirective implements AfterViewInit, DoCheck, OnDestroy {
       this.grow();
     }
   });
+
+  constructor() {
+    // capture: before the handlers of the owner
+    this.element.addEventListener("input", () => this.singleLine() && this.removeLineBreaks(), { capture: true });
+  }
 
   ngAfterViewInit() {
     this.observer.observe(this.element);
@@ -53,6 +59,16 @@ export class AutoGrowDirective implements AfterViewInit, DoCheck, OnDestroy {
     element.classList.toggle("wmLong", this.value.length > LONG);
     element.style.height = "auto";
     element.style.height = element.scrollHeight + element.offsetHeight - element.clientHeight + "px";
+  }
+
+  private removeLineBreaks() {
+    const { value, selectionStart } = this.element;
+    const line = value.replace(LINE_BREAKS, "");
+    if (line !== value) {
+      const cursor = value.substring(0, selectionStart).replace(LINE_BREAKS, "").length;
+      this.element.value = line;
+      this.element.setSelectionRange(cursor, cursor);
+    }
   }
 
   protected onEnter(event: Event) {

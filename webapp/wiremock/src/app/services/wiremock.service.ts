@@ -1,9 +1,12 @@
 import { Injectable } from "@angular/core";
 import { environment } from "../../environments/environment";
-import { HttpClient, HttpEvent, HttpHeaders, HttpParams, HttpRequest } from "@angular/common/http";
+import { HttpClient, HttpErrorResponse, HttpEvent, HttpHeaders, HttpParams, HttpRequest } from "@angular/common/http";
+import { parseJson } from "../model/json-number";
+import { parse } from "../model/stub-form/json-tree";
 import { RecordSpec } from "../model/wiremock/record-spec";
+import { throwError } from "rxjs";
 import { Observable } from "rxjs/internal/Observable";
-import { map, retry, switchMap, tap } from "rxjs/operators";
+import { catchError, map, retry, switchMap, tap } from "rxjs/operators";
 import { ResponseDefinition } from "../model/wiremock/response-definition";
 import { ListStubMappingsResult } from "../model/wiremock/list-stub-mappings-result";
 import { UtilService } from "./util.service";
@@ -55,12 +58,12 @@ export class WiremockService {
   }
 
   getMappings(): Observable<ListStubMappingsResult> {
-    return this.defaultPipe(this.http.get<ListStubMappingsResult>(WiremockService.getUrl("mappings")));
+    return this.defaultPipe(this.requestJson<ListStubMappingsResult>("GET", "mappings"));
   }
 
   /** Raw single mapping. No retry: a missing mapping is an answer, not a hiccup. */
   getMapping(id: string): Observable<StubMapping> {
-    return this.http.get<StubMapping>(WiremockService.getUrl("mappings/" + id));
+    return this.requestJson("GET", "mappings/" + id);
   }
 
   saveMappings(): Observable<ResponseDefinition> {
@@ -77,14 +80,14 @@ export class WiremockService {
 
   saveMapping(id: string, mapping: string): Observable<StubMapping> {
     return this.defaultPipe(
-      this.http.put<StubMapping>(WiremockService.getUrl("mappings/" + id), WiremockService.mapBody(mapping))
+      this.requestJson<StubMapping>("PUT", "mappings/" + id, WiremockService.mapBody(mapping))
     ).pipe(map(editedMapping => new StubMapping().deserialize(editedMapping)));
   }
 
   saveNewMapping(mapping: string): Observable<StubMapping> {
-    return this.defaultPipe(
-      this.http.post<StubMapping>(WiremockService.getUrl("mappings"), WiremockService.mapBody(mapping))
-    ).pipe(map(newMapping => new StubMapping().deserialize(newMapping)));
+    return this.defaultPipe(this.requestJson<StubMapping>("POST", "mappings", WiremockService.mapBody(mapping))).pipe(
+      map(newMapping => new StubMapping().deserialize(newMapping))
+    );
   }
 
   /**
@@ -92,7 +95,7 @@ export class WiremockService {
    * from the server, as they are. Emits the number of exported mappings.
    */
   downloadMappings(scope: string, ids?: string[]): Observable<number> {
-    return this.defaultPipe(this.http.get<{ mappings: any[] }>(WiremockService.getUrl("mappings"))).pipe(
+    return this.defaultPipe(this.requestJson<{ mappings: any[] }>("GET", "mappings")).pipe(
       map(result => {
         const body = MappingTransfer.exportBody(result.mappings ?? [], ids);
         UtilService.downloadFileContent(MappingTransfer.exportFileName(scope), JSON.stringify(body, null, 2));
@@ -173,8 +176,9 @@ export class WiremockService {
       multiparts: request.multiparts,
     };
     return this.defaultPipe(
-      this.http.post<{ nearMisses: NearMiss[] }>(
-        WiremockService.getUrl("near-misses/request"),
+      this.requestJson<{ nearMisses: NearMiss[] }>(
+        "POST",
+        "near-misses/request",
         WiremockService.mapBody(journalRequest)
       )
     ).pipe(map(result => result.nearMisses));
@@ -315,6 +319,25 @@ export class WiremockService {
       reportProgress: true,
     });
     return this.http.request(request);
+  }
+
+  /** For JSON of users. Its numbers stay as they are written. */
+  private requestJson<T>(method: string, path: string, body?: string | null): Observable<T> {
+    return this.http.request(method, WiremockService.getUrl(path), { body, responseType: "text" }).pipe(
+      map(parseJson),
+      catchError(err => throwError(() => WiremockService.withJson(err)))
+    );
+  }
+
+  /** The error as if JSON was requested. */
+  private static withJson(err: unknown): unknown {
+    if (err instanceof HttpErrorResponse && typeof err.error === "string") {
+      const result = parse(err.error);
+      return "error" in result
+        ? err
+        : new HttpErrorResponse({ ...err, url: err.url ?? undefined, error: result.value });
+    }
+    return err;
   }
 
   private defaultPipe<T>(observable: Observable<T>) {
