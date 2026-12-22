@@ -30,6 +30,8 @@ export interface MeResponse {
   csrfToken: string | null;
   totpEnabled?: boolean | null;
   recoveryCodesLeft?: number | null;
+  /** missing on older servers */
+  passkeyLogin?: boolean;
 }
 
 export interface AuthState {
@@ -42,12 +44,23 @@ export interface AuthState {
   /** whether the logged-in user has two-factor login (TOTP) */
   totpEnabled?: boolean;
   recoveryCodesLeft?: number | null;
+  /** whether any user can log in with a passkey */
+  passkeyLogin?: boolean;
 }
 
 /** auth/login answer for users with TOTP: the password was right, a code is still needed. */
 export interface MfaChallenge {
   mfaRequired: true;
   pendingToken: string;
+}
+
+/** Answer of the browser to a passkey login, bytes as base64url. */
+export interface PasskeyAssertion {
+  id: string;
+  clientDataJSON: string;
+  authenticatorData: string;
+  signature: string;
+  userHandle: string | null;
 }
 
 export type SecondFactor = { code: string } | { recoveryCode: string };
@@ -76,6 +89,7 @@ const LOGGED_OUT: Omit<AuthState, "mode"> = {
   csrfToken: null,
   totpEnabled: false,
   recoveryCodesLeft: null,
+  passkeyLogin: false,
 };
 
 // Basic credentials live in sessionStorage only (gone when the tab is closed).
@@ -139,6 +153,12 @@ export class LoginService {
   loginSecondFactor(pendingToken: string, factor: SecondFactor): Observable<AuthState> {
     return this.http
       .post<MeResponse>(LoginService.url("auth/login/totp"), { pendingToken, ...factor })
+      .pipe(map(me => this.applyMe(me)));
+  }
+
+  loginPasskey(assertion: PasskeyAssertion): Observable<AuthState> {
+    return this.http
+      .post<MeResponse>(LoginService.url("auth/login/passkey"), assertion)
       .pipe(map(me => this.applyMe(me)));
   }
 
@@ -247,6 +267,7 @@ export class LoginService {
       csrfToken: me.csrfToken ?? null,
       totpEnabled: me.totpEnabled === true,
       recoveryCodesLeft: me.recoveryCodesLeft ?? null,
+      passkeyLogin: me.passkeyLogin === true,
     };
   }
 

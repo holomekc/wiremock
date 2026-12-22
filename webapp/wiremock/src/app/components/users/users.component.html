@@ -59,8 +59,13 @@
     <div class="wmLine wm-user-row">
       <div>
         {{ user.username }}{{ user.username === currentUser ? " (you)" : "" }}
-        <div class="wm-totp-status" [class]="user.totpEnabled ? 'wmGood' : 'wmMute'">
-          {{ user.totpEnabled ? "Two-factor: On" : "Two-factor: Off" }}
+        <div>
+          <span class="wm-totp-status me-2" [class]="user.totpEnabled ? 'wmGood' : 'wmMute'">
+            {{ user.totpEnabled ? "Two-factor: On" : "Two-factor: Off" }}
+          </span>
+          @if (user.passkeys) {
+            <span class="wm-passkey-status wmMute">Passkeys: {{ user.passkeys }}</span>
+          }
         </div>
       </div>
       <select
@@ -90,6 +95,16 @@
           @if (user.totpEnabled) {
             <button type="button" ngbDropdownItem class="wm-reset-totp" wmWriteAction (click)="resetTotp(user)">
               <fa-icon icon="mobile-screen"></fa-icon> Reset two-factor
+            </button>
+          }
+          @if (user.passkeys) {
+            <button
+              type="button"
+              ngbDropdownItem
+              class="wm-remove-passkeys"
+              wmWriteAction
+              (click)="removePasskeys(user)">
+              <fa-icon icon="fingerprint"></fa-icon> Remove passkeys
             </button>
           }
           <button

@@ -5,11 +5,12 @@ import { authErrorMessage } from "../../services/auth-errors";
 import { passwordProblem } from "../../services/password-rules";
 import { BandComponent } from "../../ui/band.component";
 import { injectFocus } from "../login/focus";
+import { PasskeysComponent } from "../passkeys/passkeys.component";
 import { TwoFactorComponent } from "../two-factor/two-factor.component";
 
 @Component({
   selector: "wm-change-password",
-  imports: [FormsModule, BandComponent, TwoFactorComponent],
+  imports: [FormsModule, BandComponent, PasskeysComponent, TwoFactorComponent],
   templateUrl: "./change-password.component.html",
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: "../login/auth-form.scss",

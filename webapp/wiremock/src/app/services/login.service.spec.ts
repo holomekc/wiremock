@@ -66,6 +66,14 @@ describe("LoginService", () => {
       expect(service.state).toEqual(state);
     });
 
+    it("keeps passkeyLogin from auth/me, older servers do not send it", async () => {
+      const withPasskeys = await init(req => req.flush(me({ authenticated: false, passkeyLogin: true })));
+      expect(withPasskeys.passkeyLogin).toBeTrue();
+
+      const older = await init(req => req.flush(me({ authenticated: false })));
+      expect(older.passkeyLogin).toBeFalse();
+    });
+
     it("keeps setupRequired from auth/me", async () => {
       const state = await init(req =>
         req.flush(me({ authenticated: false, setupRequired: true, user: null, role: null, csrfToken: null }))

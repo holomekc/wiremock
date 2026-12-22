@@ -4,7 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from "@angular/common
 import { provideRouter, Router } from "@angular/router";
 import { FaIconLibrary } from "@fortawesome/angular-fontawesome";
 import { fas } from "@fortawesome/free-solid-svg-icons";
-import { of } from "rxjs";
+import { EMPTY, of } from "rxjs";
 
 import { UsersComponent } from "./users.component";
 import { LoginService } from "../../services/login.service";
@@ -51,8 +51,8 @@ describe("UsersComponent", () => {
       .expectOne(r => r.method === "GET" && r.url === AUTH + "users")
       .flush({
         users: [
-          { username: "alice", role: "ADMIN", totpEnabled: false },
-          { username: "bob", role: "READ_ONLY", totpEnabled: true },
+          { username: "alice", role: "ADMIN", totpEnabled: false, passkeys: 0 },
+          { username: "bob", role: "READ_ONLY", totpEnabled: true, passkeys: 2 },
         ],
       });
     http
@@ -149,6 +149,31 @@ describe("UsersComponent", () => {
     expect(open.calls.mostRecent().args[1].message).toContain("bob");
     http
       .expectOne(r => r.method === "DELETE" && r.url === AUTH + "users/bob/totp")
+      .flush(null, { status: 204, statusText: "No Content" });
+    http.expectOne(AUTH + "users").flush({ users: [] });
+    expect(messageService.setMessage).toHaveBeenCalled();
+  });
+
+  it("shows the number of passkeys and offers to remove them only where there are any", () => {
+    const rows = element().querySelectorAll(".wm-user-row");
+    expect(rows[0].textContent).not.toContain("Passkeys");
+    expect(rows[0].querySelector(".wm-remove-passkeys")).toBeNull();
+    expect(rows[1].querySelector(".wm-passkey-status")?.textContent?.trim()).toBe("Passkeys: 2");
+    expect(rows[1].querySelector(".wm-remove-passkeys")?.textContent?.trim()).toBe("Remove passkeys");
+  });
+
+  it("removes the passkeys of a user after confirmation", () => {
+    const open = spyOn(ConfirmDialogComponent, "open").and.returnValue(EMPTY);
+    const remove = element().querySelector<HTMLButtonElement>(".wm-remove-passkeys");
+
+    remove?.click();
+    expect(open.calls.mostRecent().args[1].message).toContain("bob");
+    http.expectNone(r => r.method === "DELETE");
+
+    open.and.returnValue(of(undefined));
+    remove?.click();
+    http
+      .expectOne(r => r.method === "DELETE" && r.url === AUTH + "users/bob/passkeys")
       .flush(null, { status: 204, statusText: "No Content" });
     http.expectOne(AUTH + "users").flush({ users: [] });
     expect(messageService.setMessage).toHaveBeenCalled();

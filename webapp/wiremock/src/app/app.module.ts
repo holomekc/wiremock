@@ -45,6 +45,7 @@ import {
   faEllipsis,
   faExchangeAlt,
   faFileAlt,
+  faFingerprint,
   faFolder,
   faHashtag,
   faKey,
@@ -254,6 +255,7 @@ export class AppModule {
     library.addIcons(faArrowDown);
     library.addIcons(faDoorOpen);
     library.addIcons(faKey);
+    library.addIcons(faFingerprint);
     library.addIcons(faMobileScreen);
     library.addIcons(faUser);
     library.addIcons(faUsers);

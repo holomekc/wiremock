@@ -81,6 +81,16 @@
         <p id="wmLoginError" role="alert" class="wmBad">{{ error }}</p>
       }
       <button type="submit" class="btn btn-primary" [disabled]="busy">Log in</button>
+      @if (passkeyLogin) {
+        <button
+          type="button"
+          id="wmPasskeyLogin"
+          class="btn btn-secondary"
+          [disabled]="busy"
+          (click)="loginWithPasskey()">
+          <fa-icon icon="fingerprint"></fa-icon> Use passkey
+        </button>
+      }
     </form>
   }
 </main>

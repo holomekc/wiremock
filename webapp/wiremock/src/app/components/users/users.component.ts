@@ -213,6 +213,22 @@ export class UsersComponent implements OnInit {
       });
   }
 
+  removePasskeys(user: AdminUser) {
+    ConfirmDialogComponent.open(this.modalService, {
+      title: "Remove passkeys",
+      message: `Remove all passkeys of ${user.username}, e.g. after a lost device? The user can still log in with the password and add new ones.`,
+      confirmLabel: "Remove",
+    })
+      .pipe(switchMap(() => this.authAdmin.removePasskeys(user.username)))
+      .subscribe({
+        next: () => {
+          this.info(`Passkeys of ${user.username} removed`);
+          this.loadUsers();
+        },
+        error: err => this.showError(err),
+      });
+  }
+
   openNewToken() {
     this.addingToken = true;
     this.focus("#wmNewTokenName");

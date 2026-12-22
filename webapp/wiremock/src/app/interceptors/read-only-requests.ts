@@ -15,7 +15,11 @@ export const READ_ONLY_ALLOWED_POSTS: readonly string[] = [
   "auth/totp/enable",
   "auth/totp/disable",
   "auth/totp/recovery-codes",
+  "auth/passkeys/options",
+  "auth/passkeys",
 ];
+
+const OWN_PASSKEY = /^auth\/passkeys\/[^/]+$/;
 
 const READING_METHODS = ["GET", "HEAD", "OPTIONS"];
 
@@ -28,7 +32,14 @@ export const isAllowedForReadOnly = (method: string, path: string): boolean => {
   if (!isMutating(method)) {
     return true;
   }
-  return method.toUpperCase() === "POST" && READ_ONLY_ALLOWED_POSTS.includes(normalize(path));
+  switch (method.toUpperCase()) {
+    case "POST":
+      return READ_ONLY_ALLOWED_POSTS.includes(normalize(path));
+    case "DELETE":
+      return OWN_PASSKEY.test(normalize(path));
+    default:
+      return false;
+  }
 };
 
 const normalize = (path: string): string => {

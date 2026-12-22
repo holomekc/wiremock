@@ -7,6 +7,8 @@ export interface AdminUser {
   username: string;
   role: Role;
   totpEnabled?: boolean;
+  /** number of passkeys, missing on older servers */
+  passkeys?: number;
 }
 
 export interface ApiToken {
@@ -52,6 +54,11 @@ export class AuthAdminService {
   /** Turns off the two-factor login of a user, e.g. after a lost phone. */
   resetTotp(username: string): Observable<void> {
     return this.http.delete<void>(userUrl(username) + "/totp");
+  }
+
+  /** Removes all passkeys of a user, e.g. after a lost device. */
+  removePasskeys(username: string): Observable<void> {
+    return this.http.delete<void>(userUrl(username) + "/passkeys");
   }
 
   getTokens(): Observable<ApiToken[]> {

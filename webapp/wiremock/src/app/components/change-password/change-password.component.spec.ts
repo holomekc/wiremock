@@ -23,6 +23,7 @@ describe("ChangePasswordComponent", () => {
     fixture = TestBed.createComponent(ChangePasswordComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+    http.expectOne(environment.url + "auth/passkeys").flush({ passkeys: [] });
   });
 
   afterEach(() => http.verify());
@@ -64,6 +65,11 @@ describe("ChangePasswordComponent", () => {
     expect(field("username")?.value).toBe("alice");
     expect(field("current-password")).not.toBeNull();
     expect(field("new-password")).not.toBeNull();
+  });
+
+  it("has the passkeys below the authenticator app", () => {
+    const section = (fixture.nativeElement as HTMLElement).querySelector("wm-two-factor")?.parentElement;
+    expect(section?.querySelector("wm-two-factor + wm-passkeys")).not.toBeNull();
   });
 
   it("shows when the current password is wrong", () => {

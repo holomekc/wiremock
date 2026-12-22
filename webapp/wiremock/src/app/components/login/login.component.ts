@@ -2,13 +2,15 @@ import { Component, inject, ChangeDetectionStrategy, OnInit } from "@angular/cor
 import { FormsModule } from "@angular/forms";
 import { Router } from "@angular/router";
 import { HttpErrorResponse } from "@angular/common/http";
+import { FontAwesomeModule } from "@fortawesome/angular-fontawesome";
 import { AuthState, isMfaChallenge, LoginService, SecondFactor } from "../../services/login.service";
 import { authErrorMessage } from "../../services/auth-errors";
+import { isPasskeyCancelled, passkeyErrorMessage, PasskeyService } from "../../services/passkey.service";
 import { injectFocus } from "./focus";
 
 @Component({
   selector: "wm-login",
-  imports: [FormsModule],
+  imports: [FormsModule, FontAwesomeModule],
   templateUrl: "./login.component.html",
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: "./auth-form.scss",
@@ -16,6 +18,7 @@ import { injectFocus } from "./focus";
 })
 export class LoginComponent implements OnInit {
   private readonly loginService = inject(LoginService);
+  private readonly passkeyService = inject(PasskeyService);
   private readonly router = inject(Router);
   private readonly focus = injectFocus();
 
@@ -33,6 +36,10 @@ export class LoginComponent implements OnInit {
   busy = false;
 
   readonly setupLink = `${window.location.origin}/__admin/webapp/setup#token=…`;
+
+  get passkeyLogin(): boolean {
+    return this.state?.passkeyLogin === true && this.passkeyService.worksHere();
+  }
 
   ngOnInit() {
     // detect the mode again: the session may have expired or the server may have been restarted with other options
@@ -67,6 +74,24 @@ export class LoginComponent implements OnInit {
           429: "Too many failed attempts. Please try again later.",
         });
         this.focus("#password");
+      },
+    });
+  }
+
+  loginWithPasskey() {
+    this.error = undefined;
+    this.busy = true;
+    this.passkeyService.login().subscribe({
+      next: () => {
+        this.busy = false;
+        this.router.navigate(["mappings"]);
+      },
+      error: err => {
+        this.busy = false;
+        if (!isPasskeyCancelled(err)) {
+          this.error = passkeyErrorMessage(err, "use");
+        }
+        this.focus("#wmPasskeyLogin");
       },
     });
   }
