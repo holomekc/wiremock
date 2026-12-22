@@ -40,6 +40,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 /**
  * The session login as admin extension: {@code /__admin/auth/*} routes plus a request filter that
@@ -111,6 +112,14 @@ public class SessionAuthExtension implements AdminApiExtension, AdminRequestFilt
         "/auth/login/totp",
         (admin, serveEvent, pathParams) -> loginTotp(serveEvent.getRequest()));
     router.add(
+        POST,
+        "/auth/login/passkey/options",
+        (admin, serveEvent, pathParams) -> loginPasskeyOptions(serveEvent.getRequest()));
+    router.add(
+        POST,
+        "/auth/login/passkey",
+        (admin, serveEvent, pathParams) -> loginPasskey(serveEvent.getRequest()));
+    router.add(
         POST, "/auth/setup", (admin, serveEvent, pathParams) -> setup(serveEvent.getRequest()));
     router.add(
         POST, "/auth/logout", (admin, serveEvent, pathParams) -> logout(serveEvent.getRequest()));
@@ -142,6 +151,11 @@ public class SessionAuthExtension implements AdminApiExtension, AdminRequestFilt
         (admin, serveEvent, pathParams) ->
             resetTotp(serveEvent.getRequest(), Urls.decodePath(pathParams.get("username"))));
     router.add(
+        DELETE,
+        "/auth/users/{username}/passkeys",
+        (admin, serveEvent, pathParams) ->
+            resetPasskeys(serveEvent.getRequest(), Urls.decodePath(pathParams.get("username"))));
+    router.add(
         POST,
         "/auth/totp/setup",
         (admin, serveEvent, pathParams) -> totpSetup(serveEvent.getRequest()));
@@ -157,6 +171,23 @@ public class SessionAuthExtension implements AdminApiExtension, AdminRequestFilt
         POST,
         "/auth/totp/recovery-codes",
         (admin, serveEvent, pathParams) -> totpRecoveryCodes(serveEvent.getRequest()));
+    router.add(
+        GET,
+        "/auth/passkeys",
+        (admin, serveEvent, pathParams) -> passkeys(serveEvent.getRequest()));
+    router.add(
+        POST,
+        "/auth/passkeys/options",
+        (admin, serveEvent, pathParams) -> passkeyOptions(serveEvent.getRequest()));
+    router.add(
+        POST,
+        "/auth/passkeys",
+        (admin, serveEvent, pathParams) -> addPasskey(serveEvent.getRequest()));
+    router.add(
+        DELETE,
+        "/auth/passkeys/{id}",
+        (admin, serveEvent, pathParams) ->
+            removePasskey(serveEvent.getRequest(), pathParams.get("id")));
     router.add(
         GET,
         "/auth/tokens",
@@ -181,6 +212,7 @@ public class SessionAuthExtension implements AdminApiExtension, AdminRequestFilt
     body.put("mode", AdminAuthSettings.MODE_SESSION);
     body.put("authenticated", principal != null);
     body.put("setupRequired", !auth.store().hasUsers());
+    body.put("passkeyLogin", auth.store().hasPasskeys());
     body.put("user", principal == null ? null : principal.name());
     body.put("role", principal == null ? null : principal.role());
     body.put(
@@ -202,11 +234,7 @@ public class SessionAuthExtension implements AdminApiExtension, AdminRequestFilt
     String ip = auth.clientIp(request);
     return guarded(
         () -> {
-          requireJson(request);
-          if (!auth.loginLimiter().tryAcquire(ip)) {
-            auth.auditFailure("login_rate_limited", null, ip);
-            return error(429, "Too many login attempts, try again later");
-          }
+          requireLoginAttempt(request, ip);
           JsonNode body = body(request);
           String methodId = Optional.ofNullable(text(body, "method")).orElse("password");
           LoginMethod method =
@@ -280,6 +308,51 @@ public class SessionAuthExtension implements AdminApiExtension, AdminRequestFilt
           auth.audit(code != null ? "login" : "login_with_recovery_code", username, ip);
           return startSession(request, auth.store().user(username).orElseThrow());
         });
+  }
+
+  private ResponseDefinition loginPasskeyOptions(Request request) {
+    return guarded(
+        () -> {
+          requireLoginAttempt(request, auth.clientIp(request));
+          return json(200, auth.passkeys().loginOptions(relyingParty(request)));
+        });
+  }
+
+  /** Login with a passkey instead of user name, password and TOTP. */
+  private ResponseDefinition loginPasskey(Request request) {
+    String ip = auth.clientIp(request);
+    return guarded(
+        () -> {
+          requireLoginAttempt(request, ip);
+          User user;
+          try {
+            RelyingParty rp =
+                auth.relyingParty(request)
+                    .orElseThrow(() -> new PasskeyRejectedException("no host name"));
+            user = auth.passkeys().login(rp, passkeyBody(request));
+          } catch (PasskeyRejectedException e) {
+            auth.auditFailure("login_passkey_failed", e.username(), ip, e.reason());
+            return error(401, "Passkey not accepted");
+          }
+          auth.audit("login_with_passkey", user.username(), ip);
+          return startSession(request, user);
+        });
+  }
+
+  private static JsonNode passkeyBody(Request request) {
+    try {
+      return body(request);
+    } catch (AuthException e) {
+      throw new PasskeyRejectedException("body can't be read");
+    }
+  }
+
+  private void requireLoginAttempt(Request request, String ip) {
+    requireJson(request);
+    if (!auth.loginLimiter().tryAcquire(ip)) {
+      auth.auditFailure("login_rate_limited", null, ip);
+      throw new AuthException(429, "Too many login attempts, try again later");
+    }
   }
 
   private ResponseDefinition setup(Request request) {
@@ -414,6 +487,86 @@ public class SessionAuthExtension implements AdminApiExtension, AdminRequestFilt
         });
   }
 
+  private ResponseDefinition passkeys(Request request) {
+    return guarded(
+        () -> {
+          User user = auth.store().user(passkeyPrincipal(request).name()).orElseThrow();
+          return json(
+              200,
+              Map.of(
+                  "passkeys",
+                  user.passkeys().stream().map(Passkey::view).collect(Collectors.toList())));
+        });
+  }
+
+  private ResponseDefinition passkeyOptions(Request request) {
+    String ip = auth.clientIp(request);
+    return guarded(
+        () -> {
+          passkeyPrincipal(request);
+          RelyingParty rp = relyingParty(request);
+          Principal p = confirmedByPassword(request, ip, "passkey_setup_failed");
+          Map<String, Object> options = auth.passkeys().registrationOptions(p.name(), rp);
+          auth.audit("passkey_setup_started", p.name(), ip);
+          return json(200, options);
+        });
+  }
+
+  private ResponseDefinition addPasskey(Request request) {
+    String ip = auth.clientIp(request);
+    return guarded(
+        () -> {
+          requireJson(request);
+          Principal p = passkeyPrincipal(request);
+          Passkey.PasskeyView added;
+          try {
+            added = auth.passkeys().register(p.name(), relyingParty(request), body(request));
+          } catch (PasskeyRejectedException e) {
+            auth.auditFailure("passkey_add_failed", p.name(), ip, e.reason());
+            throw e;
+          }
+          auth.audit("passkey_added", p.name(), ip);
+          return json(201, added);
+        });
+  }
+
+  private ResponseDefinition removePasskey(Request request, String id) {
+    return guarded(
+        () -> {
+          Principal p = passkeyPrincipal(request);
+          auth.store().removePasskey(p.name(), id);
+          auth.sessions().invalidateUser(p.name(), p.session().id());
+          auth.audit("passkey_removed", p.name(), auth.clientIp(request));
+          return noContent();
+        });
+  }
+
+  private ResponseDefinition resetPasskeys(Request request, String username) {
+    return guarded(
+        () -> {
+          Principal p = principal(request);
+          if (auth.store().removePasskeys(username)) {
+            invalidateOtherSessions(username, p);
+          }
+          auth.audit("passkeys_reset", username + "/by:" + p.name(), auth.clientIp(request));
+          return noContent();
+        });
+  }
+
+  /** Ends the sessions of a user, except the one of the caller. */
+  private void invalidateOtherSessions(String username, Principal caller) {
+    String keep =
+        username.equals(caller.name()) && caller.hasSession() ? caller.session().id() : null;
+    auth.sessions().invalidateUser(username, keep);
+  }
+
+  /** The site for a new passkey or a login with one. */
+  private RelyingParty relyingParty(Request request) {
+    return auth.relyingParty(request)
+        .filter(rp -> RelyingParty.supportsPage(request.getHeader("Origin")))
+        .orElseThrow(() -> AuthException.badRequest("Passkeys need HTTPS and a host name"));
+  }
+
   /** The logged-in user, after checking the password in the body once more. */
   private Principal confirmedByPassword(Request request, String ip, String failureEvent) {
     requireJson(request);
@@ -456,12 +609,22 @@ public class SessionAuthExtension implements AdminApiExtension, AdminRequestFilt
           String password = text(body, "password");
           Role role = body.hasNonNull("role") ? role(body) : null;
           Principal p = principal(request);
-          auth.store().updateUser(username, password, role);
+          boolean reset = password != null && !username.equals(p.name());
+          boolean hadPasskeys =
+              auth.store().user(username).filter(u -> !u.passkeys().isEmpty()).isPresent();
+          if (reset) {
+            // the account may be in wrong hands, and so may its passkeys
+            auth.store().updateUserAndRemovePasskeys(username, password, role);
+          } else {
+            auth.store().updateUser(username, password, role);
+          }
           if (password != null) {
-            String keep = username.equals(p.name()) && p.hasSession() ? p.session().id() : null;
-            auth.sessions().invalidateUser(username, keep);
+            invalidateOtherSessions(username, p);
           }
           auth.audit("user_updated", username + "/by:" + p.name(), null);
+          if (reset && hadPasskeys) {
+            auth.audit("passkeys_reset", username + "/by:" + p.name(), null);
+          }
           return json(200, auth.store().user(username).orElseThrow().view());
         });
   }
@@ -517,9 +680,17 @@ public class SessionAuthExtension implements AdminApiExtension, AdminRequestFilt
 
   /** Only logged-in users have a password and TOTP, API tokens don't. */
   private Principal sessionPrincipal(Request request) {
+    return sessionPrincipal(request, "API tokens can't use two-factor login");
+  }
+
+  private Principal passkeyPrincipal(Request request) {
+    return sessionPrincipal(request, "API tokens can't use passkeys");
+  }
+
+  private Principal sessionPrincipal(Request request, String messageForTokens) {
     Principal p = principal(request);
     if (!p.hasSession()) {
-      throw AuthException.badRequest("API tokens can't use two-factor login");
+      throw AuthException.badRequest(messageForTokens);
     }
     return p;
   }

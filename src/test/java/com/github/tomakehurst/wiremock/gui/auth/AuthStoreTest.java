@@ -307,6 +307,180 @@ class AuthStoreTest {
   }
 
   @Test
+  void storesPasskeysPerUserWithAStableUserHandle() {
+    store.createUser("alice", "a long password!", ADMIN);
+    store.createUser("bob", "a long password!", READ_ONLY);
+    assertThat(store.hasPasskeys(), is(false));
+
+    store.addPasskey("alice", "handle-1", passkey("one", 0));
+    store.addPasskey("alice", "handle-2", passkey("two", 7));
+
+    AuthStore reloaded = new AuthStore(dir, hasher, clock);
+    assertThat(reloaded.hasPasskeys(), is(true));
+    User alice = reloaded.findPasskeyOwner("two").orElseThrow();
+    assertThat(alice.username(), is("alice"));
+    assertThat(alice.userHandle(), is("handle-1"));
+    assertThat(alice.passkeys(), hasSize(2));
+    Passkey two = alice.passkey("two").orElseThrow();
+    assertThat(two.name(), is("name of two"));
+    assertThat(two.publicKey(), is("key"));
+    assertThat(two.algorithm(), is(-7));
+    assertThat(two.rpId(), is("localhost"));
+    assertThat(two.signCount(), is(7L));
+    assertThat(two.createdAt(), is("2026-12-21T10:00:00Z"));
+    assertThat(two.lastUsedAt(), is(nullValue()));
+    assertThat(reloaded.findPasskeyOwner("three").isPresent(), is(false));
+    assertThat(
+        reloaded.users().stream().map(User.UserView::passkeys).collect(Collectors.toList()),
+        contains(2, 0));
+
+    reloaded.removePasskeys("alice");
+    reloaded.addPasskey("alice", "handle-3", passkey("three", 0));
+    assertThat(reloaded.user("alice").orElseThrow().userHandle(), is("handle-1"));
+  }
+
+  @Test
+  void passkeysAreUniqueOverAllUsersAndLimitedPerUser() {
+    store.createUser("alice", "a long password!", ADMIN);
+    store.createUser("bob", "a long password!", READ_ONLY);
+    store.addPasskey("alice", "handle", passkey("one", 0));
+
+    assertThat(status(() -> store.addPasskey("alice", "h", passkey("one", 0))), is(409));
+    assertThat(status(() -> store.addPasskey("bob", "h", passkey("one", 0))), is(409));
+    assertThat(status(() -> store.addPasskey("carol", "h", passkey("two", 0))), is(404));
+    for (int i = 1; i < 20; i++) {
+      store.addPasskey("alice", "handle", passkey("more-" + i, 0));
+    }
+    assertThat(status(() -> store.addPasskey("alice", "h", passkey("last", 0))), is(400));
+    store.addPasskey("bob", "h", passkey("last", 0));
+  }
+
+  @Test
+  void removesPasskeys() {
+    store.createUser("alice", "a long password!", ADMIN);
+    store.createUser("bob", "a long password!", READ_ONLY);
+    store.addPasskey("alice", "handle", passkey("one", 0));
+    store.addPasskey("alice", "handle", passkey("two", 0));
+    store.addPasskey("alice", "handle", passkey("three", 0));
+
+    assertThat(status(() -> store.removePasskey("bob", "one")), is(404));
+    assertThat(status(() -> store.removePasskey("alice", "unknown")), is(404));
+    store.removePasskey("alice", "one");
+    assertThat(
+        new AuthStore(dir, hasher, clock).user("alice").orElseThrow().passkeys(), hasSize(2));
+
+    assertThat(store.removePasskeys("alice"), is(true));
+    assertThat(store.removePasskeys("alice"), is(false));
+    assertThat(status(() -> store.removePasskeys("carol")), is(404));
+    assertThat(new AuthStore(dir, hasher, clock).hasPasskeys(), is(false));
+  }
+
+  @Test
+  void passkeysAndTotpSurviveEachOtherAndUpdatesOfTheUser() {
+    store.createUser("alice", "a long password!", ADMIN);
+    store.createUser("bob", "a long password!", ADMIN);
+    store.addPasskey("alice", "handle", passkey("one", 0));
+
+    store.enableTotp("alice", "v1:sealed", 100, List.of("hash-1", "hash-2"));
+    store.acceptTotpStep("alice", 101);
+    store.removeRecoveryCode("alice", "hash-1");
+    store.replaceRecoveryCodes("alice", List.of("hash-3"));
+    store.updateUser("alice", "a new long password", READ_ONLY);
+    User alice = new AuthStore(dir, hasher, clock).user("alice").orElseThrow();
+    assertThat(alice.passkeys(), hasSize(1));
+    assertThat(alice.userHandle(), is("handle"));
+
+    store.recordPasskeyUse("alice", "one", 5);
+    store.removePasskey("alice", "one");
+    alice = new AuthStore(dir, hasher, clock).user("alice").orElseThrow();
+    assertThat(alice.totpEnabled(), is(true));
+    assertThat(alice.totpLastStep(), is(101L));
+    assertThat(alice.recoveryCodes(), contains("hash-3"));
+    assertThat(alice.role(), is(READ_ONLY));
+
+    store.addPasskey("alice", "handle", passkey("two", 0));
+    store.disableTotp("alice");
+    alice = new AuthStore(dir, hasher, clock).user("alice").orElseThrow();
+    assertThat(alice.passkeys(), hasSize(1));
+    assertThat(alice.userHandle(), is("handle"));
+  }
+
+  @Test
+  void aPasswordResetCanRemoveThePasskeys() {
+    store.createUser("alice", "a long password!", ADMIN);
+    store.addPasskey("alice", "handle", passkey("one", 0));
+
+    assertThat(status(() -> store.updateUserAndRemovePasskeys("alice", "short", null)), is(400));
+    assertThat(store.hasPasskeys(), is(true));
+    store.updateUserAndRemovePasskeys("alice", "a new long password", null);
+
+    AuthStore reloaded = new AuthStore(dir, hasher, clock);
+    assertThat(reloaded.hasPasskeys(), is(false));
+    assertThat(reloaded.verifyPassword("alice", "a new long password").isPresent(), is(true));
+  }
+
+  @Test
+  void recordsTheUseOfAPasskeyAndRefusesCountersThatDoNotGrow() {
+    store.createUser("alice", "a long password!", ADMIN);
+    store.addPasskey("alice", "handle", passkey("counting", 5));
+    store.addPasskey("alice", "handle", passkey("synced", 0));
+    clock.advance(Duration.ofHours(1));
+
+    assertThat(store.recordPasskeyUse("alice", "counting", 5), is(false));
+    assertThat(store.recordPasskeyUse("alice", "counting", 4), is(false));
+    assertThat(store.recordPasskeyUse("alice", "counting", 0), is(false));
+    assertThat(
+        store.user("alice").orElseThrow().passkey("counting").orElseThrow().lastUsedAt(),
+        is(nullValue()));
+    assertThat(store.recordPasskeyUse("alice", "counting", 6), is(true));
+    assertThat(store.recordPasskeyUse("alice", "synced", 0), is(true));
+    assertThat(store.recordPasskeyUse("alice", "synced", 0), is(true));
+    assertThat(store.recordPasskeyUse("alice", "synced", 1), is(true));
+    assertThat(store.recordPasskeyUse("alice", "synced", 0), is(false));
+    assertThat(store.recordPasskeyUse("alice", "unknown", 9), is(false));
+    assertThat(store.recordPasskeyUse("carol", "counting", 9), is(false));
+
+    Passkey counting =
+        new AuthStore(dir, hasher, clock)
+            .user("alice")
+            .orElseThrow()
+            .passkey("counting")
+            .orElseThrow();
+    assertThat(counting.signCount(), is(6L));
+    assertThat(counting.lastUsedAt(), is("2026-12-21T11:00:00Z"));
+  }
+
+  @Test
+  void passkeysWorkEvenIfTheirUseCannotBeWritten() throws Exception {
+    store.createUser("alice", "a long password!", ADMIN);
+    store.addPasskey("alice", "handle", passkey("one", 5));
+    Files.delete(dir.resolve("users.json"));
+    Files.createDirectories(dir.resolve("users.json").resolve("in-the-way"));
+
+    assertThat(store.recordPasskeyUse("alice", "one", 6), is(true));
+    assertThat(store.recordPasskeyUse("alice", "one", 6), is(false));
+  }
+
+  @Test
+  void loadsUsersWrittenBeforeThereWerePasskeys() throws Exception {
+    Files.writeString(
+        dir.resolve("users.json"),
+        "{\"users\":[{\"username\":\"alice\",\"role\":\"ADMIN\",\"passwordHash\":\"x\","
+            + "\"totpSecret\":\"v1:sealed\",\"totpLastStep\":3,\"recoveryCodes\":[\"h\"]}]}");
+
+    User alice = new AuthStore(dir, hasher, clock).user("alice").orElseThrow();
+
+    assertThat(alice.passkeys(), empty());
+    assertThat(alice.userHandle(), is(nullValue()));
+    assertThat(alice.totpEnabled(), is(true));
+  }
+
+  private Passkey passkey(String id, long signCount) {
+    return new Passkey(
+        id, "name of " + id, "key", -7, "localhost", signCount, clock.instant().toString(), null);
+  }
+
+  @Test
   void restrictsTheUsersFileToItsOwner() throws Exception {
     store.createUser("alice", "a long password!", ADMIN);
 

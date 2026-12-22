@@ -21,12 +21,14 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * A stored user. {@code passwordHash} is an Argon2id PHC string, never a plain password. With TOTP
  * enabled, {@code totpSecret} is the key encrypted by {@link SecretBox}, {@code totpLastStep} the
  * newest time step accepted (replay protection) and {@code recoveryCodes} Argon2id hashes of the
- * unused recovery codes.
+ * unused recovery codes. {@code userHandle} is the random id under which devices store the {@code
+ * passkeys} of the user; it is created with the first passkey and never changes.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 @JsonInclude(JsonInclude.Include.NON_EMPTY)
@@ -38,9 +40,11 @@ public final class User {
   private final String totpSecret;
   private final Long totpLastStep;
   private final List<String> recoveryCodes;
+  private final String userHandle;
+  private final List<Passkey> passkeys;
 
   public User(String username, Role role, String passwordHash) {
-    this(username, role, passwordHash, null, null, null);
+    this(username, role, passwordHash, null, null, null, null, null);
   }
 
   @JsonCreator
@@ -50,7 +54,9 @@ public final class User {
       @JsonProperty("passwordHash") String passwordHash,
       @JsonProperty("totpSecret") String totpSecret,
       @JsonProperty("totpLastStep") Long totpLastStep,
-      @JsonProperty("recoveryCodes") List<String> recoveryCodes) {
+      @JsonProperty("recoveryCodes") List<String> recoveryCodes,
+      @JsonProperty("userHandle") String userHandle,
+      @JsonProperty("passkeys") List<Passkey> passkeys) {
     this.username = username;
     this.role = role;
     this.passwordHash = passwordHash;
@@ -60,6 +66,8 @@ public final class User {
         totpSecret == null || recoveryCodes == null
             ? Collections.emptyList()
             : List.copyOf(recoveryCodes);
+    this.userHandle = userHandle;
+    this.passkeys = passkeys == null ? Collections.emptyList() : List.copyOf(passkeys);
   }
 
   @JsonProperty("username")
@@ -93,25 +101,60 @@ public final class User {
     return recoveryCodes;
   }
 
+  /** The random id of the user on the user's devices, {@code null} before the first passkey. */
+  @JsonProperty("userHandle")
+  public String userHandle() {
+    return userHandle;
+  }
+
+  @JsonProperty("passkeys")
+  public List<Passkey> passkeys() {
+    return passkeys;
+  }
+
   public boolean totpEnabled() {
     return totpSecret != null;
   }
 
-  User withPasswordAndRole(String newPasswordHash, Role newRole) {
-    return new User(username, newRole, newPasswordHash, totpSecret, totpLastStep, recoveryCodes);
+  Optional<Passkey> passkey(String id) {
+    return passkeys.stream().filter(p -> p.id().equals(id)).findFirst();
   }
 
-  User withTotp(String secret, long lastStep, List<String> codes) {
-    return new User(username, role, passwordHash, secret, lastStep, codes);
+  User withPasswordAndRole(String newPasswordHash, Role newRole) {
+    return new User(
+        username,
+        newRole,
+        newPasswordHash,
+        totpSecret,
+        totpLastStep,
+        recoveryCodes,
+        userHandle,
+        passkeys);
+  }
+
+  User withTotp(String secret, Long lastStep, List<String> codes) {
+    return new User(username, role, passwordHash, secret, lastStep, codes, userHandle, passkeys);
   }
 
   User withoutTotp() {
-    return new User(username, role, passwordHash);
+    return withTotp(null, null, null);
+  }
+
+  User withPasskeys(String newUserHandle, List<Passkey> newPasskeys) {
+    return new User(
+        username,
+        role,
+        passwordHash,
+        totpSecret,
+        totpLastStep,
+        recoveryCodes,
+        newUserHandle,
+        newPasskeys);
   }
 
   /** The user without password hash and secrets, for API responses. */
   public UserView view() {
-    return new UserView(username, role, totpEnabled());
+    return new UserView(username, role, totpEnabled(), passkeys.size());
   }
 
   /** API representation of a user. */
@@ -119,11 +162,13 @@ public final class User {
     private final String username;
     private final Role role;
     private final boolean totpEnabled;
+    private final int passkeys;
 
-    public UserView(String username, Role role, boolean totpEnabled) {
+    public UserView(String username, Role role, boolean totpEnabled, int passkeys) {
       this.username = username;
       this.role = role;
       this.totpEnabled = totpEnabled;
+      this.passkeys = passkeys;
     }
 
     @JsonProperty("username")
@@ -139,6 +184,12 @@ public final class User {
     @JsonProperty("totpEnabled")
     public boolean totpEnabled() {
       return totpEnabled;
+    }
+
+    /** The number of passkeys. */
+    @JsonProperty("passkeys")
+    public int passkeys() {
+      return passkeys;
     }
   }
 }

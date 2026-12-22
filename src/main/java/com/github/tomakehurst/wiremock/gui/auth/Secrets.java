@@ -37,8 +37,12 @@ final class Secrets {
   }
 
   static byte[] sha256(String value) {
+    return sha256(value.getBytes(UTF_8));
+  }
+
+  static byte[] sha256(byte[] value) {
     try {
-      return MessageDigest.getInstance("SHA-256").digest(value.getBytes(UTF_8));
+      return MessageDigest.getInstance("SHA-256").digest(value);
     } catch (NoSuchAlgorithmException e) {
       throw new IllegalStateException(e);
     }
