@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2020-2023 Thomas Akehurst
+ * Copyright (C) 2020-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,16 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.github.tomakehurst.wiremock.jetty11;
+package com.github.tomakehurst.wiremock.jetty;
 
 import static com.github.tomakehurst.wiremock.common.ParameterUtils.getFirstNonNull;
 
-import jakarta.servlet.http.HttpServletRequest;
 import java.io.Closeable;
 import java.net.InetSocketAddress;
 import java.nio.channels.SocketChannel;
-import org.eclipse.jetty.proxy.ConnectHandler;
 import org.eclipse.jetty.server.*;
+import org.eclipse.jetty.server.handler.ConnectHandler;
 import org.eclipse.jetty.util.Promise;
 
 public class ManInTheMiddleSslConnectHandler extends ConnectHandler {
@@ -35,10 +34,7 @@ public class ManInTheMiddleSslConnectHandler extends ConnectHandler {
 
   @Override
   protected void connectToServer(
-      HttpServletRequest request,
-      String ignoredHost,
-      int ignoredPort,
-      Promise<SocketChannel> promise) {
+      Request request, String ignoredHost, int ignoredPort, Promise<SocketChannel> promise) {
     SocketChannel channel = null;
     try {
       channel = SocketChannel.open();

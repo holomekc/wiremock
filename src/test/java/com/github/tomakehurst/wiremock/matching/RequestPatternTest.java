@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2016-2024 Thomas Akehurst
+ * Copyright (C) 2016-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -50,7 +50,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.github.tomakehurst.wiremock.common.Json;
 import com.github.tomakehurst.wiremock.http.FormParameter;
 import com.github.tomakehurst.wiremock.http.RequestMethod;
-import com.github.tomakehurst.wiremock.junit5.EnabledIfJettyVersion;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -395,9 +394,6 @@ class RequestPatternTest {
     assertFalse(matchResult.isExactMatch());
   }
 
-  @EnabledIfJettyVersion(
-      major = 11,
-      reason = "Jetty 12 and above does not decode BASE64 content encoding")
   @Test
   void matchesExactlyWith0DistanceWhenMultipartPatternsAllMatch() {
     RequestPattern requestPattern =
@@ -423,10 +419,9 @@ class RequestPatternTest {
                 .multipartBody(
                     "--BOUNDARY\r\nContent-Disposition: form-data; name=\"part-1\"; filename=\"\"\r\nContent-Type: text/plain\r\n\r\n"
                         + "body part value\r\n"
-                        + "--BOUNDARY\r\nContent-Disposition: form-data; name=\"part-2\"; filename=\"\"\r\nContent-Type: application/octet-stream\r\nContent-Transfer-Encoding: base64\r\n\r\n"
-                        + "c29tZSBvdGhlciBib2R5IHZhbHVl\r\n"
-                        + // some other body value
-                        "--BOUNDARY--"));
+                        + "--BOUNDARY\r\nContent-Disposition: form-data; name=\"part-2\"; filename=\"\"\r\nContent-Type: application/octet-stream\r\n\r\n"
+                        + "some other body value\r\n"
+                        + "--BOUNDARY--"));
 
     assertThat(matchResult.getDistance(), is(0.0));
     assertTrue(matchResult.isExactMatch());
@@ -480,9 +475,6 @@ class RequestPatternTest {
     assertFalse(matchResult.isExactMatch());
   }
 
-  @EnabledIfJettyVersion(
-      major = 11,
-      reason = "Jetty 12 and above does not decode BASE64 content encoding")
   @Test
   void matchesExactlyWith0DistanceWhenAllMultipartPatternsMatchAllParts() {
     RequestPattern requestPattern =
@@ -502,10 +494,9 @@ class RequestPatternTest {
                 .multipartBody(
                     "--BOUNDARY\r\nContent-Disposition: form-data; name=\"part-1\"; filename=\"\"\r\nContent-Type: text/plain\r\n\r\n"
                         + "body value-1\r\n"
-                        + "--BOUNDARY\r\nContent-Disposition: form-data; name=\"part-2\"; filename=\"\"\r\nContent-Type: text/plain\r\nContent-Transfer-Encoding: base64\r\n\r\n"
-                        + "c29tZSBvdGhlciBib2R5IHZhbHVl\r\n"
-                        + // some other body value
-                        "--BOUNDARY--"));
+                        + "--BOUNDARY\r\nContent-Disposition: form-data; name=\"part-2\"; filename=\"\"\r\nContent-Type: text/plain\r\n\r\n"
+                        + "some other body value\r\n"
+                        + "--BOUNDARY--"));
 
     assertThat(matchResult.getDistance(), is(0.0));
     assertTrue(matchResult.isExactMatch());

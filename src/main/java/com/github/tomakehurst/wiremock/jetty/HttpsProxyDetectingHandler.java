@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2023 Thomas Akehurst
+ * Copyright (C) 2023-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,17 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.github.tomakehurst.wiremock.jetty11;
+package com.github.tomakehurst.wiremock.jetty;
 
-import jakarta.servlet.ServletException;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
-import java.io.IOException;
+import org.eclipse.jetty.server.Handler;
 import org.eclipse.jetty.server.Request;
+import org.eclipse.jetty.server.Response;
 import org.eclipse.jetty.server.ServerConnector;
-import org.eclipse.jetty.server.handler.AbstractHandler;
+import org.eclipse.jetty.util.Callback;
 
-public class HttpsProxyDetectingHandler extends AbstractHandler {
+public class HttpsProxyDetectingHandler extends Handler.Abstract {
 
   public static final String IS_HTTPS_PROXY_REQUEST_ATTRIBUTE = "wiremock.isHttpsProxyRequest";
 
@@ -34,12 +32,10 @@ public class HttpsProxyDetectingHandler extends AbstractHandler {
   }
 
   @Override
-  public void handle(
-      String target, Request baseRequest, HttpServletRequest request, HttpServletResponse response)
-      throws IOException, ServletException {
-    final int httpsProxyPort = mitmProxyConnector.getLocalPort();
-    if (request.getLocalPort() == httpsProxyPort) {
+  public boolean handle(Request request, Response response, Callback callback) {
+    if (Request.getLocalPort(request) == mitmProxyConnector.getLocalPort()) {
       request.setAttribute(IS_HTTPS_PROXY_REQUEST_ATTRIBUTE, true);
     }
+    return false;
   }
 }

@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.github.tomakehurst.wiremock.jetty11;
+package com.github.tomakehurst.wiremock.jetty;
 
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.hamcrest.MatcherAssert.assertThat;
@@ -68,7 +68,7 @@ class BrowserProxyConnectorBindAddressTest {
     }
   }
 
-  private class ConnectorExposingHttpServer extends Jetty11HttpServer {
+  private class ConnectorExposingHttpServer extends Jetty12HttpServer {
 
     ConnectorExposingHttpServer(
         Options options,

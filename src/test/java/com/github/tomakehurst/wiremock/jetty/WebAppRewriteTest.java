@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.github.tomakehurst.wiremock.jetty11;
+package com.github.tomakehurst.wiremock.jetty;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
@@ -24,7 +24,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class WebAppRewriteTest {
 
-  private static final Pattern ROUTE = Pattern.compile(Jetty11HttpServer.WEBAPP_ROUTE_REGEX);
+  private static final Pattern ROUTE = Pattern.compile(Jetty12HttpServer.WEBAPP_ROUTE_REGEX);
 
   @ParameterizedTest
   @ValueSource(

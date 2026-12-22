@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2011-2022 Thomas Akehurst
+ * Copyright (C) 2011-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,10 +17,13 @@ package com.github.tomakehurst.wiremock.servlet;
 
 import jakarta.servlet.*;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 
-public class ContentTypeSettingFilter implements Filter {
+/**
+ * Serves the index file of a directory, except for JSON, with the charset UTF-8. The container
+ * forwards from the directory to its index file, so that both of them pass this filter.
+ */
+public class IndexFileCharsetFilter implements Filter {
 
   private ServletContext context;
 
@@ -33,13 +36,11 @@ public class ContentTypeSettingFilter implements Filter {
   public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
       throws IOException, ServletException {
 
-    if (response instanceof HttpServletResponse) {
-      String filePath = ((HttpServletRequest) request).getRequestURI();
-      String contentType = context.getMimeType(filePath);
-      if (contentType == null) {
-        contentType = "application/json";
-      }
-      ((HttpServletResponse) response).setContentType(contentType);
+    String path = ((HttpServletRequest) request).getRequestURI();
+    if (path.endsWith("/")) {
+      response.setCharacterEncoding("utf-8");
+    } else if ("application/json".equals(context.getMimeType(path))) {
+      response.setCharacterEncoding((String) null);
     }
 
     chain.doFilter(request, response);

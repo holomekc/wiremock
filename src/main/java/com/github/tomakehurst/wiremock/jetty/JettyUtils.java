@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2023 Thomas Akehurst
+ * Copyright (C) 2023-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.github.tomakehurst.wiremock.jetty11;
+package com.github.tomakehurst.wiremock.jetty;
 
 import static org.eclipse.jetty.http.UriCompliance.UNSAFE;
 
@@ -21,9 +21,9 @@ import com.github.tomakehurst.wiremock.common.JettySettings;
 import org.eclipse.jetty.io.NetworkTrafficListener;
 import org.eclipse.jetty.server.*;
 
-public class Jetty11Utils {
+public class JettyUtils {
 
-  private Jetty11Utils() {}
+  private JettyUtils() {}
 
   private static final int DEFAULT_ACCEPTORS = 3;
   private static final int DEFAULT_HEADER_SIZE = 32768;
@@ -66,6 +66,8 @@ public class Jetty11Utils {
     httpConfig.setSendServerVersion(false);
     httpConfig.addCustomizer(new SecureRequestCustomizer(false));
     httpConfig.setUriCompliance(UNSAFE);
+    // Otherwise stubs see e.g. charset=utf-8 when the client sent charset=UTF-8
+    httpConfig.setHeaderCacheCaseSensitive(true);
     return httpConfig;
   }
 }

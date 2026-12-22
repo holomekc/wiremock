@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2016-2024 Thomas Akehurst
+ * Copyright (C) 2016-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.github.tomakehurst.wiremock.jetty11.servlet;
+package com.github.tomakehurst.wiremock.jetty.servlet;
 
 import static com.github.tomakehurst.wiremock.common.Exceptions.throwUnchecked;
 import static com.github.tomakehurst.wiremock.core.WireMockApp.ADMIN_CONTEXT_ROOT;
@@ -24,12 +24,11 @@ import com.github.tomakehurst.wiremock.common.Notifier;
 import com.github.tomakehurst.wiremock.core.Options;
 import com.github.tomakehurst.wiremock.http.*;
 import com.github.tomakehurst.wiremock.servlet.WireMockHandlerDispatchingServlet;
+import org.eclipse.jetty.ee11.servlet.ServletContextHandler;
+import org.eclipse.jetty.ee11.servlet.ServletHolder;
 import org.eclipse.jetty.server.Handler;
 import org.eclipse.jetty.server.Server;
 import org.eclipse.jetty.server.ServerConnector;
-import org.eclipse.jetty.server.handler.HandlerCollection;
-import org.eclipse.jetty.servlet.ServletContextHandler;
-import org.eclipse.jetty.servlet.ServletHolder;
 
 public class AltHttpServerFactory implements HttpServerFactory {
 
@@ -46,9 +45,7 @@ public class AltHttpServerFactory implements HttpServerFactory {
     ServletContextHandler mockServiceContext =
         addMockServiceContext(jettyServer, stubRequestHandler, options.filesRoot(), notifier);
 
-    HandlerCollection handlers = new HandlerCollection();
-    handlers.setHandlers(new Handler[] {adminContext, mockServiceContext});
-    jettyServer.setHandler(handlers);
+    jettyServer.setHandler(new Handler.Sequence(adminContext, mockServiceContext));
 
     return new HttpServer() {
 
@@ -93,7 +90,8 @@ public class AltHttpServerFactory implements HttpServerFactory {
       StubRequestHandler stubRequestHandler,
       FileSource fileSource,
       Notifier notifier) {
-    ServletContextHandler mockServiceContext = new ServletContextHandler(jettyServer, "/");
+    ServletContextHandler mockServiceContext = new ServletContextHandler("/");
+    mockServiceContext.setServer(jettyServer);
 
     mockServiceContext.setAttribute(StubRequestHandler.class.getName(), stubRequestHandler);
     mockServiceContext.setAttribute(Notifier.KEY, notifier);
@@ -109,7 +107,8 @@ public class AltHttpServerFactory implements HttpServerFactory {
 
   private ServletContextHandler addAdminContext(
       Server jettyServer, AdminRequestHandler adminRequestHandler, Notifier notifier) {
-    ServletContextHandler adminContext = new ServletContextHandler(jettyServer, ADMIN_CONTEXT_ROOT);
+    ServletContextHandler adminContext = new ServletContextHandler(ADMIN_CONTEXT_ROOT);
+    adminContext.setServer(jettyServer);
     ServletHolder servletHolder =
         adminContext.addServlet(WireMockHandlerDispatchingServlet.class, "/");
     servletHolder.setInitParameter(

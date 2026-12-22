@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2011-2025 Thomas Akehurst
+ * Copyright (C) 2011-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -343,6 +343,11 @@ public class WireMockHandlerDispatchingServlet extends HttpServlet {
     String forwardUrl = wiremockFileSourceRoot + WireMockApp.FILES_ROOT + request.getUrl();
     RequestDispatcher dispatcher =
         httpServletRequest.getRequestDispatcher(decode(forwardUrl, UTF_8));
+    if (dispatcher == null) {
+      // The path leads out of the context
+      httpServletResponse.sendError(HTTP_NOT_FOUND);
+      return;
+    }
     dispatcher.forward(httpServletRequest, httpServletResponse);
   }
 }

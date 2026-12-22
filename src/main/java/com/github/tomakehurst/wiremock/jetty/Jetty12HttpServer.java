@@ -13,13 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.github.tomakehurst.wiremock.jetty11;
+package com.github.tomakehurst.wiremock.jetty;
 
-import static com.github.tomakehurst.wiremock.common.Exceptions.throwUnchecked;
 import static com.github.tomakehurst.wiremock.common.ResourceUtil.getResource;
 import static com.github.tomakehurst.wiremock.core.WireMockApp.ADMIN_CONTEXT_ROOT;
-import static com.github.tomakehurst.wiremock.jetty11.Jetty11Utils.createHttpConfig;
-import static com.github.tomakehurst.wiremock.jetty11.SslContexts.buildManInTheMiddleSslContextFactory;
+import static com.github.tomakehurst.wiremock.jetty.JettyUtils.createHttpConfig;
+import static com.github.tomakehurst.wiremock.jetty.SslContexts.buildManInTheMiddleSslContextFactory;
 import static java.util.concurrent.Executors.newScheduledThreadPool;
 
 import com.github.tomakehurst.wiremock.common.AsynchronousResponseSettings;
@@ -32,46 +31,52 @@ import com.github.tomakehurst.wiremock.gui.auth.AdminAuthSettings;
 import com.github.tomakehurst.wiremock.http.AdminRequestHandler;
 import com.github.tomakehurst.wiremock.http.RequestHandler;
 import com.github.tomakehurst.wiremock.http.StubRequestHandler;
-import com.github.tomakehurst.wiremock.jetty.JettyFaultInjectorFactory;
-import com.github.tomakehurst.wiremock.jetty.JettyHttpServer;
-import com.github.tomakehurst.wiremock.jetty.JettyHttpUtils;
 import com.github.tomakehurst.wiremock.jetty.websockets.WebSocketEndpoint;
-import com.github.tomakehurst.wiremock.servlet.ContentTypeSettingFilter;
 import com.github.tomakehurst.wiremock.servlet.FaultInjectorFactory;
+import com.github.tomakehurst.wiremock.servlet.IndexFileCharsetFilter;
 import com.github.tomakehurst.wiremock.servlet.MultipartRequestConfigurer;
 import com.github.tomakehurst.wiremock.servlet.NotMatchedServlet;
 import com.github.tomakehurst.wiremock.servlet.TrailingSlashFilter;
 import com.github.tomakehurst.wiremock.servlet.WireMockHandlerDispatchingServlet;
 import jakarta.servlet.DispatcherType;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
+import java.io.File;
 import java.net.InetAddress;
-import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.eclipse.jetty.alpn.server.ALPNServerConnectionFactory;
+import org.eclipse.jetty.ee11.servlet.FilterHolder;
+import org.eclipse.jetty.ee11.servlet.ResourceServlet;
+import org.eclipse.jetty.ee11.servlet.ServletContextHandler;
+import org.eclipse.jetty.ee11.servlet.ServletContextRequest;
+import org.eclipse.jetty.ee11.servlet.ServletHolder;
+import org.eclipse.jetty.ee11.servlets.CrossOriginFilter;
+import org.eclipse.jetty.ee11.websocket.jakarta.server.config.JakartaWebSocketServletContainerInitializer;
+import org.eclipse.jetty.http.HttpURI;
 import org.eclipse.jetty.http.HttpVersion;
 import org.eclipse.jetty.http.MimeTypes;
+import org.eclipse.jetty.http.content.HttpContent;
+import org.eclipse.jetty.http.content.ResourceHttpContentFactory;
 import org.eclipse.jetty.http2.server.HTTP2CServerConnectionFactory;
 import org.eclipse.jetty.http2.server.HTTP2ServerConnectionFactory;
+import org.eclipse.jetty.io.ByteBufferPool;
 import org.eclipse.jetty.io.NetworkTrafficListener;
 import org.eclipse.jetty.rewrite.handler.RewriteHandler;
-import org.eclipse.jetty.rewrite.handler.RewriteRegexRule;
+import org.eclipse.jetty.rewrite.handler.Rule;
 import org.eclipse.jetty.server.*;
-import org.eclipse.jetty.server.handler.AbstractHandler;
-import org.eclipse.jetty.server.handler.HandlerCollection;
 import org.eclipse.jetty.server.handler.gzip.GzipHandler;
-import org.eclipse.jetty.servlet.DefaultServlet;
-import org.eclipse.jetty.servlet.FilterHolder;
-import org.eclipse.jetty.servlet.ServletContextHandler;
-import org.eclipse.jetty.servlet.ServletHolder;
-import org.eclipse.jetty.servlets.CrossOriginFilter;
+import org.eclipse.jetty.util.Callback;
+import org.eclipse.jetty.util.component.LifeCycle;
+import org.eclipse.jetty.util.resource.Resource;
+import org.eclipse.jetty.util.resource.ResourceFactory;
+import org.eclipse.jetty.util.resource.Resources;
 import org.eclipse.jetty.util.ssl.SslContextFactory;
-import org.eclipse.jetty.websocket.jakarta.server.config.JakartaWebSocketServletContainerInitializer;
 
-public class Jetty11HttpServer extends JettyHttpServer {
+public class Jetty12HttpServer extends JettyHttpServer {
 
   /** Client-side routes of the web app, all served by its index.html (any path without a dot). */
   static final String WEBAPP_ROUTE_REGEX =
@@ -79,7 +84,7 @@ public class Jetty11HttpServer extends JettyHttpServer {
 
   private ServerConnector mitmProxyConnector;
 
-  public Jetty11HttpServer(
+  public Jetty12HttpServer(
       Options options,
       AdminRequestHandler adminRequestHandler,
       StubRequestHandler stubRequestHandler) {
@@ -94,14 +99,14 @@ public class Jetty11HttpServer extends JettyHttpServer {
 
     ConnectionFactory[] connectionFactories =
         Stream.of(
-                new HttpConnectionFactory(httpConfig),
+                new RequestFormRecordingConnectionFactory(httpConfig),
                 options.getHttp2PlainDisabled()
                     ? null
                     : new HTTP2CServerConnectionFactory(httpConfig))
             .filter(Objects::nonNull)
             .toArray(ConnectionFactory[]::new);
 
-    return Jetty11Utils.createServerConnector(
+    return JettyUtils.createServerConnector(
         jettyServer, bindAddress, jettySettings, port, listener, connectionFactories);
   }
 
@@ -145,7 +150,7 @@ public class Jetty11HttpServer extends JettyHttpServer {
       connectionFactories = new ConnectionFactory[] {ssl, http};
     }
 
-    return Jetty11Utils.createServerConnector(
+    return JettyUtils.createServerConnector(
         jettyServer,
         bindAddress,
         jettySettings,
@@ -207,13 +212,15 @@ public class Jetty11HttpServer extends JettyHttpServer {
       StubRequestHandler stubRequestHandler) {
     Notifier notifier = options.notifier();
     ServletContextHandler adminContext = addAdminContext(adminRequestHandler, notifier);
-    if (!options.getGzipDisabled()) {
-      // Inside the context, so the admin API, the webapp (also via the rewrite handler) and the
-      // other admin assets are compressed.
-      adminContext.insertHandler(newGzipHandler());
+    // Opt-in session login: the events WebSocket needs a session, too
+    if (options.getAdminAuthSettings().isSessionEnabled()) {
+      adminContext.insertHandler(
+          new AdminEventsAuthHandler(
+              options.getAdminAuthSettings().runtime(options.filesRoot(), notifier)));
     }
     ServletContextHandler mockServiceContext =
         addMockServiceContext(
+            adminContext,
             stubRequestHandler,
             options.filesRoot(),
             options.getAsynchronousResponseSettings(),
@@ -222,52 +229,24 @@ public class Jetty11HttpServer extends JettyHttpServer {
             options.browserProxySettings().enabled(),
             notifier);
 
-    HandlerCollection handlers = new HandlerCollection();
-    AbstractHandler asyncTimeoutSettingHandler =
-        new AbstractHandler() {
-          @Override
-          public void handle(
-              final String target,
-              final Request baseRequest,
-              final HttpServletRequest request,
-              final HttpServletResponse response) {
-            baseRequest.getHttpChannel().getState().setTimeout(options.timeout());
-          }
-        };
-    handlers.setHandlers(
-        Stream.concat(
-                Arrays.stream(extensionHandlers()),
-                Stream.of(adminContext, asyncTimeoutSettingHandler))
-            .toArray(Handler[]::new));
-
-    // wiremock-gui
-    // We prepend the rewrite handle for the wiremock gui web app to make sure that we route the
-    // requests properly
-    final RewriteHandler rewriteHandler = webAppRewriteContext(adminContext);
-    handlers.prependHandler(rewriteHandler);
-
-    // Opt-in session login: the events WebSocket needs a session, too
-    if (options.getAdminAuthSettings().isSessionEnabled()) {
-      handlers.prependHandler(
-          new AdminEventsAuthHandler(
-              options.getAdminAuthSettings().runtime(options.filesRoot(), notifier)));
-    }
-
-    if (options.getGzipDisabled()) {
-      handlers.addHandler(mockServiceContext);
-    } else {
-      addGZipHandler(mockServiceContext, handlers);
-    }
-
+    List<Handler> handlers = new ArrayList<>();
     if (options.browserProxySettings().enabled()) {
-      handlers.prependHandler(new HttpsProxyDetectingHandler(mitmProxyConnector));
-      handlers.prependHandler(new ManInTheMiddleSslConnectHandler(mitmProxyConnector));
+      handlers.add(new ManInTheMiddleSslConnectHandler(mitmProxyConnector));
+      handlers.add(new HttpsProxyDetectingHandler(mitmProxyConnector));
     }
+    // wiremock-gui: the web app needs its routes rewritten before they reach the admin context
+    handlers.add(
+        webAppRewriteHandler(
+            options.getGzipDisabled() ? adminContext : gzipHandlerForAdmin(adminContext)));
+    handlers.addAll(List.of(extensionHandlers()));
+    handlers.add(
+        options.getGzipDisabled() ? mockServiceContext : gzipHandlerFor(mockServiceContext));
 
-    return handlers;
+    return new Handler.Sequence(handlers);
   }
 
   private ServletContextHandler addMockServiceContext(
+      ServletContextHandler adminContext,
       StubRequestHandler stubRequestHandler,
       FileSource fileSource,
       AsynchronousResponseSettings asynchronousResponseSettings,
@@ -275,18 +254,19 @@ public class Jetty11HttpServer extends JettyHttpServer {
       boolean stubCorsEnabled,
       boolean browserProxyingEnabled,
       Notifier notifier) {
-    ServletContextHandler mockServiceContext = new ServletContextHandler(jettyServer, "/");
+    ServletContextHandler mockServiceContext = newContext("/");
+    // Otherwise Jetty would serve symbolic links on some systems, also to files outside __files
+    mockServiceContext.clearAliasChecks();
+    mockServiceContext.insertHandler(new AsyncTimeoutSettingHandler(options.timeout()));
 
     decorateMockServiceContextBeforeConfig(mockServiceContext);
 
-    mockServiceContext.setInitParameter("org.eclipse.jetty.servlet.Default.maxCacheSize", "0");
-    mockServiceContext.setInitParameter(
-        "org.eclipse.jetty.servlet.Default.resourceBase", fileSource.getPath());
-    mockServiceContext.setInitParameter("org.eclipse.jetty.servlet.Default.dirAllowed", "false");
+    addStaticFilesServlet(mockServiceContext, FILES_URL_MATCH);
+    if (!fileSource.getPath().isEmpty()) {
+      setBaseResourceOnStart(mockServiceContext, fileSource.getPath());
+    }
 
-    mockServiceContext.addServlet(DefaultServlet.class, FILES_URL_MATCH);
-
-    final Jetty11HttpUtils utils = new Jetty11HttpUtils();
+    final Jetty12HttpUtils utils = new Jetty12HttpUtils();
     mockServiceContext.setAttribute(JettyHttpUtils.class.getName(), utils);
 
     mockServiceContext.setAttribute(
@@ -316,20 +296,21 @@ public class Jetty11HttpServer extends JettyHttpServer {
     mockServiceContext.setAttribute(
         MultipartRequestConfigurer.KEY, buildMultipartRequestConfigurer());
 
-    MimeTypes mimeTypes = new MimeTypes();
+    MimeTypes.Mutable mimeTypes = mockServiceContext.getMimeTypes();
     mimeTypes.addMimeMapping("json", "application/json");
     mimeTypes.addMimeMapping("html", "text/html");
     mimeTypes.addMimeMapping("xml", "application/xml");
     mimeTypes.addMimeMapping("txt", "text/plain");
-    mockServiceContext.setMimeTypes(mimeTypes);
+    mockServiceContext.setAttribute(
+        HttpContent.Factory.class.getName(), mockFilesFactory(fileSource.getPath(), mimeTypes));
     mockServiceContext.setWelcomeFiles(
         new String[] {"index.json", "index.html", "index.xml", "index.txt"});
 
-    NotFoundHandler errorHandler = new NotFoundHandler(mockServiceContext);
+    NotFoundHandler errorHandler = new NotFoundHandler(adminContext);
     mockServiceContext.setErrorHandler(errorHandler);
 
     mockServiceContext.addFilter(
-        ContentTypeSettingFilter.class, FILES_URL_MATCH, EnumSet.of(DispatcherType.FORWARD));
+        IndexFileCharsetFilter.class, FILES_URL_MATCH, EnumSet.of(DispatcherType.FORWARD));
     mockServiceContext.addFilter(
         TrailingSlashFilter.class, FILES_URL_MATCH, EnumSet.allOf(DispatcherType.class));
 
@@ -348,34 +329,13 @@ public class Jetty11HttpServer extends JettyHttpServer {
 
   private ServletContextHandler addAdminContext(
       AdminRequestHandler adminRequestHandler, Notifier notifier) {
-    ServletContextHandler adminContext = new ServletContextHandler(jettyServer, ADMIN_CONTEXT_ROOT);
+    ServletContextHandler adminContext = newContext(ADMIN_CONTEXT_ROOT);
 
     decorateAdminServiceContextBeforeConfig(adminContext);
 
-    adminContext.setInitParameter("org.eclipse.jetty.servlet.Default.maxCacheSize", "0");
-
-    String javaVendor = System.getProperty("java.vendor");
-    if (javaVendor != null && javaVendor.toLowerCase().contains("android")) {
-      // Special case for Android, fixes IllegalArgumentException("resource assets not found."):
-      //  The Android ClassLoader apparently does not resolve directories.
-      //  Furthermore, lib assets will be merged into a single asset directory when a jar file is
-      // assimilated into an apk.
-      //  As resources can be addressed like "assets/swagger-ui/index.html", a static path element
-      // will suffice.
-      adminContext.setInitParameter("org.eclipse.jetty.servlet.Default.resourceBase", "assets");
-    } else {
-      adminContext.setInitParameter(
-          "org.eclipse.jetty.servlet.Default.resourceBase",
-          getResource(JettyHttpServer.class, "assets").toString());
-    }
-
-    getResource(JettyHttpServer.class, "assets/swagger-ui/index.html");
-
-    adminContext.setInitParameter("org.eclipse.jetty.servlet.Default.dirAllowed", "false");
-    ServletHolder swaggerUiServletHolder =
-        adminContext.addServlet(DefaultServlet.class, "/swagger-ui/*");
-    swaggerUiServletHolder.setAsyncSupported(false);
-    adminContext.addServlet(DefaultServlet.class, "/recorder/*");
+    addStaticFilesServlet(adminContext, "/swagger-ui/*").setAsyncSupported(false);
+    addStaticFilesServlet(adminContext, "/recorder/*");
+    setBaseResourceOnStart(adminContext, assetsPath());
 
     ServletHolder servletHolder =
         adminContext.addServlet(WireMockHandlerDispatchingServlet.class, "/");
@@ -383,7 +343,7 @@ public class Jetty11HttpServer extends JettyHttpServer {
         RequestHandler.HANDLER_CLASS_KEY, AdminRequestHandler.class.getName());
     adminContext.setAttribute(AdminRequestHandler.class.getName(), adminRequestHandler);
     adminContext.setAttribute(Notifier.KEY, notifier);
-    adminContext.setAttribute(JettyHttpUtils.class.getName(), new Jetty11HttpUtils());
+    adminContext.setAttribute(JettyHttpUtils.class.getName(), new Jetty12HttpUtils());
 
     adminContext.setAttribute(MultipartRequestConfigurer.KEY, buildMultipartRequestConfigurer());
 
@@ -392,8 +352,7 @@ public class Jetty11HttpServer extends JettyHttpServer {
     addAdminCorsFilter(adminContext);
 
     // wiremock-gui Include into admin context
-    ServletHolder webapp = adminContext.addServlet(DefaultServlet.class, "/webapp/*");
-    webapp.setAsyncSupported(false);
+    addStaticFilesServlet(adminContext, "/webapp/*").setAsyncSupported(false);
 
     // wiremock-gui Include websocket into admin context
     JakartaWebSocketServletContainerInitializer.configure(
@@ -413,26 +372,95 @@ public class Jetty11HttpServer extends JettyHttpServer {
   protected void decorateAdminServiceContextAfterConfig(
       ServletContextHandler adminServiceContext) {}
 
+  private ServletContextHandler newContext(String contextPath) {
+    ServletContextHandler context = new ServletContextHandler();
+    context.setServer(jettyServer);
+    context.setContextPath(contextPath);
+    // Otherwise the servlet API refuses paths with e.g. an encoded slash
+    context.getServletHandler().setDecodeAmbiguousURIs(true);
+    // Otherwise Jetty adds a charset to these content types when a response does not name one
+    Stream.of("text/plain", "text/xml", "text/html", "application/xhtml+xml")
+        .forEach(mimeType -> context.getMimeTypes().addInferred(mimeType, null));
+    return context;
+  }
+
+  private static String assetsPath() {
+    String javaVendor = System.getProperty("java.vendor");
+    if (javaVendor != null && javaVendor.toLowerCase().contains("android")) {
+      // Special case for Android, fixes IllegalArgumentException("resource assets not found."):
+      //  The Android ClassLoader apparently does not resolve directories.
+      //  Furthermore, lib assets will be merged into a single asset directory when a jar file is
+      // assimilated into an apk.
+      //  As resources can be addressed like "assets/swagger-ui/index.html", a static path element
+      // will suffice.
+      return "assets";
+    }
+    return getResource(JettyHttpServer.class, "assets").toString();
+  }
+
+  /**
+   * Opens the base resource with each start, as the one of a jar file is closed when the server is
+   * stopped.
+   */
+  private static void setBaseResourceOnStart(ServletContextHandler context, String location) {
+    context.addEventListener(
+        new LifeCycle.Listener() {
+          @Override
+          public void lifeCycleStarting(LifeCycle event) {
+            Resource baseResource = ResourceFactory.of(context).newResource(location);
+            if (Resources.isReadable(baseResource)) {
+              context.setBaseResource(baseResource);
+            }
+          }
+        });
+  }
+
+  /**
+   * Without it, Jetty would serve the files of the current directory when the given one is missing.
+   * It may be created later.
+   */
+  private HttpContent.Factory mockFilesFactory(String directory, MimeTypes mimeTypes) {
+    if (directory.isEmpty()) {
+      return pathInContext -> null;
+    }
+    return new ResourceHttpContentFactory(
+        ResourceFactory.root().newResource(new File(directory).toURI()),
+        new MimeTypes(mimeTypes) {
+          @Override
+          public String getMimeByExtension(String filename) {
+            return Objects.requireNonNullElse(
+                super.getMimeByExtension(filename), "application/json");
+          }
+        },
+        new ByteBufferPool.Sized(jettyServer.getByteBufferPool()));
+  }
+
+  /**
+   * Serves the files below the context's base resource, resolving the whole path in the context.
+   */
+  private static ServletHolder addStaticFilesServlet(
+      ServletContextHandler context, String urlPattern) {
+    ServletHolder servletHolder = context.addServlet(ResourceServlet.class, urlPattern);
+    servletHolder.setInitParameters(
+        Map.of(
+            "pathInfoOnly", "false",
+            "dirAllowed", "false",
+            "allowAliases", "false"));
+    return servletHolder;
+  }
+
   // wiremock-gui
   /**
    * Rewrite web app. We use Angular. We must rewrite every /__admin/webapp path to the index.html
    * of our single page application.
    *
-   * @param adminContextHandler admin context handler is used to provide the static file content
+   * @param adminHandler admin handler is used to provide the static file content
    * @return the rewrite handler
    */
-  private RewriteHandler webAppRewriteContext(ServletContextHandler adminContextHandler) {
-    final RewriteHandler rewrite = new RewriteHandler();
-    rewrite.setRewriteRequestURI(true);
-    rewrite.setRewritePathInfo(true);
-
-    RewriteRegexRule rewriteRule = new RewriteRegexRule();
-    rewriteRule.setRegex(WEBAPP_ROUTE_REGEX);
-    rewriteRule.setReplacement("/__admin/webapp/index.html");
-    rewrite.addRule(rewriteRule);
-
-    rewrite.setHandler(adminContextHandler);
-
+  private static RewriteHandler webAppRewriteHandler(Handler adminHandler) {
+    RewriteHandler rewrite = new RewriteHandler();
+    rewrite.addRule(new WebAppRouteRule());
+    rewrite.setHandler(adminHandler);
     return rewrite;
   }
 
@@ -484,21 +512,62 @@ public class Jetty11HttpServer extends JettyHttpServer {
     return filterHolder;
   }
 
-  private void addGZipHandler(
-      ServletContextHandler mockServiceContext, HandlerCollection handlers) {
-    try {
-      GzipHandler gzipHandler = newGzipHandler();
-      gzipHandler.setHandler(mockServiceContext);
-      gzipHandler.setVary(null);
-      handlers.addHandler(gzipHandler);
-    } catch (Exception e) {
-      throwUnchecked(e);
-    }
+  private static GzipHandler gzipHandlerFor(ServletContextHandler mockServiceContext) {
+    GzipHandler gzipHandler = newGzipHandler();
+    gzipHandler.setHandler(mockServiceContext);
+    gzipHandler.setVary(null);
+    return gzipHandler;
+  }
+
+  /**
+   * Around the context, as Jetty writes static files past the handlers inside of it. Limited to the
+   * admin paths, as all the other requests pass by here as well.
+   */
+  private static GzipHandler gzipHandlerForAdmin(ServletContextHandler adminContext) {
+    GzipHandler gzipHandler = newGzipHandler();
+    gzipHandler.setHandler(adminContext);
+    gzipHandler.setIncludedPaths(ADMIN_CONTEXT_ROOT + "/*");
+    return gzipHandler;
   }
 
   private static GzipHandler newGzipHandler() {
     GzipHandler gzipHandler = new GzipHandler();
     gzipHandler.addIncludedMethods(GZIPPABLE_METHODS);
     return gzipHandler;
+  }
+
+  /** Has to be inside the context, as the servlet state of a request does not exist outside. */
+  private static class AsyncTimeoutSettingHandler extends Handler.Wrapper {
+
+    private final long timeout;
+
+    AsyncTimeoutSettingHandler(long timeout) {
+      this.timeout = timeout;
+    }
+
+    @Override
+    public boolean handle(Request request, Response response, Callback callback) throws Exception {
+      Request.as(request, ServletContextRequest.class).getState().setTimeout(timeout);
+      return super.handle(request, response, callback);
+    }
+  }
+
+  /**
+   * Jetty's own regex rule matches the path as the client wrote it, so that an encoded {@code ..}
+   * would lead from the web app to any other admin path.
+   */
+  private static class WebAppRouteRule extends Rule {
+
+    private static final Pattern ROUTE = Pattern.compile(WEBAPP_ROUTE_REGEX);
+
+    @Override
+    public Handler matchAndApply(Handler input) {
+      HttpURI uri = input.getHttpURI();
+      if (!ROUTE.matcher(uri.getCanonicalPath()).matches()) {
+        return null;
+      }
+      return new HttpURIHandler(
+          input, HttpURI.build(uri, "/__admin/webapp/index.html", null, uri.getQuery()));
+    }
   }
 }

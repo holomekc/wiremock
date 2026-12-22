@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2016-2024 Thomas Akehurst
+ * Copyright (C) 2016-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,15 +16,14 @@
 package com.github.tomakehurst.wiremock.matching;
 
 import static com.github.tomakehurst.wiremock.common.ParameterUtils.getFirstNonNull;
-import static com.github.tomakehurst.wiremock.common.Strings.bytesFromString;
 import static com.github.tomakehurst.wiremock.http.HttpHeader.httpHeader;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Arrays.asList;
 
-import com.github.tomakehurst.wiremock.MultipartParserLoader;
 import com.github.tomakehurst.wiremock.common.Urls;
 import com.github.tomakehurst.wiremock.common.url.PathParams;
 import com.github.tomakehurst.wiremock.http.*;
+import com.github.tomakehurst.wiremock.http.multipart.PartParser;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 import java.net.URI;
 import java.util.*;
@@ -299,12 +298,15 @@ public class MockRequest implements Request {
   }
 
   public MockRequest multipartBody(String body) {
-    ContentTypeHeader contentTypeHeader = headers.getContentTypeHeader();
-    String contentType =
-        contentTypeHeader.isPresent()
-            ? contentTypeHeader.firstValue()
-            : "multipart/form-data; boundary=BOUNDARY";
-    this.multiparts = MultipartParserLoader.parts(bytesFromString(body), contentType);
+    MockRequest multipartRequest =
+        mockRequest()
+            .header(
+                ContentTypeHeader.KEY,
+                headers.getContentTypeHeader().isPresent()
+                    ? headers.getContentTypeHeader().firstValue()
+                    : "multipart/form-data; boundary=BOUNDARY")
+            .body(body);
+    this.multiparts = PartParser.parseFrom(multipartRequest);
 
     return this;
   }

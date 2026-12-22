@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2014-2023 Thomas Akehurst
+ * Copyright (C) 2014-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,7 +19,7 @@ import java.util.Optional;
 
 /**
  * Exposed Jetty tuning options. See: <a
- * href="https://www.eclipse.org/jetty/javadoc/jetty-11/org/eclipse/jetty/server/AbstractConnector.html">AbstractConnector</a>
+ * href="https://javadoc.jetty.org/jetty-12.1/org/eclipse/jetty/server/AbstractConnector.html">AbstractConnector</a>
  */
 public class JettySettings {
   private final Integer acceptors;

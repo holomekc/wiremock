@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2012-2024 Thomas Akehurst
+ * Copyright (C) 2012-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -173,7 +173,19 @@ public class MockHttpServletRequest implements HttpServletRequest {
   }
 
   @Override
-  public String getRealPath(String path) {
+  public String getRequestId() {
+
+    return null;
+  }
+
+  @Override
+  public String getProtocolRequestId() {
+
+    return null;
+  }
+
+  @Override
+  public ServletConnection getServletConnection() {
 
     return null;
   }
@@ -385,12 +397,6 @@ public class MockHttpServletRequest implements HttpServletRequest {
 
   @Override
   public boolean isRequestedSessionIdFromURL() {
-
-    return false;
-  }
-
-  @Override
-  public boolean isRequestedSessionIdFromUrl() {
 
     return false;
   }

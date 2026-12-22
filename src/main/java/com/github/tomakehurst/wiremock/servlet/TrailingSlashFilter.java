@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2011-2023 Thomas Akehurst
+ * Copyright (C) 2011-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,15 +15,12 @@
  */
 package com.github.tomakehurst.wiremock.servlet;
 
-import static java.nio.charset.StandardCharsets.UTF_8;
-
 import jakarta.servlet.*;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
-import jakarta.servlet.http.HttpServletResponseWrapper;
 import java.io.IOException;
-import java.net.*;
+import java.util.Set;
 
+/** Serves directories without a trailing slash directly, which the container would redirect. */
 public class TrailingSlashFilter implements Filter {
 
   @Override
@@ -34,63 +31,21 @@ public class TrailingSlashFilter implements Filter {
       throws IOException, ServletException {
 
     HttpServletRequest httpServletRequest = (HttpServletRequest) request;
-    String path = getRequestPathFrom(httpServletRequest);
+    String uri = httpServletRequest.getRequestURI();
 
-    StatusAndRedirectExposingHttpServletResponse wrappedResponse =
-        new StatusAndRedirectExposingHttpServletResponse(
-            (HttpServletResponse) response, path, httpServletRequest);
-    chain.doFilter(request, wrappedResponse);
-  }
-
-  private static class StatusAndRedirectExposingHttpServletResponse
-      extends HttpServletResponseWrapper {
-
-    private final String path;
-    private final HttpServletRequest request;
-
-    public StatusAndRedirectExposingHttpServletResponse(
-        HttpServletResponse response, String path, HttpServletRequest request) {
-      super(response);
-      this.path = path;
-      this.request = request;
-    }
-
-    @Override
-    public void sendRedirect(String location) throws IOException {
-      if (location.contains(path)) {
-        RequestDispatcher dispatcher =
-            request.getRequestDispatcher(getPathPartFromLocation(location));
-        try {
-          dispatcher.forward(request, this);
-        } catch (ServletException se) {
-          throw new IOException(se);
-        }
-      }
-    }
-
-    private String getPathPartFromLocation(String location) throws IOException {
-      if (isRelativePath(location)) {
-        return location;
-      }
-
-      URL url = new URL(location);
-      return url.getPath();
+    if (!uri.endsWith("/") && isDirectory(httpServletRequest)) {
+      String uriInContext = uri.substring(httpServletRequest.getContextPath().length());
+      request.getRequestDispatcher(uriInContext + "/").forward(request, response);
+    } else {
+      chain.doFilter(request, response);
     }
   }
 
-  private static boolean isRelativePath(String location) {
-    return location.matches("^/[^/]{1}.*");
-  }
-
-  private String getRequestPathFrom(HttpServletRequest httpServletRequest) throws ServletException {
-    try {
-      String fullPath =
-          new URI(URLEncoder.encode(httpServletRequest.getRequestURI(), UTF_8)).getPath();
-      String pathWithoutContext = fullPath.substring(httpServletRequest.getContextPath().length());
-      return URLDecoder.decode(pathWithoutContext, UTF_8);
-    } catch (URISyntaxException e) {
-      throw new ServletException(e);
-    }
+  private static boolean isDirectory(HttpServletRequest request) {
+    String pathInfo = request.getPathInfo();
+    String path = request.getServletPath() + (pathInfo == null ? "" : pathInfo);
+    Set<String> children = request.getServletContext().getResourcePaths(path);
+    return children != null && !children.isEmpty();
   }
 
   @Override
