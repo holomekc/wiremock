@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2011-2024 Thomas Akehurst
+ * Copyright (C) 2011-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -62,6 +62,12 @@ public class ContentTypeHeaderTest {
     Optional<String> encoding = header.encodingPart();
     assertTrue(encoding.isPresent());
     assertThat(encoding.get(), is("UTF-8"));
+  }
+
+  @Test
+  public void findsCharsetWhateverItsCase() {
+    ContentTypeHeader header = new ContentTypeHeader("application/json; Charset=ISO-8859-1");
+    assertThat(header.charset(), is(StandardCharsets.ISO_8859_1));
   }
 
   @Test

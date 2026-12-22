@@ -61,6 +61,36 @@ class StaticFilesAcceptanceTest {
     assertThat(client.get("/file.txt").content(), is("content"));
   }
 
+  /** E.g. a symbolic link, or on Windows another case or a short name like RUNNER~1. */
+  @Test
+  void servesFilesWhenTheRootDirectoryHasAnotherName() throws Exception {
+    Path root = Files.createDirectories(tempDir.resolve("root"));
+    Files.writeString(
+        Files.createDirectories(root.resolve("__files")).resolve("file.txt"), "content");
+    Path otherName = tempDir.resolve("ROOT");
+    if (Files.notExists(otherName)) {
+      link(otherName, root);
+    }
+    start(otherName);
+
+    assertThat(client.get("/file.txt").content(), is("content"));
+  }
+
+  @Test
+  void servesFilesWhenOnlyTheParentOfTheRootDirectoryExistsUnderAnotherName() throws Exception {
+    Path parent = Files.createDirectories(tempDir.resolve("parent"));
+    Path otherName = tempDir.resolve("PARENT");
+    if (Files.notExists(otherName)) {
+      link(otherName, parent);
+    }
+    start(otherName.resolve("root"));
+
+    Path files = Files.createDirectories(parent.resolve("root/__files"));
+    Files.writeString(files.resolve("file.txt"), "content");
+
+    assertThat(client.get("/file.txt").content(), is("content"));
+  }
+
   @Test
   void servesLargeFilesWithoutKeepingThemOpen() throws Exception {
     Path file = Files.createDirectories(tempDir.resolve("__files")).resolve("large.txt");

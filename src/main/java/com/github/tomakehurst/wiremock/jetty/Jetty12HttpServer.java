@@ -39,8 +39,9 @@ import com.github.tomakehurst.wiremock.servlet.NotMatchedServlet;
 import com.github.tomakehurst.wiremock.servlet.TrailingSlashFilter;
 import com.github.tomakehurst.wiremock.servlet.WireMockHandlerDispatchingServlet;
 import jakarta.servlet.DispatcherType;
-import java.io.File;
+import java.io.IOException;
 import java.net.InetAddress;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
@@ -424,7 +425,8 @@ public class Jetty12HttpServer extends JettyHttpServer {
       return pathInContext -> null;
     }
     return new ResourceHttpContentFactory(
-        ResourceFactory.root().newResource(new File(directory).toURI()),
+        ResourceFactory.root()
+            .newResource(realPathOf(Path.of(directory).toAbsolutePath().normalize())),
         new MimeTypes(mimeTypes) {
           @Override
           public String getMimeByExtension(String filename) {
@@ -433,6 +435,19 @@ public class Jetty12HttpServer extends JettyHttpServer {
           }
         },
         new ByteBufferPool.Sized(jettyServer.getByteBufferPool()));
+  }
+
+  /**
+   * Jetty does not serve files whose path is not the real one, e.g. because of a symbolic link or a
+   * short name on Windows. The directory, or some of its parents, may not exist yet.
+   */
+  private static Path realPathOf(Path path) {
+    try {
+      return path.toRealPath();
+    } catch (IOException e) {
+      Path parent = path.getParent();
+      return parent == null ? path : realPathOf(parent).resolve(path.getFileName());
+    }
   }
 
   /**
