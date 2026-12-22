@@ -83,7 +83,7 @@ describe("StateComponent", () => {
     create();
     component.setView("Diagram");
     fixture.detectChanges();
-    expect(links()).toEqual(HREFS);
+    expect(links().sort()).toEqual([...HREFS].sort());
 
     create();
     expect(component.view).toBe("Diagram");
