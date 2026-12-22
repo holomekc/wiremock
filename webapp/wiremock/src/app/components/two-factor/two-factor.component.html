@@ -86,10 +86,7 @@
     }
   </div>
   @if (enabled && confirming) {
-    <form id="wmTotpDisable" class="wmForm" ngNativeValidate (ngSubmit)="disable()">
-      @if (confirming === "codes") {
-        <span id="wmTotpRenew">You add the app again. Two-factor is off until you enter the new code.</span>
-      }
+    <form id="wmTotpDisable" class="wmForm" ngNativeValidate (ngSubmit)="submitPassword()">
       <input type="text" autocomplete="username" hidden readonly [value]="loginService.state.user ?? ''" />
       <label>
         Password
@@ -105,7 +102,7 @@
       <ng-container [ngTemplateOutlet]="errorText"></ng-container>
       <div class="wmButtons">
         <button type="submit" class="btn btn-primary" [disabled]="busy">
-          {{ confirming === "codes" ? "Continue" : "Turn off" }}
+          {{ confirming === "codes" ? "New recovery codes" : "Turn off" }}
         </button>
         <button type="button" class="btn btn-secondary" (click)="cancelConfirm()">Cancel</button>
       </div>

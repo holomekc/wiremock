@@ -26,18 +26,9 @@ import { FileDraft } from "./file-draft";
 
 const LANGUAGES: Record<string, string> = { json: "json", xml: "xml", html: "html", yaml: "yaml", yml: "yaml" };
 
-const decoded = (path: string): string => {
-  try {
-    return decodeURIComponent(path);
-  } catch {
-    return path;
-  }
-};
-
-/** The file with that name. The server may store a new name in its encoded form. */
 const findFile = (files: WmFile[], name: string): WmFile | undefined => {
   const path = new WmFile(name).path;
-  return files.find(file => file.path === path) ?? files.find(file => decoded(file.path) === decoded(path));
+  return files.find(file => file.path === path);
 };
 
 @Component({

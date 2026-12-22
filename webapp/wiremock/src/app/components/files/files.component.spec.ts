@@ -280,7 +280,7 @@ describe("FilesComponent", () => {
   }));
 
   it("uploads, and asks before it replaces a file", fakeAsync(() => {
-    start({ "a.txt": "a" });
+    start({ "a.txt": "a", "dir/x%20y.bin": "another file" });
     const upload = () => {
       component.uploadFile({ target: { files: [new File(["x"], "x.bin")], value: "" } } as any);
       settle();
@@ -296,13 +296,15 @@ describe("FilesComponent", () => {
     upload();
     expect(service.uploadFile).toHaveBeenCalledTimes(1);
 
+    confirm.calls.reset();
     askName.and.returnValue(of("dir/x y.bin"));
     service.uploadFile.and.callFake((): Observable<any> => {
-      server.set("dir/x%20y.bin", "uploaded");
+      server.set("dir/x y.bin", "uploaded");
       return of(undefined);
     });
     upload();
-    expect(component.file?.path).toBe("dir/x%20y.bin");
+    expect(confirm).not.toHaveBeenCalled();
+    expect(component.file?.path).toBe("dir/x y.bin");
   }));
 
   it("renames without losing unsaved text", fakeAsync(() => {

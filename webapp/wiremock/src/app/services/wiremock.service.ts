@@ -33,16 +33,12 @@ export class WiremockService {
     return environment.url + path;
   }
 
-  /**
-   * Only what would end the path is encoded. The server does not decode names in paths, so more would address another
-   * name.
-   */
   private static filePath(name: string): string {
-    return "files/" + name.replace(/[?#]/g, encodeURIComponent);
+    return "files/" + name.split("/").map(encodeURIComponent).join("/");
   }
 
   private static scenarioPath(name: string): string {
-    return `scenarios/${name.replace(/[?#/]/g, encodeURIComponent)}/state`;
+    return `scenarios/${encodeURIComponent(name)}/state`;
   }
 
   private static mapBody(body: any): string | null {

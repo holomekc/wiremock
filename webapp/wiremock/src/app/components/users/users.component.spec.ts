@@ -55,7 +55,11 @@ describe("UsersComponent", () => {
           { username: "bob", role: "READ_ONLY", totpEnabled: true },
         ],
       });
-    http.expectOne(r => r.method === "GET" && r.url === AUTH + "tokens").flush({ tokens: [TOKEN] });
+    http
+      .expectOne(r => r.method === "GET" && r.url === AUTH + "tokens")
+      .flush({
+        tokens: [TOKEN, { ...TOKEN, id: "t2", name: "used", lastUsedAt: "2026-12-22T09:30:00Z" }],
+      });
     fixture.detectChanges();
   });
 
@@ -67,7 +71,13 @@ describe("UsersComponent", () => {
 
   it("lists users and tokens", () => {
     expect(element().querySelectorAll(".wm-user-row").length).toBe(2);
-    expect(element().querySelectorAll(".wm-token-row").length).toBe(1);
+    expect(element().querySelectorAll(".wm-token-row").length).toBe(2);
+  });
+
+  it("shows when a token was used last", () => {
+    const used = element().querySelectorAll(".wm-token-row .wm-token-used");
+    expect(used[0].textContent?.trim()).toBe("Never used");
+    expect(used[1].textContent?.trim()).toMatch(/^Last used 22 Dec 2026, \d\d:30$/);
   });
 
   it("does not offer to delete the own user", () => {

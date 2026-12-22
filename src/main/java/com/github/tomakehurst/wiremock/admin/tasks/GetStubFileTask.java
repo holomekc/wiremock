@@ -17,28 +17,21 @@ package com.github.tomakehurst.wiremock.admin.tasks;
 
 import static java.net.HttpURLConnection.HTTP_OK;
 
-import com.github.tomakehurst.wiremock.admin.AdminTask;
-import com.github.tomakehurst.wiremock.common.url.PathParams;
-import com.github.tomakehurst.wiremock.core.Admin;
 import com.github.tomakehurst.wiremock.http.ResponseDefinition;
+import com.github.tomakehurst.wiremock.store.BlobStore;
 import com.github.tomakehurst.wiremock.store.Stores;
 import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
-import java.util.Optional;
 
-public class GetStubFileTask implements AdminTask {
-
-  private final Stores stores;
+public class GetStubFileTask extends AbstractStubFileTask {
 
   public GetStubFileTask(Stores stores) {
-    this.stores = stores;
+    super(stores);
   }
 
   @Override
-  public ResponseDefinition execute(Admin admin, ServeEvent serveEvent, PathParams pathParams) {
-    String filename = pathParams.get("0");
-    Optional<byte[]> fileContents = stores.getFilesBlobStore().get(filename);
-
-    return fileContents
+  ResponseDefinition execute(BlobStore files, String filename, ServeEvent serveEvent) {
+    return files
+        .get(filename)
         .map(bytes -> new ResponseDefinition(HTTP_OK, bytes))
         .orElseGet(ResponseDefinition::notFound);
   }

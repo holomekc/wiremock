@@ -14,6 +14,7 @@ export const READ_ONLY_ALLOWED_POSTS: readonly string[] = [
   "auth/totp/setup",
   "auth/totp/enable",
   "auth/totp/disable",
+  "auth/totp/recovery-codes",
 ];
 
 const READING_METHODS = ["GET", "HEAD", "OPTIONS"];

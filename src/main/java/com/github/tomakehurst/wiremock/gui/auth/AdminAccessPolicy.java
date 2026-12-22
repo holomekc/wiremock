@@ -72,7 +72,8 @@ public class AdminAccessPolicy {
           rule(POST, "/auth/password"),
           rule(POST, "/auth/totp/setup"),
           rule(POST, "/auth/totp/enable"),
-          rule(POST, "/auth/totp/disable"));
+          rule(POST, "/auth/totp/disable"),
+          rule(POST, "/auth/totp/recovery-codes"));
 
   public boolean isPublic(RequestMethod method, String path) {
     return matchesAny(PUBLIC, method, path);

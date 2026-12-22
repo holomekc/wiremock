@@ -194,6 +194,9 @@
         <div class="wmMute">
           {{ roleLabel(token.role) }}, {{ token.createdAt | date: "d MMM y, HH:mm" }} by {{ token.createdBy }}
         </div>
+        <div class="wmMute wm-token-used">
+          {{ token.lastUsedAt ? "Last used " + (token.lastUsedAt | date: "d MMM y, HH:mm") : "Never used" }}
+        </div>
       </div>
       <button
         type="button"

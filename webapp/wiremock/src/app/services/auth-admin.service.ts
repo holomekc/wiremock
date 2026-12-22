@@ -15,6 +15,8 @@ export interface ApiToken {
   role: Role;
   createdBy: string;
   createdAt: string;
+  /** missing until the token is used */
+  lastUsedAt?: string;
 }
 
 /** Only returned once, directly after creation. */
@@ -22,9 +24,7 @@ export interface CreatedApiToken extends ApiToken {
   token: string;
 }
 
-/** The server does not decode the path. Of the characters allowed in user names only @ would be encoded. */
-const userUrl = (username: string): string =>
-  LoginService.url("auth/users/" + encodeURIComponent(username).replace(/%40/g, "@"));
+const userUrl = (username: string): string => LoginService.url("auth/users/" + encodeURIComponent(username));
 
 /** User and API token management of the admin API (ADMIN only). */
 @Injectable({

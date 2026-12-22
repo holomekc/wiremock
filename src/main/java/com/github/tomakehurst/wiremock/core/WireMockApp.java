@@ -445,14 +445,17 @@ public class WireMockApp implements StubServer, Admin {
       final List<ServeEvent> serveEvents = query.filter(requestJournal.getAllServeEvents());
       return GetServeEventsResult.requestJournalEnabled(LimitAndOffsetPaginator.none(serveEvents));
     } catch (RequestJournalDisabledException e) {
-      return GetServeEventsResult.requestJournalDisabled(
-          LimitAndOffsetPaginator.none(requestJournal.getAllServeEvents()));
+      return GetServeEventsResult.requestJournalDisabled(LimitAndOffsetPaginator.none(List.of()));
     }
   }
 
   @Override
   public SingleServedStubResult getServedStub(UUID id) {
-    return SingleServedStubResult.fromOptional(requestJournal.getServeEvent(id));
+    try {
+      return SingleServedStubResult.fromOptional(requestJournal.getServeEvent(id));
+    } catch (RequestJournalDisabledException e) {
+      return SingleServedStubResult.fromOptional(Optional.empty());
+    }
   }
 
   @Override
@@ -509,7 +512,7 @@ public class WireMockApp implements StubServer, Admin {
   public FindNearMissesResult findNearMissesForUnmatchedRequests() {
     List<NearMiss> nearMisses = new ArrayList<>();
     List<ServeEvent> unmatchedServeEvents =
-        requestJournal.getAllServeEvents().stream()
+        getServeEvents().getServeEvents().stream()
             .filter(ServeEvent::isNoExactMatch)
             .collect(Collectors.toList());
 
@@ -542,7 +545,11 @@ public class WireMockApp implements StubServer, Admin {
 
   @Override
   public FindNearMissesResult findTopNearMissesFor(RequestPattern requestPattern) {
-    return new FindNearMissesResult(nearMissCalculator.findNearestTo(requestPattern));
+    try {
+      return new FindNearMissesResult(nearMissCalculator.findNearestTo(requestPattern));
+    } catch (RequestJournalDisabledException e) {
+      return new FindNearMissesResult(List.of());
+    }
   }
 
   @Override
@@ -612,7 +619,8 @@ public class WireMockApp implements StubServer, Admin {
   }
 
   public SnapshotRecordResult snapshotRecord(RecordSpec recordSpec) {
-    return recorder.takeSnapshot(getServeEvents().getServeEvents(), recordSpec);
+    // fails without a journal, an empty recording would look like there was nothing to record
+    return recorder.takeSnapshot(requestJournal.getAllServeEvents(), recordSpec);
   }
 
   @Override

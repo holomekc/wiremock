@@ -18,16 +18,17 @@ package com.github.tomakehurst.wiremock.gui.auth;
 import com.github.tomakehurst.wiremock.common.Notifier;
 import java.time.Clock;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Optional two-factor login with TOTP per user: enrollment (secret, confirmation by code, recovery
- * codes), verification of codes and recovery codes, and turning it off again.
+ * codes), verification of codes and recovery codes, new recovery codes, and turning it off again.
  */
 public class TotpService {
 
@@ -86,15 +87,9 @@ public class TotpService {
     if (step < 0) {
       throw AuthException.badRequest("The code is wrong, check the time of your device");
     }
-    List<String> codes = new ArrayList<>();
-    List<String> hashes = new ArrayList<>();
-    for (int i = 0; i < RECOVERY_CODE_COUNT; i++) {
-      String recoveryCode = newRecoveryCode();
-      codes.add(recoveryCode);
-      hashes.add(hasher.hash(normalizeRecoveryCode(recoveryCode)));
-    }
+    List<String> codes = newRecoveryCodes();
     String sealed = secretBox.encrypt(Totp.fromBase32(enrollment.secret), username);
-    store.enableTotp(username, sealed, step, hashes);
+    store.enableTotp(username, sealed, step, hashes(codes));
     enrollments.remove(username, enrollment);
     return codes;
   }
@@ -134,10 +129,42 @@ public class TotpService {
     return false;
   }
 
+  /**
+   * Replaces the recovery codes, the old ones stop working.
+   *
+   * @return the new codes in plain text; only their hashes are stored
+   */
+  public List<String> renewRecoveryCodes(String username) {
+    if (store.user(username).filter(User::totpEnabled).isEmpty()) {
+      throw notEnabled();
+    }
+    List<String> codes = newRecoveryCodes();
+    if (!store.replaceRecoveryCodes(username, hashes(codes))) {
+      throw notEnabled();
+    }
+    return codes;
+  }
+
+  static AuthException notEnabled() {
+    return AuthException.conflict("Two-factor login is not enabled");
+  }
+
   /** Turns two-factor login off. {@code false} if it was not enabled. */
   public boolean disable(String username) {
     enrollments.remove(username);
     return store.disableTotp(username);
+  }
+
+  private static List<String> newRecoveryCodes() {
+    return Stream.generate(TotpService::newRecoveryCode)
+        .limit(RECOVERY_CODE_COUNT)
+        .collect(Collectors.toList());
+  }
+
+  private List<String> hashes(List<String> recoveryCodes) {
+    return recoveryCodes.stream()
+        .map(code -> hasher.hash(normalizeRecoveryCode(code)))
+        .collect(Collectors.toList());
   }
 
   private static String newRecoveryCode() {
