@@ -47,6 +47,11 @@ The gui is part of the Wiremock admin interface. Therefore, just open the follow
 
 \<Wiremock baseUrl\>/__admin/webapp
 
+## Version
+
+Since 4.0.0 the version of this project counts on its own and is not the version of WireMock. 4.0.0 contains WireMock
+3.13.3. The GUI shows both versions.
+
 ## Java
 
 The standalone jar of the [releases](https://github.com/holomekc/wiremock/releases) needs Java 25 or newer. The docker
