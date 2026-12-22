@@ -34,6 +34,18 @@ export class WiremockService {
     return environment.url + path;
   }
 
+  /**
+   * Only what would end the path is encoded. The server does not decode names in paths, so more would address another
+   * name.
+   */
+  private static filePath(name: string): string {
+    return "files/" + name.replace(/[?#]/g, encodeURIComponent);
+  }
+
+  private static scenarioPath(name: string): string {
+    return `scenarios/${name.replace(/[?#/]/g, encodeURIComponent)}/state`;
+  }
+
   private static mapBody(body: any): string | null {
     if (body === null || typeof body === "undefined") {
       return null;
@@ -115,10 +127,17 @@ export class WiremockService {
     return this.defaultPipe(this.http.post<ResponseDefinition>(WiremockService.getUrl("scenarios/reset"), null));
   }
 
+  /** Back to its first state. No body tells the server to reset. */
+  resetScenario(scenario: string): Observable<ResponseDefinition> {
+    return this.defaultPipe(
+      this.http.put<ResponseDefinition>(WiremockService.getUrl(WiremockService.scenarioPath(scenario)), null)
+    );
+  }
+
   setScenario(scenario: string, state: string): Observable<ResponseDefinition> {
     return this.defaultPipe(
       this.http.put<ResponseDefinition>(
-        WiremockService.getUrl(`scenarios/${scenario}/state`),
+        WiremockService.getUrl(WiremockService.scenarioPath(scenario)),
         WiremockService.mapBody({ state })
       )
     );
@@ -262,11 +281,20 @@ export class WiremockService {
   }
 
   getFile(fileName: string): Observable<string> {
-    return this.defaultPipe(this.http.get(WiremockService.getUrl("files/" + fileName), { responseType: "text" }));
+    return this.defaultPipe(
+      this.http.get(WiremockService.getUrl(WiremockService.filePath(fileName)), { responseType: "text" })
+    );
+  }
+
+  /** The bytes of a file, also for binary files. */
+  getFileData(fileName: string): Observable<Blob> {
+    return this.defaultPipe(
+      this.http.get(WiremockService.getUrl(WiremockService.filePath(fileName)), { responseType: "blob" })
+    );
   }
 
   downloadFile(fileName: string): Observable<Blob> {
-    return this.defaultPipe(this.http.get(WiremockService.getUrl("files/" + fileName), { responseType: "blob" })).pipe(
+    return this.getFileData(fileName).pipe(
       tap(body => {
         UtilService.downloadFileContent(fileName, body);
       })
@@ -277,14 +305,14 @@ export class WiremockService {
     return this.defaultPipe(
       this.fileToByteArray(file).pipe(
         switchMap(data => {
-          return this.http.put<any>(WiremockService.getUrl("files/" + fileName || file.name), data);
+          return this.http.put<any>(WiremockService.getUrl(WiremockService.filePath(fileName || file.name)), data);
         })
       )
     );
   }
 
   uploadFileByData(data: any, fileName: string): Observable<any> {
-    return this.defaultPipe(this.http.put<any>(WiremockService.getUrl("files/" + fileName), data));
+    return this.defaultPipe(this.http.put<any>(WiremockService.getUrl(WiremockService.filePath(fileName)), data));
   }
 
   private fileToByteArray(file: File): Observable<any> {
@@ -292,7 +320,7 @@ export class WiremockService {
   }
 
   deleteFile(fileName: string): Observable<void> {
-    return this.defaultPipe(this.http.delete<any>(WiremockService.getUrl("files/" + fileName)));
+    return this.defaultPipe(this.http.delete<any>(WiremockService.getUrl(WiremockService.filePath(fileName))));
   }
 
   test(

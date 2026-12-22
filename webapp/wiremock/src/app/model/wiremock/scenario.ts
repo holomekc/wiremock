@@ -1,6 +1,20 @@
 import { StubMapping } from "./stub-mapping";
 import { Item } from "./item";
+import { ItemSummary } from "./item-summary";
 import { ProxyConfig } from "./proxy-config";
+
+/** What a mapping does to its scenario. */
+export interface Transition {
+  /** Undefined: the mapping matches in every state. */
+  from?: string;
+  /** Same as from if the mapping leaves the state as it is. */
+  to?: string;
+  mapping: StubMapping;
+}
+
+const STARTED = "Started";
+
+const count = (value: number, noun: string) => `${value} ${noun}${value === 1 ? "" : "s"}`;
 
 export class Scenario implements Item {
   private _id!: string;
@@ -29,6 +43,30 @@ export class Scenario implements Item {
     return this._possibleStates;
   }
 
+  get transitions(): Transition[] {
+    return this._mappings.map(mapping => {
+      const from = mapping.requiredScenarioState ?? undefined;
+      return { from, to: mapping.newScenarioState ?? from, mapping };
+    });
+  }
+
+  /** All states in the order the scenario runs through them. The server does not list a state no mapping names. */
+  get states(): string[] {
+    const known = new Set([...this._possibleStates, this._state]);
+    const ordered = new Set<string>();
+    const follow = (state: string | undefined) => {
+      if (state === undefined || !known.has(state) || ordered.has(state)) {
+        return;
+      }
+      ordered.add(state);
+      this._mappings.filter(m => m.requiredScenarioState === state).forEach(m => follow(m.newScenarioState));
+    };
+    follow(STARTED);
+    this._mappings.filter(m => !m.requiredScenarioState).forEach(m => follow(m.newScenarioState));
+    [...known].sort().forEach(follow);
+    return [...ordered];
+  }
+
   hasFolderDefinition(): boolean {
     return false;
   }
@@ -52,15 +90,19 @@ export class Scenario implements Item {
   }
 
   getCode(): string {
-    return this._mappings[0].getCode();
+    return "";
   }
 
   getId(): string {
-    return this.mappings[0].getId();
+    return this.name;
   }
 
   getSubtitle(): string {
-    return this._mappings.length + " mappings, " + this._possibleStates.length + "states";
+    return count(this._mappings.length, "mapping") + ", " + count(this.states.length, "state");
+  }
+
+  getSummary(): ItemSummary {
+    return { text: this.name, note: this.state };
   }
 
   getTitle(): string {

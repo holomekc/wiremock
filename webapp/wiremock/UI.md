@@ -37,6 +37,9 @@ look in `src/ui.scss`, colours in `src/theme.scss`.
 All templates are optional. `#actions` is for pages that are not rebuilt: the layout then adds the head itself. Drop it
 as soon as the content has its own `wm-detail-head`, which also has Back and the button that hides the list.
 
+On a phone the open detail has an own history entry, so the system Back button returns to the list. Always use
+`openDetail()` and `closeDetail()` of `PaneService`, they keep the history right. `active` is compared decoded.
+
 ## Building blocks
 
 | Block         | Use                                                                                                              |

@@ -33,7 +33,6 @@ import { DialogRecordingComponent } from "../dialogs/dialog-recording/dialog-rec
 import { CodeEditorComponent } from "../components/code-editor/code-editor.component";
 import { StateComponent } from "../components/state/state.component";
 import { StateMachineComponent } from "../components/state-machine/state-machine.component";
-import { StateMappingInfoComponent } from "../components/state-mapping-info/state-mapping-info.component";
 import { CurlPreviewComponent } from "../components/curl-preview/curl-preview.component";
 import { MappingTestComponent } from "../components/mapping-test/mapping-test.component";
 import { TreeViewComponent } from "../components/tree-view/tree-view.component";
@@ -76,7 +75,6 @@ const DECLARATIONS = [
   CodeEditorComponent,
   StateComponent,
   StateMachineComponent,
-  StateMappingInfoComponent,
   CurlPreviewComponent,
   MappingTestComponent,
   TreeViewComponent,

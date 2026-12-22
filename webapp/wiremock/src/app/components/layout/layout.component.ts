@@ -114,11 +114,21 @@ export class LayoutComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   /** Phone: shows the detail instead of the list. */
-  protected openDetail() {
-    this.pane.openDetail();
+  protected openDetail(item: Item) {
+    this.pane.openDetail(this.choose(item));
     if (this.pane.isPhone()) {
       this.focusAfterRender(() => this.detailPane.nativeElement);
     }
+  }
+
+  /** The user selects an item. Resolves when the URL names it. */
+  protected choose(item: Item): Promise<unknown> | undefined {
+    if (item === this.activeItem) {
+      return undefined;
+    }
+    const navigation = this.setActiveItem(item, true);
+    this.activeItemChange.emit(this.activeItem);
+    return navigation;
   }
 
   private focusAfterRender(find: () => HTMLElement | null) {
@@ -178,10 +188,8 @@ export class LayoutComponent implements OnInit, OnChanges, OnDestroy {
     this.activatedRoute.queryParams.pipe(takeUntil(this.ngUnsubscribe)).subscribe((params: Params) => {
       this.activeItemId = params["active"];
       // A link to an item shows its detail. Later changes come from the selection of this component.
-      if (!this.activeItemId) {
-        this.pane.closeDetail();
-      } else if (!opened) {
-        this.pane.openDetail();
+      if (!opened || !this.activeItemId) {
+        this.pane.restoreDetail(!!this.activeItemId);
       }
       opened = true;
       if (this.items && this.items?.length > 0) {
@@ -205,32 +213,27 @@ export class LayoutComponent implements OnInit, OnChanges, OnDestroy {
     }
   }
 
-  private setActiveItem(item?: Item) {
+  /** Only a choice of the user on a wide screen gets an own history entry. On a phone the opened detail has it. */
+  private setActiveItem(item?: Item, chosen = false): Promise<unknown> | undefined {
     this.activeItem = item;
     if (this.activeItem) {
       this.activeItemId = this.activeItem.getId();
-      const currentUrl = this.router.url;
-      const newPath = this.router.url.split("?")[0];
-
-      if (
-        currentUrl.indexOf(newPath) === -1 ||
-        (currentUrl.indexOf(newPath) > -1 && currentUrl.indexOf(this.activeItemId) === -1)
-      ) {
-        // merge keeps other query params, like the journal filter
-        this.router.navigate([newPath], {
-          queryParams: { active: this.activeItemId },
-          queryParamsHandling: "merge",
-        });
-      }
     } else {
       this.activeItemId = undefined;
-      if (this.router.parseUrl(this.router.url).queryParamMap.has("active")) {
-        this.router.navigate([this.router.url.split("?")[0]], {
-          queryParams: { active: null },
-          queryParamsHandling: "merge",
-        });
-      }
     }
+
+    const active = this.activeItemId ?? null;
+    if (this.router.parseUrl(this.router.url).queryParamMap.get("active") === active) {
+      return undefined;
+    }
+    const phone = this.pane.isPhone();
+    // merge keeps other query params, like the journal filter
+    return this.router.navigate([this.router.url.split("?")[0]], {
+      queryParams: { active },
+      queryParamsHandling: "merge",
+      replaceUrl: phone || !chosen,
+      ...(phone && { state: this.pane.entryState() }),
+    });
   }
 
   ngOnChanges(changes: SimpleChanges) {

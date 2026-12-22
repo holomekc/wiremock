@@ -25,6 +25,7 @@ import {
   faAnglesRight,
   faArrowDown,
   faArrowLeft,
+  faArrowRight,
   faArrowUp,
   faCamera,
   faCheck,
@@ -91,7 +92,6 @@ import { SearchService } from "./services/search.service";
 import { CodeEditorComponent } from "./components/code-editor/code-editor.component";
 import { StateComponent } from "./components/state/state.component";
 import { StateMachineComponent } from "./components/state-machine/state-machine.component";
-import { StateMappingInfoComponent } from "./components/state-mapping-info/state-mapping-info.component";
 import { CurlPreviewComponent } from "./components/curl-preview/curl-preview.component";
 import { MappingTestComponent } from "./components/mapping-test/mapping-test.component";
 import { TestDirective } from "./components/raw-separated/test.directive";
@@ -135,7 +135,6 @@ import { WriteActionDirective } from "./directives/write-action.directive";
     CodeEditorComponent,
     StateComponent,
     StateMachineComponent,
-    StateMappingInfoComponent,
     CurlPreviewComponent,
     MappingTestComponent,
     TreeViewComponent,
@@ -203,6 +202,7 @@ export class AppModule {
     library.addIcons(faAnglesLeft);
     library.addIcons(faAnglesRight);
     library.addIcons(faArrowLeft);
+    library.addIcons(faArrowRight);
     library.addIcons(faCircleXmark);
     library.addIcons(faEllipsis);
     library.addIcons(faMapSigns);
