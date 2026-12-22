@@ -13,8 +13,9 @@ import { AppComponent } from "../app.component";
 import { HomeComponent } from "../components/home/home.component";
 import { MappingsComponent } from "../components/mappings/mappings.component";
 import { ListViewComponent } from "../components/list-view/list-view.component";
-import { MatchedComponent } from "../components/matched/matched.component";
-import { UnmatchedComponent } from "../components/unmatched/unmatched.component";
+import { RequestsComponent } from "../components/requests/requests.component";
+import { RequestDetailComponent } from "../components/requests/request-detail.component";
+import { RequestBodyComponent } from "../components/requests/request-body.component";
 import { LayoutComponent } from "../components/layout/layout.component";
 import { CodeEntryComponent } from "../components/code-entry/code-entry.component";
 import { RawSeparatedComponent } from "../components/raw-separated/raw-separated.component";
@@ -56,8 +57,9 @@ const DECLARATIONS = [
   HomeComponent,
   MappingsComponent,
   ListViewComponent,
-  MatchedComponent,
-  UnmatchedComponent,
+  RequestsComponent,
+  RequestDetailComponent,
+  RequestBodyComponent,
   LayoutComponent,
   CodeEntryComponent,
   RawSeparatedComponent,

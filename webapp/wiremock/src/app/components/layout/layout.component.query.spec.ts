@@ -21,7 +21,7 @@ describe("LayoutComponent query params", () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({ imports: [WiremockTestingModule] }).compileComponents();
     router = TestBed.inject(Router);
-    url = "/unmatched?method=GET";
+    url = "/requests?method=GET";
     spyOnProperty(router, "url", "get").and.callFake(() => url);
     spyOn(router, "navigate").and.resolveTo(true);
     fixture = TestBed.createComponent(LayoutComponent);
@@ -32,18 +32,18 @@ describe("LayoutComponent query params", () => {
   it("keeps the other query params, like a filter, when it selects an item", () => {
     setItems([new LoggedRequest().deserialize({ id: "r1", url: "/a", method: "GET", loggedDate: 0 } as any)]);
 
-    expect(router.navigate).toHaveBeenCalledWith(["/unmatched"], {
+    expect(router.navigate).toHaveBeenCalledWith(["/requests"], {
       queryParams: { active: "r1" },
       queryParamsHandling: "merge",
     });
   });
 
   it("removes only the selection when no item is left", () => {
-    url = "/unmatched?method=GET&active=r1";
+    url = "/requests?method=GET&active=r1";
 
     setItems([]);
 
-    expect(router.navigate).toHaveBeenCalledWith(["/unmatched"], {
+    expect(router.navigate).toHaveBeenCalledWith(["/requests"], {
       queryParams: { active: null },
       queryParamsHandling: "merge",
     });

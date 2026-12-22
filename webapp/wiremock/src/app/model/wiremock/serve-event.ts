@@ -7,15 +7,22 @@ import { UtilService } from "../../services/util.service";
 import { Proxy } from "./proxy";
 import { ItemSummary } from "./item-summary";
 
+/** Milliseconds, as far as the server knows them. totalTime includes addedDelay. */
+export interface Timing {
+  addedDelay?: number;
+  totalTime?: number;
+}
+
 export class ServeEvent extends Proxy implements Item {
   id!: string;
   request!: LoggedRequest;
-  // Undefined when the request was passed through to its original destination by the browser proxy
+  // Undefined when no stub matched, or when the request was passed through to its original destination by the browser proxy
   // (--enable-browser-proxying): WireMock then journals it as matched, but without a stub mapping.
   stubMapping?: StubMapping;
   responseDefinition!: ResponseDefinition;
   response!: LoggedResponse;
   wasMatched!: boolean;
+  timing?: Timing;
 
   constructor() {
     super();
@@ -40,7 +47,7 @@ export class ServeEvent extends Proxy implements Item {
     const request = this.request.getSummary();
     return {
       ...request,
-      noMatch: undefined,
+      noMatch: this.isUnmatched() || undefined,
       status: this.response.status,
       ok: this.response.status < 400,
       note: this.isPassThrough() ? "Passed through" : (this.stubMapping?.name ?? request.note),
@@ -65,11 +72,15 @@ export class ServeEvent extends Proxy implements Item {
 
   deserialize(unchecked: ServeEvent): ServeEvent {
     this.id = unchecked.id;
-    this.request = new LoggedRequest().deserialize(unchecked.request);
-    this.stubMapping = unchecked.stubMapping ? new StubMapping().deserialize(unchecked.stubMapping) : undefined;
+    // the journal gives the request no id of its own
+    this.request = new LoggedRequest().deserialize({ id: unchecked.id, ...unchecked.request } as any);
+    this.wasMatched = unchecked.wasMatched;
+    // for an unmatched request the server sends a placeholder with a random id
+    this.stubMapping =
+      unchecked.stubMapping && !this.isUnmatched() ? new StubMapping().deserialize(unchecked.stubMapping) : undefined;
     this.responseDefinition = unchecked.responseDefinition;
     this.response = unchecked.response;
-    this.wasMatched = unchecked.wasMatched;
+    this.timing = unchecked.timing;
 
     // We do not want proxy feature for served events
     // if (UtilService.isDefined(this.responseDefinition.proxyBaseUrl)) {
@@ -99,8 +110,12 @@ export class ServeEvent extends Proxy implements Item {
     return this.stubMapping?.priority !== undefined && this.stubMapping.priority > 5;
   }
 
+  isUnmatched(): boolean {
+    return this.wasMatched === false;
+  }
+
   /** The request matched no stub and was forwarded to its original destination by the browser proxy. */
   isPassThrough(): boolean {
-    return this.stubMapping === undefined;
+    return this.stubMapping === undefined && !this.isUnmatched();
   }
 }

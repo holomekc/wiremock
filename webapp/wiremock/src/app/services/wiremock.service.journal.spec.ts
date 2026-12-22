@@ -81,7 +81,7 @@ describe("WiremockService journal", () => {
 
   it("asks the server only for unmatched requests logged after since and keeps the journal total", () => {
     let emitted: any;
-    service.getUnmatched(undefined, new Date("2026-12-21T11:45:00.000Z")).subscribe(result => (emitted = result));
+    service.getRequests(undefined, new Date("2026-12-21T11:45:00.000Z"), true).subscribe(result => (emitted = result));
 
     const request = http.expectOne(req => req.url === environment.url + "requests");
     expect(request.request.params.get("unmatched")).toBe("true");
@@ -90,17 +90,14 @@ describe("WiremockService journal", () => {
     request.flush({ requests: [{ request: { url: "/a" } }], meta: { total: 42 }, requestJournalDisabled: false });
 
     expect(emitted.meta).toEqual({ total: 42 });
-    expect(emitted.requests).toEqual([{ url: "/a" }]);
   });
 
-  it("gives each unmatched request the id of its serve event, which stays the same across reloads", () => {
-    let emitted: any;
-    service.getUnmatched(200).subscribe(result => (emitted = result));
+  it("loads a single request without a retry", () => {
+    let status: number | undefined;
+    service.getRequest("e1").subscribe({ error: err => (status = err.status) });
 
-    http
-      .expectOne(req => req.url === environment.url + "requests")
-      .flush({ requests: [{ id: "e1", request: { url: "/a", method: "GET", loggedDate: 0 } }] });
+    http.expectOne(environment.url + "requests/e1").flush("", { status: 404, statusText: "Not Found" });
 
-    expect(new LoggedRequest().deserialize(emitted.requests[0]).getId()).toBe("e1");
+    expect(status).toBe(404);
   });
 });

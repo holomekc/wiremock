@@ -66,8 +66,9 @@ import {
   faUsers,
 } from "@fortawesome/free-solid-svg-icons";
 import { ListViewComponent } from "./components/list-view/list-view.component";
-import { MatchedComponent } from "./components/matched/matched.component";
-import { UnmatchedComponent } from "./components/unmatched/unmatched.component";
+import { RequestsComponent } from "./components/requests/requests.component";
+import { RequestDetailComponent } from "./components/requests/request-detail.component";
+import { RequestBodyComponent } from "./components/requests/request-body.component";
 import { LayoutComponent } from "./components/layout/layout.component";
 import { HTTP_INTERCEPTORS, provideHttpClient, withInterceptorsFromDi, withXhr } from "@angular/common/http";
 import { WiremockService } from "./services/wiremock.service";
@@ -115,8 +116,9 @@ import { WriteActionDirective } from "./directives/write-action.directive";
     HomeComponent,
     MappingsComponent,
     ListViewComponent,
-    MatchedComponent,
-    UnmatchedComponent,
+    RequestsComponent,
+    RequestDetailComponent,
+    RequestBodyComponent,
     LayoutComponent,
     CodeEntryComponent,
     RawSeparatedComponent,

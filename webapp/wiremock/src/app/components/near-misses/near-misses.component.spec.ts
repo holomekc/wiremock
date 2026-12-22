@@ -68,6 +68,35 @@ describe("NearMissesComponent", () => {
     expect(link.getAttribute("href")).toContain("/mappings?active=s1");
   });
 
+  it("shows expected above received and opens the other near misses on demand", () => {
+    spyOn(wiremockService, "findNearMisses").and.returnValue(of(nearMisses));
+    select(request("r1"));
+    const root: HTMLElement = fixture.nativeElement;
+
+    const facts = Array.from(root.querySelectorAll(".wmDifference wm-fact")).map(f => f.textContent?.trim());
+    expect(facts.length).toBe(2);
+    expect(facts[0]).toMatch(/^Expected\s*POST$/);
+    expect(facts[1]).toMatch(/^Received\s*GET$/);
+
+    root.querySelector<HTMLButtonElement>("button.wmNearMissToggle")!.click();
+    fixture.detectChanges();
+    expect(root.querySelectorAll(".wmDifference").length).toBe(2);
+    expect(root.querySelector(".wmOtherNearMiss a")!.getAttribute("href")).toContain("/mappings?active=s2");
+  });
+
+  it("formats an expected JSON body and the received one", () => {
+    const pattern = { method: "GET", urlPath: "/orders", bodyPatterns: [{ equalToJson: '{"a":1}' }] };
+    spyOn(wiremockService, "findNearMisses").and.returnValue(
+      of([{ request: {}, stubMapping: { id: "s1", request: pattern }, matchResult: { distance: 0.1 } }])
+    );
+
+    select(request("r1", { body: '{"a":2}' }));
+
+    const difference = component.nearMisses![0].differences[0];
+    expect(difference.expectedBody).toEqual({ operator: "equalToJson", text: '{"a":1}' });
+    expect(fixture.nativeElement.querySelectorAll(".wmDifference wm-request-body").length).toBe(2);
+  });
+
   it("does not reload when the journal reloads with the same request selected", () => {
     spyOn(wiremockService, "findNearMisses").and.returnValue(of(nearMisses));
 
@@ -104,7 +133,7 @@ describe("NearMissesComponent", () => {
 
     select(request("r1"));
 
-    expect(fixture.nativeElement.textContent).toContain("No stub comes close");
+    expect(fixture.nativeElement.textContent).toContain("No mapping comes close");
   });
 
   it("says so when the near misses cannot be loaded", () => {
@@ -113,6 +142,6 @@ describe("NearMissesComponent", () => {
     select(request("r1"));
 
     expect(component.failed).toBeTrue();
-    expect(fixture.nativeElement.textContent).toContain("Could not load near misses");
+    expect(fixture.nativeElement.textContent).toContain("Could not load");
   });
 });

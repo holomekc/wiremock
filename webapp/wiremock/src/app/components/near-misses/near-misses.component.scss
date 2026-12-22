@@ -1,18 +1,48 @@
 :host {
   display: block;
-  max-height: 40%;
-  overflow-y: auto;
-  flex-shrink: 0;
+  overflow-wrap: anywhere;
 }
 
-.wmNearMissIcon {
-  width: 1.5rem;
+.wmClosest,
+.wmOtherLink {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
 }
 
-.wmNearMissValue {
-  max-width: 20rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-family: var(--bs-font-monospace);
+.wmClosest {
+  padding: 0 16px 14px;
+}
+
+.wmDifference {
+  padding: 9px 0;
+  border-bottom: 1px solid var(--wm-line);
+}
+
+.wmMatching {
+  padding-top: 9px;
+}
+
+.wmOtherNearMiss {
+  padding: 4px 0;
+  border-bottom: 1px solid var(--wm-line);
+
+  &:last-child {
+    border-bottom: 0;
+  }
+}
+
+.wmNearMissToggle {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  max-width: 100%;
+  padding-left: 0;
+  text-align: left;
+  white-space: normal;
+
+  span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
 }

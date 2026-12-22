@@ -106,6 +106,7 @@ export class ListViewComponent implements OnChanges, AfterViewChecked {
 
   ngOnChanges(changes: SimpleChanges): void {
     let changed = false;
+    const pageBefore = this.page;
 
     if (changes["items"] && this.items) {
       if (this.items.length > this.pageSize) {
@@ -137,7 +138,10 @@ export class ListViewComponent implements OnChanges, AfterViewChecked {
       this.cursor.key = this.activeItem.getId();
       this.cursor.sync(this.keys());
     }
-    this.activeItemChanged = true;
+    // new items alone must not scroll the list back to the active item
+    const activeChange = changes["activeItem"];
+    const otherActive = activeChange?.previousValue?.getId() !== activeChange?.currentValue?.getId();
+    this.activeItemChanged ||= otherActive || this.page !== pageBefore;
   }
 
   private setFilteredItems() {

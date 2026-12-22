@@ -1,8 +1,7 @@
-import { NgModule } from "@angular/core";
-import { RouterModule, Routes } from "@angular/router";
+import { inject, NgModule } from "@angular/core";
+import { RedirectFunction, Router, RouterModule, Routes } from "@angular/router";
 import { MappingsComponent } from "./components/mappings/mappings.component";
-import { MatchedComponent } from "./components/matched/matched.component";
-import { UnmatchedComponent } from "./components/unmatched/unmatched.component";
+import { RequestsComponent, RequestsShow } from "./components/requests/requests.component";
 import { StateComponent } from "./components/state/state.component";
 import { FilesComponent } from "./components/files/files.component";
 import { LoginComponent } from "./components/login/login.component";
@@ -12,7 +11,12 @@ import { ChangePasswordComponent } from "./components/change-password/change-pas
 import { UsersComponent } from "./components/users/users.component";
 import { adminGuard, authGuard, sessionGuard } from "./guards/auth.guard";
 
-const routes: Routes = [
+const toRequests =
+  (show: RequestsShow): RedirectFunction =>
+  ({ queryParams }) =>
+    inject(Router).createUrlTree(["/requests"], { queryParams: { ...queryParams, show } });
+
+export const routes: Routes = [
   {
     path: "",
     component: HomeComponent,
@@ -27,19 +31,18 @@ const routes: Routes = [
         path: "mappings",
         component: MappingsComponent,
       },
-      // Will become one page for matched and unmatched requests
       {
         path: "requests",
-        redirectTo: "matched",
-        pathMatch: "full",
+        component: RequestsComponent,
       },
+      // links from before matched and unmatched requests shared a page
       {
         path: "matched",
-        component: MatchedComponent,
+        redirectTo: toRequests("matched"),
       },
       {
         path: "unmatched",
-        component: UnmatchedComponent,
+        redirectTo: toRequests("unmatched"),
       },
       {
         path: "state",

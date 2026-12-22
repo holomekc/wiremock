@@ -78,6 +78,10 @@ export class LayoutComponent implements OnInit, OnChanges, OnDestroy {
   @Input()
   activeItemId?: string;
 
+  /** Shown when there are no items. */
+  @Input()
+  emptyText = "Empty";
+
   @Output()
   activeItemChange: EventEmitter<Item> = new EventEmitter();
 

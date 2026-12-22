@@ -59,7 +59,7 @@
     }
   </div>
   @if (filteredItems && filteredItems.length === 0) {
-    <wm-empty [text]="lastSearch ? 'No results' : 'Empty'"></wm-empty>
+    <wm-empty [text]="lastSearch ? 'No results' : emptyText"></wm-empty>
   } @else if (showTree()) {
     <wm-tree-view
       [items]="filteredItems"

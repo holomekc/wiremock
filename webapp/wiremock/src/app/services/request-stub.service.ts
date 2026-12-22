@@ -6,7 +6,7 @@ import { LoggedRequest } from "../model/wiremock/logged-request";
 import { RequestStubBuilder, RequestStubOptions } from "./request-stub-builder";
 import { UtilService } from "./util.service";
 
-/** Creates a stub mapping from a journal request and opens it in the mappings view. */
+/** Creates a mapping from a journal request and opens it. */
 @Injectable({
   providedIn: "root",
 })
@@ -21,7 +21,7 @@ export class RequestStubService {
     const stub = RequestStubBuilder.stubFor(request, options);
     this.wiremockService.saveNewMapping(RequestStubBuilder.toJson(stub)).subscribe({
       next: created => {
-        this.messageService.setMessage(new Message("Stub created", MessageType.INFO));
+        this.messageService.setMessage(new Message("Mapping created", MessageType.INFO));
         this.router.navigate(["/mappings"], { queryParams: { active: created.uuid } });
       },
       error: err => UtilService.showErrorMessage(this.messageService, err),

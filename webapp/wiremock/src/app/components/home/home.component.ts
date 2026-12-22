@@ -138,11 +138,6 @@ export class HomeComponent implements OnInit, OnDestroy {
     });
   }
 
-  /** Matched and unmatched requests share one entry. */
-  isRequestsActive(): boolean {
-    return /^\/(requests|matched|unmatched)\b/.test(this.router.url);
-  }
-
   toggleNavigation() {
     this.navCollapsed = !this.navCollapsed;
     localStorage.setItem(NAV_COLLAPSED_KEY, String(this.navCollapsed));

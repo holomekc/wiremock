@@ -11,8 +11,8 @@
   <a
     class="wmNavItem"
     routerLink="/requests"
-    [class.wmOn]="isRequestsActive()"
-    [attr.aria-current]="isRequestsActive() ? 'page' : null"
+    routerLinkActive="wmOn"
+    ariaCurrentWhenActive="page"
     [attr.aria-label]="unmatchedCount ? 'Requests, ' + unmatchedCount + ' without match' : 'Requests'"
     title="Requests">
     <fa-icon icon="exchange-alt"></fa-icon><span class="wmNavText">Requests</span>
