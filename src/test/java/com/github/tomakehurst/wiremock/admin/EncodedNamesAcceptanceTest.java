@@ -134,6 +134,8 @@ class EncodedNamesAcceptanceTest {
 
   @Test
   void encodedParentsWithinTheFilesFolderWork() throws Exception {
+    // Linux and macOS only resolve "dir/.." when dir exists.
+    Files.createDirectory(files.resolve("dir"));
     Files.writeString(files.resolve("a.txt"), "a");
 
     assertThat(send("GET", FILES + "dir%2F..%2Fa.txt", null).body(), is("a"));
