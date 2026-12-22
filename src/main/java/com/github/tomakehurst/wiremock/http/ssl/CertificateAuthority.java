@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2020-2023 Thomas Akehurst
+ * Copyright (C) 2020-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -57,7 +57,7 @@ public class CertificateAuthority {
               pair.getPublic(),
               certificateAuthorityExtensions(pair.getPublic()));
 
-      X509CertImpl certificate = selfSign(info, pair.getPrivate(), sigAlg);
+      X509Certificate certificate = X509CertImpl.newSigned(info, pair.getPrivate(), sigAlg);
 
       return new CertificateAuthority(new X509Certificate[] {certificate}, pair.getPrivate());
     } catch (NoSuchAlgorithmException
@@ -75,35 +75,24 @@ public class CertificateAuthority {
     }
   }
 
-  private static X509CertImpl selfSign(X509CertInfo info, PrivateKey privateKey, String sigAlg)
-      throws CertificateException,
-          NoSuchAlgorithmException,
-          InvalidKeyException,
-          NoSuchProviderException,
-          SignatureException {
-    X509CertImpl certificate = new X509CertImpl(info);
-    certificate.sign(privateKey, sigAlg);
-    return certificate;
-  }
-
   private static CertificateExtensions certificateAuthorityExtensions(PublicKey publicKey) {
     try {
       KeyIdentifier keyId = new KeyIdentifier(publicKey);
       byte[] keyIdBytes = keyId.getIdentifier();
       CertificateExtensions extensions = new CertificateExtensions();
-      extensions.set(
+      extensions.setExtension(
           AuthorityKeyIdentifierExtension.NAME,
           new AuthorityKeyIdentifierExtension(keyId, null, null));
 
-      extensions.set(
+      extensions.setExtension(
           BasicConstraintsExtension.NAME, new BasicConstraintsExtension(true, Integer.MAX_VALUE));
 
       KeyUsageExtension keyUsage = new KeyUsageExtension(new boolean[7]);
       keyUsage.set(KeyUsageExtension.KEY_CERTSIGN, true);
       keyUsage.set(KeyUsageExtension.CRL_SIGN, true);
-      extensions.set(KeyUsageExtension.NAME, keyUsage);
+      extensions.setExtension(KeyUsageExtension.NAME, keyUsage);
 
-      extensions.set(
+      extensions.setExtension(
           SubjectKeyIdentifierExtension.NAME, new SubjectKeyIdentifierExtension(keyIdBytes));
 
       return extensions;
@@ -134,7 +123,7 @@ public class CertificateAuthority {
               pair.getPublic(),
               subjectAlternativeName(hostName));
 
-      X509CertImpl certificate = sign(info);
+      X509Certificate certificate = sign(info);
 
       X509Certificate[] fullChain = prepend(certificate, certificateChain);
       return new CertChainAndKey(fullChain, pair.getPrivate());
@@ -153,19 +142,16 @@ public class CertificateAuthority {
     }
   }
 
-  private X509CertImpl sign(X509CertInfo info)
+  private X509Certificate sign(X509CertInfo info)
       throws CertificateException,
-          IOException,
           NoSuchAlgorithmException,
           InvalidKeyException,
           NoSuchProviderException,
           SignatureException {
     X509Certificate issuerCertificate = certificateChain[0];
-    info.set(X509CertInfo.ISSUER, issuerCertificate.getSubjectDN());
+    info.setIssuer(X500Name.asX500Name(issuerCertificate.getSubjectX500Principal()));
 
-    X509CertImpl certificate = new X509CertImpl(info);
-    certificate.sign(key, issuerCertificate.getSigAlgName());
-    return certificate;
+    return X509CertImpl.newSigned(info, key, issuerCertificate.getSigAlgName());
   }
 
   private static KeyPair generateKeyPair(String keyType) throws NoSuchAlgorithmException {
@@ -187,18 +173,16 @@ public class CertificateAuthority {
     X500Name myname = new X500Name("CN=" + subjectName);
     X509CertInfo info = new X509CertInfo();
     // Add all mandatory attributes
-    info.set(X509CertInfo.VERSION, new CertificateVersion(CertificateVersion.V3));
-    info.set(
-        X509CertInfo.SERIAL_NUMBER,
+    info.setVersion(new CertificateVersion(CertificateVersion.V3));
+    info.setSerialNumber(
         new CertificateSerialNumber(new java.util.Random().nextInt() & 0x7fffffff));
-    info.set(X509CertInfo.ALGORITHM_ID, new CertificateAlgorithmId(AlgorithmId.get(sigAlg)));
-    info.set(X509CertInfo.SUBJECT, myname);
-    info.set(X509CertInfo.KEY, new CertificateX509Key(publicKey));
-    info.set(
-        X509CertInfo.VALIDITY,
+    info.setAlgorithmId(new CertificateAlgorithmId(AlgorithmId.get(sigAlg)));
+    info.setSubject(myname);
+    info.setKey(new CertificateX509Key(publicKey));
+    info.setValidity(
         new CertificateValidity(Date.from(start.toInstant()), Date.from(end.toInstant())));
-    info.set(X509CertInfo.ISSUER, myname);
-    info.set(X509CertInfo.EXTENSIONS, certificateExtensions);
+    info.setIssuer(myname);
+    info.setExtensions(certificateExtensions);
     return info;
   }
 
@@ -206,15 +190,10 @@ public class CertificateAuthority {
     GeneralName name = new GeneralName(dnsName(hostName));
     GeneralNames names = new GeneralNames();
     names.add(name);
-    try {
-      CertificateExtensions extensions = new CertificateExtensions();
-      extensions.set(
-          SubjectAlternativeNameExtension.NAME, new SubjectAlternativeNameExtension(names));
-      return extensions;
-    } catch (IOException e) {
-      // it's an in memory op, should be impossible...
-      return throwUnchecked(e, null);
-    }
+    CertificateExtensions extensions = new CertificateExtensions();
+    extensions.setExtension(
+        SubjectAlternativeNameExtension.NAME, new SubjectAlternativeNameExtension(names));
+    return extensions;
   }
 
   private static DNSName dnsName(SNIHostName name) {
