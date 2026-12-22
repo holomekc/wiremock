@@ -1,0 +1,20 @@
+:host {
+  min-width: 0;
+  min-height: 0;
+}
+
+.wmRequestsFilter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+
+.wmRequestsState {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  color: var(--wm-mute);
+  font-size: 12.5px;
+}

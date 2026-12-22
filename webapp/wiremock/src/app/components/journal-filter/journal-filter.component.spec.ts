@@ -93,15 +93,4 @@ describe("JournalFilterComponent", () => {
 
     expect(element("input.wmJournalFilterStatus")).toBeNull();
   });
-
-  it("tells how many requests are shown of the loaded ones and of the journal", () => {
-    component.shown = 3;
-    component.loaded = 200;
-    component.total = 5000;
-    fixture.detectChanges();
-
-    expect(element(".wmJournalFilterCount").textContent?.replace(/\s+/g, " ").trim()).toBe(
-      "3 of 200 loaded · 5000 in journal"
-    );
-  });
 });

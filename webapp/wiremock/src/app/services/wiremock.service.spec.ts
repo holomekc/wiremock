@@ -90,22 +90,13 @@ describe("WiremockService", () => {
       request.flush({ requests: [] });
     });
 
-    it("limits unmatched requests on the server and returns their logged requests", () => {
-      let emitted: any;
-      service.getUnmatched(200).subscribe(body => (emitted = body));
+    it("limits unmatched requests on the server", () => {
+      service.getRequests(200, undefined, true).subscribe();
 
       const request = http.expectOne(req => req.url === environment.url + "requests");
       expect(request.request.params.get("unmatched")).toBe("true");
       expect(request.request.params.get("limit")).toBe("200");
-      request.flush({
-        requests: [
-          { id: "1", request: { url: "/a" } },
-          { id: "2", request: { url: "/b" } },
-        ],
-        requestJournalDisabled: false,
-      });
-
-      expect(emitted).toEqual({ requests: [{ url: "/a" }, { url: "/b" }], requestJournalDisabled: false } as any);
+      request.flush({ requests: [] });
     });
   });
 });

@@ -1,0 +1,58 @@
+<wm-layout #layout [items]="filteredRequests" [emptyText]="emptyText()">
+  <ng-template #listMenu>
+    @for (option of limits; track option.value) {
+      <button
+        type="button"
+        class="dropdown-item"
+        role="menuitemradio"
+        [attr.aria-checked]="limit === option.value"
+        (click)="changeLimit(option.value)">
+        <fa-icon icon="check" [class.invisible]="limit !== option.value"></fa-icon> {{ option.label }}
+      </button>
+    }
+    <div class="dropdown-divider"></div>
+    <button id="wmResetJournal" type="button" class="dropdown-item" wmWriteAction (click)="resetJournal()">
+      <fa-icon icon="trash"></fa-icon> Reset journal
+    </button>
+  </ng-template>
+
+  <ng-template #listFilter>
+    <div class="wmRequestsFilter">
+      <wm-seg label="Show" [options]="showOptions" [value]="show" (valueChange)="changeShow($event!)"></wm-seg>
+      <button
+        id="wmFilterToggle"
+        type="button"
+        class="btn btn-ghost"
+        [attr.aria-expanded]="filterOpen"
+        (click)="filterOpen = !filterOpen">
+        Filter
+        @if (filterCount(); as count) {
+          <b>{{ count }}</b>
+        }
+      </button>
+    </div>
+    @if (filterOpen) {
+      <wm-journal-filter
+        [filter]="filter"
+        [showStatus]="show !== 'unmatched'"
+        (filterChange)="changeFilter($event)"></wm-journal-filter>
+    }
+    <div class="wmRequestsState" role="status">
+      @if (failed) {
+        <span class="wmBad">Could not load</span>
+        <button type="button" class="btn btn-ghost" (click)="load()">Retry</button>
+      } @else if (result && !journalDisabled) {
+        <span id="wmRequestsCount">
+          {{ layout.filteredItems?.length ?? 0 }} of {{ result.requests.length }}
+          @if (result.meta && result.meta.total !== result.requests.length) {
+            · {{ result.meta.total }} in total
+          }
+        </span>
+      }
+    </div>
+  </ng-template>
+
+  <ng-template #content let-activeItem>
+    <wm-request-detail [event]="activeItem"></wm-request-detail>
+  </ng-template>
+</wm-layout>
