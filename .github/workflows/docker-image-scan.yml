@@ -2,7 +2,8 @@ name: Docker Image Scan
 on:
   workflow_dispatch:
   schedule:
-    - cron: "0 0 * * *"
+    # GitHub stops all workflows of a fork that uses Actions too much, so this runs weekly.
+    - cron: "0 0 * * 4"
 
 jobs:
   scan:

@@ -5,7 +5,9 @@ name: Create Release
 
 on:
   schedule:
-    - cron: "0 9 * * *"
+    # GitHub stops all workflows of a fork that uses Actions too much, so this runs weekly.
+    # Tuesday: after Dependabot's weekly updates of Monday. Run it by hand for an earlier release.
+    - cron: "0 9 * * 2"
   workflow_dispatch:
 
 env:
