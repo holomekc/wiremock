@@ -1103,8 +1103,7 @@ public class VerificationAcceptanceTest {
       "POST,/__admin/recordings/snapshot,{}",
       "POST,/__admin/recordings/start,{}"
     })
-    void refusesWhatNeedsTheRequestJournalWithAClientError(
-        String method, String url, String body) {
+    void refusesWhatNeedsTheRequestJournalWithAClientError(String method, String url, String body) {
       stubFor(get("/kept").willReturn(ok()));
       WireMockTestClient testClient = new WireMockTestClient(wireMockRule.getPort());
 
