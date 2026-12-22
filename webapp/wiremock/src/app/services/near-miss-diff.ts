@@ -1,3 +1,4 @@
+import { JsonNumber, parseJson, sameNumber } from "../model/json-number";
 import { LoggedRequest } from "../model/wiremock/logged-request";
 
 /** unknown: the webapp cannot tell, only the server knows. Never guess a match. */
@@ -199,15 +200,18 @@ export class NearMissDiff {
 
   private static parseJson(text: string): { json: any } | undefined {
     try {
-      return { json: JSON.parse(text) };
+      return { json: parseJson(text) };
     } catch {
       return undefined;
     }
   }
 
   private static deepEqual(a: any, b: any): boolean {
-    if (a === b) {
+    if (a === b || sameNumber(a, b)) {
       return true;
+    }
+    if (a instanceof JsonNumber || b instanceof JsonNumber) {
+      return false;
     }
     if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) {
       return false;

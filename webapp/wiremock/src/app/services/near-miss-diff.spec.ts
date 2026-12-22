@@ -178,6 +178,15 @@ describe("NearMissDiff", () => {
       });
     });
 
+    it("compares large numbers exactly and 1.0 like 1, as the server does", () => {
+      const statusFor = (equalToJson: string, body: string) =>
+        NearMissDiff.of({ request: { method: "ANY", bodyPatterns: [{ equalToJson }] } }, request({ body }))[1].status;
+
+      expect(statusFor('{"id":12345678901234567890}', '{"id":12345678901234567891}')).toBe("mismatch");
+      expect(statusFor('{"id":12345678901234567890}', '{"id":12345678901234567890}')).toBe("match");
+      expect(statusFor('{"price":1.0}', '{"price":1}')).toBe("match");
+    });
+
     it("takes a body that is no JSON as mismatch for equalToJson", () => {
       const sections = NearMissDiff.of(
         { request: { method: "ANY", bodyPatterns: [{ equalToJson: { a: 1 }, ignoreExtraElements: true }] } },
