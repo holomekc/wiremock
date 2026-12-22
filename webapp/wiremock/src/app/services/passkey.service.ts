@@ -82,7 +82,8 @@ export class PasskeyService {
           clientDataJSON: toBase64Url(clientDataJSON),
           authenticatorData: toBase64Url(authenticatorData),
           signature: toBase64Url(signature),
-          userHandle: userHandle && toBase64Url(userHandle),
+          // the server refuses an empty one
+          userHandle: userHandle?.byteLength ? toBase64Url(userHandle) : null,
         });
       })
     );
