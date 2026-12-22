@@ -6,6 +6,7 @@ import {
   debounceTime,
   defaultIfEmpty,
   filter,
+  finalize,
   ignoreElements,
   map,
   switchMap,
@@ -23,13 +24,9 @@ import { WiremockService } from "../../services/wiremock.service";
 import { PaneService } from "../../ui/pane.service";
 import { Message, MessageService, MessageType } from "../message/message.service";
 import { FileDraft } from "./file-draft";
+import { cleanPath, findFile } from "./file-path";
 
 const LANGUAGES: Record<string, string> = { json: "json", xml: "xml", html: "html", yaml: "yaml", yml: "yaml" };
-
-const findFile = (files: WmFile[], name: string): WmFile | undefined => {
-  const path = new WmFile(name).path;
-  return files.find(file => file.path === path);
-};
 
 @Component({
   selector: "wm-files",
@@ -67,6 +64,8 @@ export class FilesComponent implements OnInit, OnDestroy {
   private serverFiles: WmFile[] = [];
   /** Drafts with unsaved changes by the path of their file. They stay until they are saved or discarded. */
   private readonly drafts = new Map<string, FileDraft>();
+  /** New files that are being saved, so the user is not asked twice. */
+  private readonly creating = new Set<FileDraft>();
   /** Name of a file to select as soon as the server lists it. */
   private wanted?: string;
 
@@ -116,19 +115,20 @@ export class FilesComponent implements OnInit, OnDestroy {
 
   private setServerFiles(files: WmFile[]) {
     this.serverFiles = files;
+    const all = this.updateFiles();
     if (this.wanted !== undefined) {
-      this.activeItemId = findFile(files, this.wanted)?.path ?? this.activeItemId;
+      this.activeItemId = findFile(all, this.wanted)?.path ?? this.activeItemId;
       this.wanted = undefined;
     }
-    this.updateFiles();
   }
 
   /** The new array makes the tree show the marks again. */
-  private updateFiles() {
+  private updateFiles(): WmFile[] {
     const paths = new Set(this.serverFiles.map(file => file.path));
     const onlyDrafts = [...this.drafts].filter(([path]) => !paths.has(path)).map(([, draft]) => new WmFile(draft.name));
     this.files = [...this.serverFiles, ...onlyDrafts];
     this.files.forEach(file => (file.unsaved = this.drafts.has(file.path)));
+    return this.files;
   }
 
   onActiveItemChange(item?: Item) {
@@ -191,47 +191,71 @@ export class FilesComponent implements OnInit, OnDestroy {
   }
 
   addNewFile() {
-    this.askName(undefined, "Create").subscribe(name => {
-      const existing = findFile(this.files ?? [], name);
-      if (existing) {
-        this.show(`File "${existing.path}" already exists.`, MessageType.ERROR);
-        return;
-      }
-      const draft = FileDraft.create(name);
-      this.activeItemId = new WmFile(name).path;
-      this.markDraft(draft);
-      this.pane.openDetail();
-    });
+    this.askName(undefined, "Create")
+      .pipe(filter(name => this.isUnused(name)))
+      .subscribe(name => {
+        this.activeItemId = name;
+        this.markDraft(FileDraft.create(name));
+        this.pane.openDetail();
+      });
   }
 
+  /** Emits the path the user chose. */
   private askName(name: string | undefined, label: string): Observable<string> {
     return FileNameComponent.open(this.modalService, name, label).pipe(
-      map(chosen => chosen.trim().replace(/^[\\/]+/, "")),
+      map(cleanPath),
       filter(chosen => chosen.length > 0)
     );
   }
 
-  /** Emits the name, after the user agreed to replace a file that has it already. */
-  private confirmReplace(name: string): Observable<string> {
-    const existing = findFile(this.files ?? [], name);
-    return existing
-      ? ConfirmDialogComponent.open(this.modalService, {
-          title: "Replace file",
-          message: `File "${existing.path}" already exists. Replace it?`,
-          confirmLabel: "Replace",
-        }).pipe(map(() => name))
-      : of(name);
+  /** For a name that only a draft gets. Saving the draft checks the server. */
+  private isUnused(path: string, files = this.files ?? []): boolean {
+    const used = files.some(file => file.path === path);
+    if (used) {
+      this.show(`File "${path}" already exists.`, MessageType.ERROR);
+    }
+    return !used;
+  }
+
+  /**
+   * Emits the path, after the user agreed to replace a file that has it already. Right before a write, because another
+   * client can have added the file.
+   */
+  private confirmReplace(path: string, renamed?: WmFile): Observable<string> {
+    return this.wiremockService.getAllFiles().pipe(
+      switchMap(list => {
+        const others = list.files.filter(file => file.path !== renamed?.path);
+        const existing = findFile(others, path);
+        return existing
+          ? ConfirmDialogComponent.open(this.modalService, {
+              title: "Replace file",
+              message: `File "${existing.path}" already exists. Replace it?`,
+              confirmLabel: "Replace",
+            }).pipe(map(() => path))
+          : of(path);
+      })
+    );
   }
 
   save() {
     const draft = this.draft;
-    if (!draft?.dirty) {
+    if (!draft?.dirty || this.creating.has(draft)) {
       return;
     }
     const { name, text, isNew } = draft;
-    this.wiremockService.uploadFileByData(text, name).subscribe({
+    const write = () => this.wiremockService.uploadFileByData(text, name);
+    const creates = this.isOnlyDraft(new WmFile(name).path);
+    if (creates) {
+      this.creating.add(draft);
+    }
+    const saved$ = creates ? this.confirmReplace(name).pipe(switchMap(write)) : write();
+    saved$.pipe(finalize(() => this.creating.delete(draft))).subscribe({
       next: () => {
         draft.savedAs(text);
+        if (creates) {
+          // known before the list comes, so the next save does not ask about this file
+          this.serverFiles = [...this.serverFiles.filter(file => file.path !== name), new WmFile(name)];
+        }
         // the list still has the file as draft until it comes from the server
         if (!draft.dirty) {
           this.drafts.delete(new WmFile(name).path);
@@ -267,6 +291,7 @@ export class FilesComponent implements OnInit, OnDestroy {
     }
     this.askName(file.name, "Upload")
       .pipe(
+        filter(name => this.isUnused(name, this.onlyDrafts())),
         switchMap(name => this.confirmReplace(name)),
         switchMap(name => this.wiremockService.uploadFile(file, name).pipe(map(() => name)))
       )
@@ -282,11 +307,14 @@ export class FilesComponent implements OnInit, OnDestroy {
   }
 
   renameFile(file: WmFile) {
+    const onlyDraft = this.isOnlyDraft(file.path);
     this.askName(file.path, "Rename")
       .pipe(
-        filter(name => new WmFile(name).path !== file.path),
-        switchMap(name => this.confirmReplace(name)),
-        switchMap(name => (this.isOnServer(file) ? this.moveFile(file, name) : of(name)))
+        filter(name => name !== file.path),
+        filter(name => this.isUnused(name, onlyDraft ? this.files : this.onlyDrafts())),
+        switchMap(name =>
+          onlyDraft ? of(name) : this.confirmReplace(name, file).pipe(switchMap(() => this.moveFile(file, name)))
+        )
       )
       .subscribe({
         next: name => {
@@ -308,8 +336,14 @@ export class FilesComponent implements OnInit, OnDestroy {
       });
   }
 
-  private isOnServer(file: WmFile): boolean {
-    return this.serverFiles.some(serverFile => serverFile.path === file.path);
+  /** The text is only here. The server can have another file with this name in the meantime. */
+  private isOnlyDraft(path: string): boolean {
+    const draft = this.drafts.get(path);
+    return !!draft && (draft.isNew || !this.serverFiles.some(file => file.path === path));
+  }
+
+  private onlyDrafts(): WmFile[] {
+    return (this.files ?? []).filter(file => this.isOnlyDraft(file.path));
   }
 
   /** Emits the name the server gave the copy. The bytes are copied, so binary files stay intact. */
@@ -318,10 +352,17 @@ export class FilesComponent implements OnInit, OnDestroy {
       switchMap(data => this.wiremockService.uploadFileByData(data, name)),
       switchMap(() => this.wiremockService.getAllFiles()),
       switchMap(list => {
-        const copy = findFile(list.files, name);
         // On a file system that ignores case the "copy" can be the file itself
-        if (!copy || copy.name === file.name) {
+        const copy = findFile(
+          list.files.filter(other => other.name !== file.name),
+          name
+        );
+        if (!copy) {
           return throwError(() => new Error("The server does not list the new name"));
+        }
+        // Without its old name the file is gone or is the copy, which must stay
+        if (!list.files.some(other => other.name === file.name)) {
+          return of(copy.name);
         }
         return concat(this.wiremockService.deleteFile(file.name).pipe(ignoreElements()), of(copy.name));
       })

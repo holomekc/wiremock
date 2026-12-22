@@ -1,4 +1,6 @@
+import { Location } from "@angular/common";
 import { ComponentFixture, fakeAsync, TestBed, tick } from "@angular/core/testing";
+import { Router } from "@angular/router";
 import { EMPTY, Observable, of, Subject, throwError } from "rxjs";
 import { delay } from "rxjs/operators";
 
@@ -41,6 +43,44 @@ describe("FilesComponent", () => {
   const select = (path: string) => {
     row(path).click();
     settle();
+  };
+  const search = (text: string) => {
+    const input = el<HTMLInputElement>("#wmSearchInput");
+    input.value = text;
+    input.dispatchEvent(new Event("input"));
+    settle();
+  };
+  const upload = () => {
+    component.uploadFile({ target: { files: [new File(["x"], "x.bin")], value: "" } } as any);
+    settle();
+  };
+  const rename = (name: string) => {
+    askName.and.returnValue(of(name));
+    component.renameFile(component.file!);
+    settle();
+  };
+  const create = (name: string, text = "mine") => {
+    askName.and.returnValue(of(name));
+    component.addNewFile();
+    settle();
+    type(text);
+  };
+  const save = () => {
+    component.save();
+    settle();
+  };
+  /** Makes the server of this test ignore case, like on Windows or macOS. */
+  const ignoreCase = () => {
+    const known = (name: string) => [...server.keys()].find(key => key.toLowerCase() === name.toLowerCase()) ?? name;
+    service.getFileData.and.callFake(name => of(new Blob([server.get(known(name))!])));
+    service.uploadFileByData.and.callFake((data: any, name): Observable<any> => {
+      server.set(known(name), typeof data === "string" ? data : "copied");
+      return of(undefined);
+    });
+    service.deleteFile.and.callFake((name): Observable<any> => {
+      server.delete(known(name));
+      return of(undefined);
+    });
   };
   const start = (files: Record<string, string>) => {
     server = new Map(Object.entries(files));
@@ -281,10 +321,6 @@ describe("FilesComponent", () => {
 
   it("uploads, and asks before it replaces a file", fakeAsync(() => {
     start({ "a.txt": "a", "dir/x%20y.bin": "another file" });
-    const upload = () => {
-      component.uploadFile({ target: { files: [new File(["x"], "x.bin")], value: "" } } as any);
-      settle();
-    };
     upload();
     expect(askName.calls.mostRecent().args[1]).toBe("x.bin");
     expect(service.uploadFile).not.toHaveBeenCalled();
@@ -360,4 +396,224 @@ describe("FilesComponent", () => {
     expect(fixture.nativeElement.querySelectorAll("[wmWriteAction]").length).toBeGreaterThan(0);
     expect(fixture.nativeElement.querySelectorAll("[wmWriteAction]:not(:disabled)").length).toBe(0);
   }));
+
+  it("shows the file that Back leads to", fakeAsync(() => {
+    TestBed.inject(Router).setUpLocationChangeListener();
+    start({ "a.txt": "a", "b.txt": "b" });
+    select("b.txt");
+
+    TestBed.inject(Location).back();
+    settle();
+    expect(component.file?.path).toBe("a.txt");
+    expect(component.draft?.text).toBe("a");
+
+    select("b.txt");
+    expect(component.draft?.text).toBe("b");
+  }));
+
+  describe("asks before it replaces a file", () => {
+    it("whose name differs only in case", fakeAsync(() => {
+      start({ "a.txt": "a", "b.txt": "b" });
+      ignoreCase();
+
+      rename("B.txt");
+      expect(confirm.calls.mostRecent().args[1].message).toContain('"b.txt"');
+      askName.and.returnValue(of("B.txt"));
+      upload();
+      expect(confirm).toHaveBeenCalledTimes(2);
+      create("B.txt");
+      save();
+      expect(confirm).toHaveBeenCalledTimes(3);
+
+      expect(service.uploadFile).not.toHaveBeenCalled();
+      expect(service.uploadFileByData).not.toHaveBeenCalled();
+      expect(component.draft?.text).toBe("mine");
+    }));
+
+    it("that another client added", fakeAsync(() => {
+      start({ "a.txt": "a" });
+      server.set("b.txt", "theirs");
+      rename("b.txt");
+      askName.and.returnValue(of("b.txt"));
+      upload();
+      expect(confirm).toHaveBeenCalledTimes(2);
+
+      create("c.txt");
+      server.set("c.txt", "theirs");
+      save();
+      expect(confirm).toHaveBeenCalledTimes(3);
+      expect([...server.values()]).toEqual(["a", "theirs", "theirs"]);
+
+      confirm.and.returnValue(of(undefined));
+      save();
+      expect(server.get("c.txt")).toBe("mine");
+      expect(saveBar()).toBeNull();
+    }));
+
+    it("under a name written in another way", fakeAsync(() => {
+      start({ "a.txt": "a", "dir/b.txt": "b" });
+      rename("./dir//b.txt");
+      expect(confirm).toHaveBeenCalledTimes(1);
+
+      askName.and.returnValue(of("dir\\x\\..\\b.txt"));
+      upload();
+      expect(confirm).toHaveBeenCalledTimes(2);
+
+      create("dir//b.txt");
+      expect(messages.getSubject().value?.type).toBe(MessageType.ERROR);
+      expect([...server.values()]).toEqual(["a", "b"]);
+    }));
+
+    it("but not again while the user is asked", fakeAsync(() => {
+      start({ "a.txt": "a" });
+      create("c.txt");
+      server.set("c.txt", "theirs");
+      confirm.and.returnValue(new Subject());
+      save();
+      save();
+
+      expect(confirm).toHaveBeenCalledTimes(1);
+    }));
+  });
+
+  it("does not ask about the file it just created", fakeAsync(() => {
+    start({ "a.txt": "a" });
+    create("c.txt");
+    const answer = new Subject<any>();
+    service.uploadFileByData.and.returnValue(answer);
+    save();
+    type("mine too");
+    server.set("c.txt", "mine");
+    service.getAllFiles.and.returnValue(new Subject());
+    answer.next(undefined);
+    answer.complete();
+    save();
+
+    expect(confirm).not.toHaveBeenCalled();
+    expect(service.uploadFileByData.calls.mostRecent().args).toEqual(["mine too", "c.txt"]);
+  }));
+
+  it("does not write when the files can not be checked", fakeAsync(() => {
+    start({ "a.txt": "a" });
+    create("c.txt");
+    service.getAllFiles.and.returnValue(throwError(() => new Error("offline")));
+    save();
+
+    expect(service.uploadFileByData).not.toHaveBeenCalled();
+    expect(messages.getSubject().value?.type).toBe(MessageType.ERROR);
+    expect(saveBar()).not.toBeNull();
+  }));
+
+  it("selects the replaced file on a system that ignores case", fakeAsync(() => {
+    start({ "a.txt": "a", "b.txt": "b" });
+    ignoreCase();
+    confirm.and.returnValue(of(undefined));
+
+    rename("B.txt");
+    expect([...server]).toEqual([["b.txt", "copied"]]);
+    expect(component.file?.path).toBe("b.txt");
+
+    server.set("a.txt", "a");
+    create("B.txt");
+    save();
+    expect(server.get("b.txt")).toBe("mine");
+    expect(component.file?.path).toBe("b.txt");
+  }));
+
+  it("keeps the only copy when just the case of its name changes", fakeAsync(() => {
+    start({ "a.txt": "a" });
+    ignoreCase();
+    rename("A.txt");
+    expect(confirm).not.toHaveBeenCalled();
+    expect(server.size).toBe(1);
+
+    // another client renamed it in the meantime
+    server = new Map([["A.txt", "a"]]);
+    confirm.and.returnValue(of(undefined));
+    rename("A.txt");
+    expect(server.size).toBe(1);
+  }));
+
+  it("changes the case of a name on a system that knows it", fakeAsync(() => {
+    start({ "a.txt": "a" });
+    rename("A.txt");
+
+    expect(confirm).not.toHaveBeenCalled();
+    expect([...server.keys()]).toEqual(["A.txt"]);
+    expect(component.file?.path).toBe("A.txt");
+  }));
+
+  it("does not rename a new file to one that exists", fakeAsync(() => {
+    start({ "a.txt": "a" });
+    create("c.txt");
+    rename("a.txt");
+    expect(messages.getSubject().value?.type).toBe(MessageType.ERROR);
+    expect(component.file?.path).toBe("c.txt");
+
+    rename("d.txt");
+    expect(component.file?.path).toBe("d.txt");
+    expect(component.draft?.text).toBe("mine");
+    expect([...server.keys()]).toEqual(["a.txt"]);
+  }));
+
+  it("does not lose a new file to one that gets its name", fakeAsync(() => {
+    start({ "a.txt": "a" });
+    create("c.txt");
+    select("a.txt");
+    rename("c.txt");
+    askName.and.returnValue(of("c.txt"));
+    upload();
+
+    expect([...server.keys()]).toEqual(["a.txt"]);
+    select("c.txt");
+    expect(component.draft?.text).toBe("mine");
+  }));
+
+  describe("with a search", () => {
+    beforeEach(fakeAsync(() => {
+      start({ "a.txt": "a", "b.txt": "b" });
+      search("a.txt");
+      expect(row("b.txt")).toBeNull();
+    }));
+
+    const expectShown = (path: string) => {
+      expect(component.file?.path).toBe(path);
+      expect(row(path)).not.toBeNull();
+      expect(el<HTMLInputElement>("#wmSearchInput").value).toBe("");
+      expect(row("b.txt")).not.toBeNull();
+    };
+
+    it("shows a new file outside of it", fakeAsync(() => {
+      create("new.json");
+      expectShown("new.json");
+      expect(component.draft?.isNew).toBeTrue();
+      save();
+      expectShown("new.json");
+      expect(server.get("a.txt")).toBe("a");
+    }));
+
+    it("shows an uploaded file outside of it", fakeAsync(() => {
+      askName.and.returnValue(of("new.json"));
+      upload();
+      expectShown("new.json");
+    }));
+
+    it("shows a renamed file outside of it", fakeAsync(() => {
+      rename("new.json");
+      expectShown("new.json");
+    }));
+
+    it("shows a renamed file with changes outside of it", fakeAsync(() => {
+      type("mine");
+      rename("new.json");
+      expectShown("new.json");
+      expect(component.draft?.text).toBe("mine");
+    }));
+
+    it("keeps the search for a file in it", fakeAsync(() => {
+      create("aa.txt");
+      expect(component.file?.path).toBe("aa.txt");
+      expect(row("b.txt")).toBeNull();
+    }));
+  });
 });

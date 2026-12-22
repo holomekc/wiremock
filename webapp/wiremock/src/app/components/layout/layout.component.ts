@@ -199,7 +199,7 @@ export class LayoutComponent implements OnInit, OnChanges, OnDestroy {
       }
       opened = true;
       if (this.items && this.items?.length > 0) {
-        this.setActiveItemById(this.activeItemId, UtilService.isDefined(this.activeItemId));
+        this.showItemById(this.activeItemId);
       }
     });
 
@@ -246,17 +246,23 @@ export class LayoutComponent implements OnInit, OnChanges, OnDestroy {
         // the list may have been loaded again in the meantime
         this.select(this.items?.find(current => current.getId() === item.getId()) ?? item, true);
       } else {
-        this.setActiveItem(this.activeItem);
+        // Back on a phone closed it. Its entry comes after the navigation, which must change the entry of the list.
+        this.pane.openDetail(this.setActiveItem(this.activeItem));
       }
     });
     return undefined;
   }
 
-  private setActiveItemById(itemId: string | undefined, noClear = false) {
-    if (this.filteredItems) {
-      this.setActiveItem(UtilService.getActiveItem(this.filteredItems, itemId));
-    } else if (!noClear) {
-      this.setActiveItem();
+  /** The URL names the item. That is news for the page if the browser history or a link changed it. */
+  private showItemById(itemId: string | undefined) {
+    if (itemId ? !this.filteredItems : !this.activeItem) {
+      return;
+    }
+    const item = UtilService.getActiveItem(this.filteredItems, itemId);
+    if (item?.getId() === this.activeItem?.getId()) {
+      this.setActiveItem(item);
+    } else {
+      this.select(item);
     }
   }
 
@@ -291,6 +297,9 @@ export class LayoutComponent implements OnInit, OnChanges, OnDestroy {
     if (!changes) {
       return;
     }
+    if (changes["activeItemId"] && this.lastSearch) {
+      this.leaveSearchFor(this.activeItemId);
+    }
     if (
       changes["items"] &&
       !changes["items"].firstChange &&
@@ -299,6 +308,16 @@ export class LayoutComponent implements OnInit, OnChanges, OnDestroy {
       // We only update filteredItems when actual items changed. activeItemId can be set but it is only a suggestion. This component
       // is responsible for selecting items
       this.onSearchChanged(new SearchEvent(this.lastSearch, this.caseSensitiveSearchEnabled));
+    }
+  }
+
+  /** The page wants to show an item that the search hides, e.g. a new one. */
+  private leaveSearchFor(itemId: string | undefined) {
+    const item = this.items?.find(candidate => candidate.getId() === itemId);
+    if (item && !UtilService.deepSearch([item], this.lastSearch!, this.caseSensitiveSearchEnabled).length) {
+      this.clearSearch();
+      // the items can change at once, before the search field reports it
+      this.lastSearch = "";
     }
   }
 
