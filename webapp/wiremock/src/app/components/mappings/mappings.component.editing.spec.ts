@@ -307,7 +307,11 @@ describe("MappingsComponent editing", () => {
       for (const label of ["Delay", "Templating", "Proxy", "Webhook", "Remove prefix"]) {
         await add("response", label);
       }
-      for (const label of ["Priority", "Scenario", "Comment"]) {
+      await add("settings", "Priority");
+      const priority = el<HTMLInputElement>('[data-row="priority"] input, [data-row="priority"] textarea');
+      expect(document.activeElement).toBe(priority);
+      expect(getSelection()?.toString()).withContext("typing replaces the default").toBe(priority.value);
+      for (const label of ["Scenario", "Comment"]) {
         await add("settings", label);
       }
       await type('[data-row="scenarioName"] textarea', "s");

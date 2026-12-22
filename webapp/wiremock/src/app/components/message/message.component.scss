@@ -1,32 +1,20 @@
-#wmAlertContainer {
-  position: absolute;
-  left: 0;
+// above the save bar, and away from the actions in the page head
+.toast-container {
   right: 0;
-  top: 0;
-  bottom: 0;
-
-  margin-left: auto;
-  margin-right: auto;
-  padding-top: 20px;
-  max-width: 50%;
-  height: 100%;
-  z-index: 1000;
-  pointer-events: none;
+  bottom: 60px;
+  max-width: 100%;
+  padding: 16px;
 }
 
-#wmAlertContainer > * {
-  pointer-events: auto;
+.wmToast {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
 }
 
 .wmAlertText {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
   white-space: pre-wrap;
-}
-
-img {
-  height: 16px;
-}
-
-.wmMessageHeader {
-  display: flex;
-  align-items: center;
 }

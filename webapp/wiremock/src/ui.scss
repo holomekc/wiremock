@@ -609,6 +609,11 @@ wm-list-row {
       justify-content: center;
     }
 
+    > .wmHeadActions {
+      flex: 1 1 0;
+      justify-content: flex-end;
+    }
+
     > .wmToggleList {
       display: none;
     }

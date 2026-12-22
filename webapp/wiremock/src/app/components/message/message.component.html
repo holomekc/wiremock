@@ -1,4 +1,4 @@
-<div class="toast-container top-0 end-0 p-3">
+<div class="toast-container">
   @for (message of messages; track message) {
     <ngb-toast
       [autohide]="true"
@@ -13,18 +13,14 @@
               : ''
       "
       (hidden)="remove(message)">
-      <ng-template ngbToastHeader>
-        <div class="wmMessageHeader me-auto">
-          <img alt="WireMock" [src]="'assets/img/wiremock-concept-icon-01.png'" />
-          <strong>WireMock</strong>
-        </div>
-      </ng-template>
-      @if (!message.html) {
-        <span class="wmAlertText">{{ message.message }}</span>
-      }
-      @if (message.html) {
-        <span class="wmAlertText" [innerHtml]="message.html"></span>
-      }
+      <div class="wmToast">
+        @if (message.html) {
+          <span class="wmAlertText" [innerHtml]="message.html"></span>
+        } @else {
+          <span class="wmAlertText">{{ message.message }}</span>
+        }
+        <button type="button" class="btn-close" aria-label="Close" (click)="remove(message)"></button>
+      </div>
     </ngb-toast>
   }
 </div>

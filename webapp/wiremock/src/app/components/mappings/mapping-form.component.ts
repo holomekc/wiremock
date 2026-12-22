@@ -236,7 +236,12 @@ export class MappingFormComponent implements OnChanges {
     afterNextRender(
       () => {
         const target = this.find(`[data-row="${row}"]`);
-        target?.querySelector<HTMLElement>("textarea, input:not([type=file]), select, button")?.focus();
+        const field = target?.querySelector<HTMLElement>("textarea, input:not([type=file]), select, button");
+        field?.focus();
+        if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) {
+          // typing replaces what the row starts with
+          field.select();
+        }
         target?.scrollIntoView?.({ block: "nearest" });
       },
       { injector: this.injector }
