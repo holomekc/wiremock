@@ -25,6 +25,7 @@ import static com.github.tomakehurst.wiremock.testsupport.WireMatchers.findServe
 import static com.github.tomakehurst.wiremock.verification.diff.JUnitStyleDiffRenderer.junitStyleDiffMessage;
 import static java.lang.System.lineSeparator;
 import static net.javacrumbs.jsonunit.JsonMatchers.jsonEquals;
+import static net.javacrumbs.jsonunit.JsonMatchers.jsonPartEquals;
 import static org.apache.hc.core5.http.ContentType.TEXT_PLAIN;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.allOf;
@@ -58,6 +59,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 public class VerificationAcceptanceTest {
@@ -1090,6 +1092,34 @@ public class VerificationAcceptanceTest {
       assertThrows(RequestJournalDisabledException.class, () -> wireMockRule.snapshotRecord());
 
       assertThat(wireMockRule.getStubMappings().size(), is(0));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+      "GET,/__admin/mappings/unmatched,",
+      "DELETE,/__admin/mappings/unmatched,",
+      "POST,/__admin/requests/remove,{}",
+      "POST,/__admin/requests/remove-by-metadata,{\"matchesJsonPath\":\"$.a\"}",
+      "POST,/__admin/recordings/snapshot,{}",
+      "POST,/__admin/recordings/start,{}"
+    })
+    void refusesWhatNeedsTheRequestJournalWithAClientError(
+        String method, String url, String body) {
+      stubFor(get("/kept").willReturn(ok()));
+      WireMockTestClient testClient = new WireMockTestClient(wireMockRule.getPort());
+
+      WireMockResponse response =
+          method.equals("POST")
+              ? testClient.postJson(url, body)
+              : method.equals("DELETE") ? testClient.delete(url) : testClient.get(url);
+
+      assertThat(response.statusCode(), is(422));
+      assertThat(
+          response.content(),
+          jsonPartEquals(
+              "errors[0].title",
+              "The request journal is disabled, so no verification or request searching operations are available"));
+      assertThat(wireMockRule.getStubMappings().size(), is(1));
     }
   }
 
