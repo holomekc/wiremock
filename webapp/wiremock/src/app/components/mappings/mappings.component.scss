@@ -1,0 +1,4 @@
+:host(.wmImportDropActive) {
+  outline: 2px dashed var(--bs-primary);
+  outline-offset: -4px;
+}

@@ -1,0 +1,69 @@
+<div class="d-flex align-items-center gap-2 mb-1">
+  <strong>Near misses</strong>
+  <button
+    type="button"
+    class="btn btn-sm btn-link p-0"
+    title="Reload the near misses"
+    aria-label="Reload the near misses"
+    [disabled]="!request"
+    (click)="refresh()">
+    <fa-icon icon="sync-alt"></fa-icon>
+  </button>
+</div>
+
+@if (failed) {
+  <div class="text-danger small">Could not load near misses.</div>
+} @else if (!nearMisses) {
+  <div class="text-body-secondary small">Loading…</div>
+} @else if (nearMisses.length === 0) {
+  <div class="text-body-secondary small">No stub comes close.</div>
+} @else {
+  @for (nearMiss of nearMisses; track nearMiss.stubId) {
+    <div class="wmNearMiss border rounded px-2 py-1 mb-1">
+      <div class="d-flex align-items-center gap-2">
+        <a
+          class="wmNearMissStub text-truncate"
+          routerLink="/mappings"
+          [queryParams]="{ active: nearMiss.stubId }"
+          title="Open the stub in the mappings">
+          {{ nearMiss.title }}
+        </a>
+        <span class="badge text-bg-secondary ms-auto" title="0 matches exactly, 1 matches nothing">
+          distance {{ nearMiss.distance | number: "1.2-2" }}
+        </span>
+      </div>
+      @if (nearMiss.differences.length > 0) {
+        <table class="table table-sm mb-0 small wmNearMissDiff">
+          <tbody>
+            @for (difference of nearMiss.differences; track $index) {
+              <tr [class.table-danger]="difference.status === 'mismatch'">
+                <td class="wmNearMissIcon">
+                  @if (difference.status === "mismatch") {
+                    <fa-icon icon="times" title="does not match"></fa-icon>
+                  } @else {
+                    <span class="fw-bold" title="only the server can tell">?</span>
+                  }
+                </td>
+                <td class="text-nowrap">{{ difference.part }}</td>
+                <td class="wmNearMissValue" [title]="difference.expected">
+                  <span class="text-body-secondary">expected</span> {{ difference.expected }}
+                </td>
+                <td class="wmNearMissValue" [title]="difference.actual">
+                  @if (difference.actual) {
+                    <span class="text-body-secondary">actual</span> {{ difference.actual }}
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+      @if (nearMiss.matching.length > 0) {
+        <div class="small text-body-secondary">
+          <fa-icon icon="check"></fa-icon>
+          {{ nearMiss.matching.join(", ") }}
+        </div>
+      }
+    </div>
+  }
+}

@@ -1,6 +1,31 @@
-<wm-layout [items]="serveEventResult ? serveEventResult.requests : []">
+<wm-layout #layout [items]="filteredRequests">
   <ng-template #actions let-activeItem>
     <div class="btn-group" role="group">
+      <div ngbDropdown class="btn-group" role="group" placement="bottom-left">
+        <button
+          type="button"
+          class="btn btn-secondary"
+          [disabled]="!activeItem"
+          title="Create a stub mapping that matches this request and open it"
+          wmWriteAction
+          (click)="createStub(activeItem)">
+          <fa-icon icon="plus"></fa-icon>
+          Create Stub
+        </button>
+        <button
+          type="button"
+          class="btn btn-secondary dropdown-toggle-split"
+          ngbDropdownToggle
+          aria-label="Create Stub options"
+          wmWriteAction
+          [disabled]="!activeItem"></button>
+        <div ngbDropdownMenu class="dropdown-menu px-3">
+          <div class="form-check text-nowrap">
+            <input class="form-check-input" type="checkbox" id="wmStubJsonBody" [(ngModel)]="includeJsonBody" />
+            <label class="form-check-label" for="wmStubJsonBody">Match JSON body (equalToJson)</label>
+          </div>
+        </div>
+      </div>
       <div ngbDropdown class="btn-group" role="group">
         <button type="button" class="btn btn-secondary" [disabled]="!activeItem" (click)="copyCurl(activeItem)">
           <fa-icon icon="copy"></fa-icon>
@@ -32,6 +57,14 @@
         <option [ngValue]="undefined">All</option>
       </select>
     </div>
+    <wm-journal-filter
+      class="d-block mt-2"
+      [filter]="filter"
+      [showStatus]="true"
+      [shown]="layout.filteredItems?.length"
+      [loaded]="serveEventResult?.requests?.length"
+      [total]="serveEventResult?.meta?.total"
+      (filterChange)="onFilterChange($event)"></wm-journal-filter>
   </ng-template>
 
   <ng-template #content let-activeItem>

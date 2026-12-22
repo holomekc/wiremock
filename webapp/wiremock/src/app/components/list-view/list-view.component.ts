@@ -109,6 +109,11 @@ export class ListViewComponent implements OnChanges, AfterViewChecked {
     }
   }
 
+  /** First line of the item's comment, if it has one. */
+  commentOf(item: Item): string | undefined {
+    return UtilService.firstLine(item.getComment?.());
+  }
+
   enableProxy(item: Item) {
     this.wiremockService.enableProxy(item.getId()).subscribe({
       next: () => {

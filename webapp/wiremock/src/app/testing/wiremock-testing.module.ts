@@ -38,8 +38,12 @@ import { CurlPreviewComponent } from "../components/curl-preview/curl-preview.co
 import { MappingTestComponent } from "../components/mapping-test/mapping-test.component";
 import { TreeViewComponent } from "../components/tree-view/tree-view.component";
 import { FileNameComponent } from "../dialogs/file-name/file-name.component";
+import { MappingCommentComponent } from "../components/mapping-comment/mapping-comment.component";
+import { ImportMappingsComponent } from "../dialogs/import-mappings/import-mappings.component";
 import { ConfirmDialogComponent } from "../dialogs/confirm-dialog/confirm-dialog.component";
 import { FilesComponent } from "../components/files/files.component";
+import { NearMissesComponent } from "../components/near-misses/near-misses.component";
+import { JournalFilterComponent } from "../components/journal-filter/journal-filter.component";
 import { WebSocketService } from "../services/web-socket.service";
 import { WiremockService } from "../services/wiremock.service";
 import { WriteActionDirective } from "../directives/write-action.directive";
@@ -77,7 +81,11 @@ const DECLARATIONS = [
   TreeViewComponent,
   FileNameComponent,
   ConfirmDialogComponent,
+  MappingCommentComponent,
+  ImportMappingsComponent,
   FilesComponent,
+  NearMissesComponent,
+  JournalFilterComponent,
 ];
 
 const MODULES = [

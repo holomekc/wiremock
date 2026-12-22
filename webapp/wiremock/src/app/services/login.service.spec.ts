@@ -4,7 +4,7 @@ import { HttpTestingController, provideHttpClientTesting, TestRequest } from "@a
 import { provideRouter, Router } from "@angular/router";
 import { firstValueFrom } from "rxjs";
 
-import { AuthState, LoginService, MeResponse } from "./login.service";
+import { AuthState, isMfaChallenge, LoginService, MeResponse, MfaChallenge } from "./login.service";
 import { environment } from "../../environments/environment";
 
 const ME = environment.url + "auth/me";
@@ -131,7 +131,7 @@ describe("LoginService", () => {
       expect(req.request.body).toEqual({ username: "alice", password: "a-long-password" });
       req.flush(me({ role: "READ_ONLY", csrfToken: "csrf-2" }));
 
-      const state = await result;
+      const state = (await result) as AuthState;
       expect(state.authenticated).toBeTrue();
       expect(state.role).toBe("READ_ONLY");
       expect(service.state.csrfToken).toBe("csrf-2");
@@ -187,6 +187,71 @@ describe("LoginService", () => {
       expect(state.user).toBe("admin");
     });
 
+    it("asks for a second factor when the password is right and the user has TOTP", async () => {
+      const result = firstValueFrom(service.login("alice", "a-long-password"));
+      http.expectOne(environment.url + "auth/login").flush({
+        mode: "session",
+        authenticated: false,
+        setupRequired: false,
+        mfaRequired: true,
+        pendingToken: "pending-1",
+      });
+
+      const outcome = await result;
+      expect(isMfaChallenge(outcome)).toBeTrue();
+      expect((outcome as MfaChallenge).pendingToken).toBe("pending-1");
+      expect(service.state.authenticated).toBeFalse();
+    });
+
+    it("finishes the login with a TOTP code via POST auth/login/totp", async () => {
+      const result = firstValueFrom(service.loginSecondFactor("pending-1", { code: "123456" }));
+
+      const req = http.expectOne(environment.url + "auth/login/totp");
+      expect(req.request.method).toBe("POST");
+      expect(req.request.body).toEqual({ pendingToken: "pending-1", code: "123456" });
+      req.flush(me({ totpEnabled: true, recoveryCodesLeft: 10 }));
+
+      const state = await result;
+      expect(state.authenticated).toBeTrue();
+      expect(service.state.totpEnabled).toBeTrue();
+      expect(service.state.recoveryCodesLeft).toBe(10);
+    });
+
+    it("finishes the login with a recovery code", async () => {
+      const result = firstValueFrom(service.loginSecondFactor("pending-1", { recoveryCode: "abcd-efgh-ijkl" }));
+
+      const req = http.expectOne(environment.url + "auth/login/totp");
+      expect(req.request.body).toEqual({ pendingToken: "pending-1", recoveryCode: "abcd-efgh-ijkl" });
+      req.flush(me({ totpEnabled: true, recoveryCodesLeft: 9 }));
+
+      expect((await result).recoveryCodesLeft).toBe(9);
+    });
+
+    it("sets up, enables and disables TOTP for the own user", async () => {
+      const setup = firstValueFrom(service.startTotpSetup());
+      const setupReq = http.expectOne(environment.url + "auth/totp/setup");
+      expect(setupReq.request.method).toBe("POST");
+      setupReq.flush({
+        secret: "JBSWY3DPEHPK3PXP",
+        otpauthUri: "otpauth://totp/x",
+        issuer: "WireMock",
+        account: "alice",
+      });
+      expect((await setup).secret).toBe("JBSWY3DPEHPK3PXP");
+
+      const enable = firstValueFrom(service.enableTotp("123456"));
+      const enableReq = http.expectOne(environment.url + "auth/totp/enable");
+      expect(enableReq.request.body).toEqual({ code: "123456" });
+      enableReq.flush({ recoveryCodes: ["a", "b"] });
+      expect(await enable).toEqual(["a", "b"]);
+
+      const disable = firstValueFrom(service.disableTotp("a-long-password"), { defaultValue: undefined });
+      const disableReq = http.expectOne(environment.url + "auth/totp/disable");
+      expect(disableReq.request.body).toEqual({ password: "a-long-password" });
+      disableReq.flush(null, { status: 204, statusText: "No Content" });
+      await disable;
+    });
+
     it("changes the password via POST auth/password", async () => {
       const result = firstValueFrom(service.changePassword("old-password", "new-long-password"), {
         defaultValue: undefined,
@@ -223,7 +288,7 @@ describe("LoginService", () => {
     });
 
     it("stores credentials only in sessionStorage", async () => {
-      const state = await firstValueFrom(service.login("bob", "secret"));
+      const state = (await firstValueFrom(service.login("bob", "secret"))) as AuthState;
 
       expect(state.authenticated).toBeTrue();
       expect(service.basicCredentials()).toEqual({ username: "bob", password: "secret" });

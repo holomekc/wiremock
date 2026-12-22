@@ -10,7 +10,11 @@ import { Subject } from "rxjs/internal/Subject";
 import { CurlExtractor } from "../../services/curl-extractor";
 import { AutoRefreshService } from "../../services/auto-refresh.service";
 import { NgbModal } from "@ng-bootstrap/ng-bootstrap";
+import { RequestStubService } from "../../services/request-stub.service";
+import { ActivatedRoute, Params, Router } from "@angular/router";
+import { JournalFilter } from "../../model/journal-filter";
 import { CurlPreviewComponent } from "../curl-preview/curl-preview.component";
+import { RequestStubBuilder } from "../../services/request-stub-builder";
 
 @Component({
   selector: "wm-unmatched",
@@ -24,18 +28,31 @@ export class UnmatchedComponent implements OnInit, OnDestroy {
 
   private ngUnsubscribe: Subject<boolean> = new Subject();
 
+  /** Create Stub also matches a JSON body with equalToJson. */
+  includeJsonBody = false;
+
   /** Newest requests to load, undefined loads all. */
   limit: number | undefined = WiremockService.DEFAULT_REQUEST_LIMIT;
   limits = WiremockService.REQUEST_LIMITS;
 
   requestResult!: FindRequestResult;
 
+  /** The structured filter, kept in the route's query params. */
+  filter = new JournalFilter();
+  /** Loaded requests that pass the filter. */
+  filteredRequests: LoggedRequest[] = [];
+  /** since of the last load, null before the first one. */
+  private loadedSince: string | undefined | null = null;
+
   constructor(
     private wiremockService: WiremockService,
     private webSocketService: WebSocketService,
     private messageService: MessageService,
     private autoRefreshService: AutoRefreshService,
-    private modalService: NgbModal
+    private modalService: NgbModal,
+    private requestStubService: RequestStubService,
+    private route: ActivatedRoute,
+    private router: Router
   ) {}
 
   ngOnInit() {
@@ -50,7 +67,35 @@ export class UnmatchedComponent implements OnInit, OnDestroy {
         this.loadMappings();
       });
 
-    this.loadMappings();
+    this.route.queryParams.pipe(takeUntil(this.ngUnsubscribe)).subscribe(params => this.readFilter(params));
+  }
+
+  onFilterChange(filter: JournalFilter) {
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: filter.toParams(),
+      queryParamsHandling: "merge",
+      replaceUrl: true,
+    });
+  }
+
+  /** since filters on the server and needs a reload, the other filters only the loaded requests. */
+  private readFilter(params: Params) {
+    const filter = JournalFilter.fromParams(params);
+    const changed = JSON.stringify(filter.toParams()) !== JSON.stringify(this.filter.toParams());
+    this.filter = filter;
+    if (this.loadedSince === null || filter.since !== this.loadedSince) {
+      this.loadMappings();
+    } else if (changed) {
+      this.applyFilter();
+    }
+  }
+
+  private applyFilter() {
+    const matches = this.filter.predicate(this.filter.sinceDate(new Date()));
+    this.filteredRequests = (this.requestResult?.requests ?? []).filter(request =>
+      matches({ method: request.method, url: request.url, loggedDate: request.loggedDate })
+    );
   }
 
   changeLimit(limit: number | undefined) {
@@ -59,9 +104,11 @@ export class UnmatchedComponent implements OnInit, OnDestroy {
   }
 
   private loadMappings() {
-    this.wiremockService.getUnmatched(this.limit).subscribe(
+    this.loadedSince = this.filter.since;
+    this.wiremockService.getUnmatched(this.limit, this.filter.sinceDate(new Date())).subscribe(
       data => {
         this.requestResult = new FindRequestResult().deserialize(data);
+        this.applyFilter();
       },
       err => {
         UtilService.showErrorMessage(this.messageService, err);
@@ -77,13 +124,12 @@ export class UnmatchedComponent implements OnInit, OnDestroy {
   }
 
   copyRequest(request: LoggedRequest) {
-    const message = this.createMapping(request);
-    this.copyMappingTemplateToClipboard(message);
+    this.copyMappingTemplateToClipboard(RequestStubBuilder.toJson(RequestStubBuilder.stubFor(request)));
   }
 
   copySoap(request: LoggedRequest) {
-    const message = this.createSoapMapping(request);
-    this.copyMappingTemplateToClipboard(message);
+    const stub = RequestStubBuilder.soapStubFor(request);
+    this.copyMappingTemplateToClipboard(stub && RequestStubBuilder.toJson(stub));
   }
 
   copyCurl(request: LoggedRequest) {
@@ -111,75 +157,8 @@ export class UnmatchedComponent implements OnInit, OnDestroy {
     }
   }
 
-  private createMapping(request: LoggedRequest): string {
-    return UtilService.prettify(
-      '{"request": {"method": "' +
-        request.method +
-        '","url": "' +
-        request.url +
-        '"},"response": {"status": 200,"body": "","headers": {"Content-Type": "text/plain"}}}'
-    );
-  }
-
-  private createSoapMapping(request: LoggedRequest): string | undefined {
-    const method: string = request.method;
-    const url: string = request.url;
-    const body: string = request.body;
-    const result = body.match(UtilService.getSoapRecognizeRegex());
-
-    if (!result) {
-      return;
-    }
-
-    const nameSpaces: { [key: string]: string } = {};
-
-    let match;
-    const regex = UtilService.getSoapNamespaceRegex();
-    while ((match = regex.exec(body)) !== null) {
-      nameSpaces[match[1]] = match[2];
-    }
-
-    const soapMethod = body.match(UtilService.getSoapMethodRegex());
-
-    if (!soapMethod) {
-      return;
-    }
-
-    const xPath =
-      "/" +
-      String(result[1]) +
-      ":Envelope/" +
-      String(result[2]) +
-      ":Body/" +
-      String(soapMethod[1]) +
-      ":" +
-      String(soapMethod[2]);
-
-    let printedNamespaces = "";
-
-    let first = true;
-    for (const key of Object.keys(nameSpaces)) {
-      if (!first) {
-        printedNamespaces += ",";
-      } else {
-        first = false;
-      }
-      printedNamespaces += '"' + key + '": "' + nameSpaces[key] + '"';
-    }
-
-    let message =
-      '{"request": {"method": "' +
-      method +
-      '","url": "' +
-      url +
-      '","bodyPatterns": [{"matchesXPath": "' +
-      xPath +
-      '","xPathNamespaces": {' +
-      printedNamespaces +
-      '}}]},"response": {"status": 200,"body": "","headers": {"Content-Type": "text/xml"}}}';
-    message = UtilService.prettify(message);
-
-    return message;
+  createStub(request: LoggedRequest) {
+    this.requestStubService.createAndOpen(request, { includeJsonBody: this.includeJsonBody });
   }
 
   resetJournal() {

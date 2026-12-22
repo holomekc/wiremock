@@ -24,6 +24,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.AclFileAttributeView;
+import java.nio.file.attribute.PosixFileAttributeView;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -148,6 +151,91 @@ class AuthStoreTest {
     assertThat(status(() -> store.createToken("", ADMIN, "alice")), is(400));
     assertThat(status(() -> store.createToken("x".repeat(101), ADMIN, "alice")), is(400));
     assertThat(status(() -> store.createToken("ci", null, "alice")), is(400));
+  }
+
+  @Test
+  void storesTotpAndRecoveryCodesPerUserAndKeepsThemOnUpdates() throws Exception {
+    store.createUser("alice", "a long password!", ADMIN);
+    store.createUser("bob", "a long password!", READ_ONLY);
+
+    store.enableTotp("alice", "v1:sealed", 100, List.of("hash-1", "hash-2"));
+    store.updateUser("alice", "a new long password", ADMIN);
+
+    AuthStore reloaded = new AuthStore(dir, hasher, clock);
+    User alice = reloaded.user("alice").orElseThrow();
+    assertThat(alice.totpEnabled(), is(true));
+    assertThat(alice.totpSecret(), is("v1:sealed"));
+    assertThat(alice.totpLastStep(), is(100L));
+    assertThat(alice.recoveryCodes(), contains("hash-1", "hash-2"));
+    assertThat(reloaded.user("bob").orElseThrow().totpEnabled(), is(false));
+    assertThat(reloaded.users().stream().filter(User.UserView::totpEnabled).count(), is(1L));
+    String json = Files.readString(dir.resolve("users.json"), StandardCharsets.UTF_8);
+    assertThat(json, containsString("totpSecret"));
+    assertThat(json.split("totpSecret").length, is(2));
+  }
+
+  @Test
+  void enablingTotpTwiceOrForUnknownUsersFails() {
+    store.createUser("alice", "a long password!", ADMIN);
+    store.enableTotp("alice", "v1:sealed", 100, List.of("hash"));
+
+    assertThat(status(() -> store.enableTotp("alice", "v1:other", 101, List.of())), is(409));
+    assertThat(status(() -> store.enableTotp("carol", "v1:other", 101, List.of())), is(404));
+  }
+
+  @Test
+  void acceptsEachTotpStepOnlyOnceAndOnlyNewerSteps() {
+    store.createUser("alice", "a long password!", ADMIN);
+    store.enableTotp("alice", "v1:sealed", 100, List.of());
+
+    assertThat(store.acceptTotpStep("alice", 100), is(false));
+    assertThat(store.acceptTotpStep("alice", 99), is(false));
+    assertThat(store.acceptTotpStep("alice", 101), is(true));
+    assertThat(store.acceptTotpStep("alice", 101), is(false));
+    assertThat(
+        new AuthStore(dir, hasher, clock).user("alice").orElseThrow().totpLastStep(), is(101L));
+    assertThat(store.acceptTotpStep("carol", 500), is(false));
+  }
+
+  @Test
+  void removesEachRecoveryCodeOnlyOnce() {
+    store.createUser("alice", "a long password!", ADMIN);
+    store.enableTotp("alice", "v1:sealed", 100, List.of("hash-1", "hash-2"));
+
+    assertThat(store.removeRecoveryCode("alice", "hash-1"), is(true));
+    assertThat(store.removeRecoveryCode("alice", "hash-1"), is(false));
+    assertThat(
+        new AuthStore(dir, hasher, clock).user("alice").orElseThrow().recoveryCodes(),
+        contains("hash-2"));
+    assertThat(store.removeRecoveryCode("carol", "hash-2"), is(false));
+  }
+
+  @Test
+  void disablesTotp() throws Exception {
+    store.createUser("alice", "a long password!", ADMIN);
+    store.enableTotp("alice", "v1:sealed", 100, List.of("hash-1"));
+
+    assertThat(store.disableTotp("alice"), is(true));
+    assertThat(store.disableTotp("alice"), is(false));
+
+    User alice = new AuthStore(dir, hasher, clock).user("alice").orElseThrow();
+    assertThat(alice.totpEnabled(), is(false));
+    assertThat(alice.recoveryCodes(), empty());
+    assertThat(
+        Files.readString(dir.resolve("users.json"), StandardCharsets.UTF_8),
+        not(containsString("hash-1")));
+    assertThat(status(() -> store.disableTotp("carol")), is(404));
+  }
+
+  @Test
+  void restrictsTheUsersFileToItsOwner() throws Exception {
+    store.createUser("alice", "a long password!", ADMIN);
+
+    AclFileAttributeView acl =
+        Files.getFileAttributeView(dir.resolve("users.json"), AclFileAttributeView.class);
+    if (acl != null && Files.getFileAttributeView(dir, PosixFileAttributeView.class) == null) {
+      assertThat(acl.getAcl(), hasSize(1));
+    }
   }
 
   private static int status(Runnable action) {

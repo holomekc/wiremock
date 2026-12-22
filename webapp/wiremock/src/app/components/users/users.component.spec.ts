@@ -50,8 +50,8 @@ describe("UsersComponent", () => {
       .expectOne(r => r.method === "GET" && r.url === AUTH + "users")
       .flush({
         users: [
-          { username: "alice", role: "ADMIN" },
-          { username: "bob", role: "READ_ONLY" },
+          { username: "alice", role: "ADMIN", totpEnabled: false },
+          { username: "bob", role: "READ_ONLY", totpEnabled: true },
         ],
       });
     http.expectOne(r => r.method === "GET" && r.url === AUTH + "tokens").flush({ tokens: [TOKEN] });
@@ -120,6 +120,27 @@ describe("UsersComponent", () => {
         statusText: "No Content",
       });
     http.expectOne(AUTH + "users").flush({ users: [] });
+  });
+
+  it("shows the two-factor status and offers a reset only where it is on", () => {
+    const rows = element().querySelectorAll(".wm-user-row");
+    expect(rows[0].querySelector(".wm-totp-status")?.textContent).toContain("Off");
+    expect(rows[1].querySelector(".wm-totp-status")?.textContent).toContain("On");
+    expect(rows[0].querySelector(".wm-reset-totp")).toBeNull();
+    expect(rows[1].querySelector(".wm-reset-totp")).not.toBeNull();
+  });
+
+  it("resets the two-factor login of a user after confirmation", () => {
+    const open = spyOn(ConfirmDialogComponent, "open").and.returnValue(of(undefined));
+
+    component.resetTotp(component.users[1]);
+
+    expect(open.calls.mostRecent().args[1].message).toContain("bob");
+    http
+      .expectOne(r => r.method === "DELETE" && r.url === AUTH + "users/bob/totp")
+      .flush(null, { status: 204, statusText: "No Content" });
+    http.expectOne(AUTH + "users").flush({ users: [] });
+    expect(messageService.setMessage).toHaveBeenCalled();
   });
 
   it("shows a new token once and copies it", async () => {

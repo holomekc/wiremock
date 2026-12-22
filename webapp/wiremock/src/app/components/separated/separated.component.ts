@@ -110,6 +110,11 @@ export class SeparatedComponent implements OnChanges {
     return <ServeEvent>item;
   }
 
+  /** The item as mapping, undefined for other items. */
+  asStubMapping(item: Item): StubMapping | undefined {
+    return item instanceof StubMapping ? item : undefined;
+  }
+
   downloadFile() {
     this.wiremockService.downloadFile(this.bodyFileName!).subscribe();
   }

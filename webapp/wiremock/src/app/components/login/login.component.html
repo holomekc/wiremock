@@ -22,6 +22,51 @@
             </p>
             <code class="d-block text-break">{{ setupLink }}</code>
           </div>
+        } @else if (pendingToken) {
+          <form id="wmSecondFactor" class="row g-3" #mfaForm="ngForm" (ngSubmit)="submitSecondFactor()">
+            <div class="col-12 text-body-secondary small">Two-factor login for {{ username }}</div>
+            @if (useRecoveryCode) {
+              <div class="col-12">
+                <label for="recoveryCode" class="form-label">Recovery code</label>
+                <input
+                  type="text"
+                  class="form-control"
+                  id="recoveryCode"
+                  name="recoveryCode"
+                  autocomplete="off"
+                  spellcheck="false"
+                  [(ngModel)]="recoveryCode"
+                  required />
+                <div class="form-text">Each recovery code works only once.</div>
+              </div>
+            } @else {
+              <div class="col-12">
+                <label for="totpCode" class="form-label">Code from your authenticator app</label>
+                <input
+                  type="text"
+                  class="form-control"
+                  id="totpCode"
+                  name="totpCode"
+                  inputmode="numeric"
+                  autocomplete="one-time-code"
+                  maxlength="7"
+                  [(ngModel)]="code"
+                  required />
+              </div>
+            }
+            @if (error) {
+              <div class="col-12">
+                <div id="wmLoginError" class="alert alert-danger py-2 mb-0">{{ error }}</div>
+              </div>
+            }
+            <div class="col-12 d-flex flex-wrap gap-2 align-items-center">
+              <button type="submit" class="btn btn-primary" [disabled]="mfaForm.invalid || busy">Verify</button>
+              <button type="button" id="wmToggleRecoveryCode" class="btn btn-link px-0" (click)="toggleRecoveryCode()">
+                {{ useRecoveryCode ? "Use the authenticator app" : "Use a recovery code" }}
+              </button>
+              <button type="button" class="btn btn-link px-0 ms-auto" (click)="cancelSecondFactor()">Back</button>
+            </div>
+          </form>
         } @else if (state?.mode === "session" || state?.mode === "basic") {
           <form class="row g-3" #form="ngForm" (ngSubmit)="login()">
             @if (state?.mode === "basic") {

@@ -28,6 +28,8 @@ export interface MeResponse {
   user: string | null;
   role: Role | null;
   csrfToken: string | null;
+  totpEnabled?: boolean | null;
+  recoveryCodesLeft?: number | null;
 }
 
 export interface AuthState {
@@ -37,7 +39,29 @@ export interface AuthState {
   user: string | null;
   role: Role | null;
   csrfToken: string | null;
+  /** whether the logged-in user has two-factor login (TOTP) */
+  totpEnabled?: boolean;
+  recoveryCodesLeft?: number | null;
 }
+
+/** auth/login answer for users with TOTP: the password was right, a code is still needed. */
+export interface MfaChallenge {
+  mfaRequired: true;
+  pendingToken: string;
+}
+
+export type SecondFactor = { code: string } | { recoveryCode: string };
+
+/** Started TOTP setup of the own user. */
+export interface TotpSetup {
+  secret: string;
+  otpauthUri: string;
+  issuer: string;
+  account: string;
+}
+
+export const isMfaChallenge = (value: unknown): value is MfaChallenge =>
+  typeof value === "object" && value !== null && (value as MfaChallenge).mfaRequired === true;
 
 export interface BasicCredentials {
   username: string;
@@ -50,6 +74,8 @@ const LOGGED_OUT: Omit<AuthState, "mode"> = {
   user: null,
   role: null,
   csrfToken: null,
+  totpEnabled: false,
+  recoveryCodesLeft: null,
 };
 
 // Basic credentials live in sessionStorage only (gone when the tab is closed).
@@ -95,7 +121,8 @@ export class LoginService {
     );
   }
 
-  login(username: string, password: string): Observable<AuthState> {
+  /** Logs in, or returns an {@link MfaChallenge} when the user has two-factor login. */
+  login(username: string, password: string): Observable<AuthState | MfaChallenge> {
     if (this.state.mode === "basic") {
       sessionStorage.setItem(BASIC_USERNAME, username);
       sessionStorage.setItem(BASIC_PASSWORD, password);
@@ -104,8 +131,30 @@ export class LoginService {
       return of(state);
     }
     return this.http
-      .post<MeResponse>(LoginService.url("auth/login"), { username, password })
+      .post<MeResponse | MfaChallenge>(LoginService.url("auth/login"), { username, password })
+      .pipe(map(answer => (isMfaChallenge(answer) ? answer : this.applyMe(answer))));
+  }
+
+  /** Second login step with a TOTP code or a recovery code. */
+  loginSecondFactor(pendingToken: string, factor: SecondFactor): Observable<AuthState> {
+    return this.http
+      .post<MeResponse>(LoginService.url("auth/login/totp"), { pendingToken, ...factor })
       .pipe(map(me => this.applyMe(me)));
+  }
+
+  startTotpSetup(): Observable<TotpSetup> {
+    return this.http.post<TotpSetup>(LoginService.url("auth/totp/setup"), {});
+  }
+
+  /** Confirms the setup; returns the recovery codes, which are only shown this once. */
+  enableTotp(code: string): Observable<string[]> {
+    return this.http
+      .post<{ recoveryCodes: string[] }>(LoginService.url("auth/totp/enable"), { code })
+      .pipe(map(r => r.recoveryCodes ?? []));
+  }
+
+  disableTotp(password: string): Observable<void> {
+    return this.http.post<void>(LoginService.url("auth/totp/disable"), { password });
   }
 
   setup(token: string, username: string, password: string): Observable<AuthState> {
@@ -189,6 +238,8 @@ export class LoginService {
       user: me.user ?? null,
       role: me.role ?? null,
       csrfToken: me.csrfToken ?? null,
+      totpEnabled: me.totpEnabled === true,
+      recoveryCodesLeft: me.recoveryCodesLeft ?? null,
     };
   }
 

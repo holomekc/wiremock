@@ -1,4 +1,14 @@
-import { Component, HostBinding, OnDestroy, OnInit, ViewChild, ChangeDetectionStrategy } from "@angular/core";
+import {
+  Component,
+  HostBinding,
+  HostListener,
+  Optional,
+  OnDestroy,
+  OnInit,
+  ViewChild,
+  ChangeDetectionStrategy,
+} from "@angular/core";
+import { LoginService } from "../../services/login.service";
 import { WiremockService } from "../../services/wiremock.service";
 import { ListStubMappingsResult } from "../../model/wiremock/list-stub-mappings-result";
 import { UtilService } from "../../services/util.service";
@@ -17,7 +27,7 @@ import {
   takeUntil,
   tap,
 } from "rxjs/operators";
-import { EMPTY, forkJoin, merge, Observable, of } from "rxjs";
+import { EMPTY, forkJoin, from, merge, Observable, of } from "rxjs";
 import { MappingChanges } from "./mapping-changes";
 import { MappingHelperService } from "./mapping-helper.service";
 import { Message, MessageService, MessageType } from "../message/message.service";
@@ -30,6 +40,8 @@ import { CodeEditorComponent } from "../code-editor/code-editor.component";
 import { NgbModal } from "@ng-bootstrap/ng-bootstrap";
 import { FileNameComponent } from "../../dialogs/file-name/file-name.component";
 import { ConfirmDialogComponent } from "../../dialogs/confirm-dialog/confirm-dialog.component";
+import { ImportMappingsComponent } from "../../dialogs/import-mappings/import-mappings.component";
+import { ImportOptions, MappingTransfer } from "../../model/wiremock/mapping-transfer";
 
 @Component({
   selector: "wm-mappings",
@@ -43,6 +55,9 @@ export class MappingsComponent implements OnInit, OnDestroy, WebSocketListener {
   private static ACTION_FAILURE_PREFIX = "Action not possible: ";
 
   @HostBinding("class") classes = "wmHolyGrailBody column";
+
+  /** A file is dragged over the page and would be imported on drop. */
+  @HostBinding("class.wmImportDropActive") importDropActive = false;
 
   @ViewChild("editor") editor!: CodeEditorComponent;
 
@@ -75,7 +90,8 @@ export class MappingsComponent implements OnInit, OnDestroy, WebSocketListener {
     private messageService: MessageService,
     private tabSelectionService: TabSelectionService,
     private autoRefreshService: AutoRefreshService,
-    private modalService: NgbModal
+    private modalService: NgbModal,
+    @Optional() private loginService?: LoginService
   ) {}
 
   ngOnInit() {
@@ -292,6 +308,139 @@ export class MappingsComponent implements OnInit, OnDestroy, WebSocketListener {
       });
   }
 
+  // ##### IMPORT / EXPORT #####
+  exportAllMappings() {
+    this.downloadMappings("all");
+  }
+
+  exportMapping(item: Item) {
+    this.downloadMappings(item.getTitle() || item.getId(), [item.getId()]);
+  }
+
+  private downloadMappings(scope: string, ids?: string[]) {
+    this.wiremockService.downloadMappings(scope, ids).subscribe({
+      error: err => UtilService.showErrorMessage(this.messageService, err),
+    });
+  }
+
+  onImportFileSelected(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    // allow to choose the same file again
+    input.value = "";
+    if (file) {
+      this.importMappingsFromFile(file);
+    }
+  }
+
+  /** Preview of the file, options, confirmation if mappings get removed, then POST /__admin/mappings/import. */
+  importMappingsFromFile(file: File) {
+    from(file.text())
+      .pipe(
+        map(text => MappingTransfer.parseImport(text)),
+        catchError(err => {
+          this.messageService.setMessage(
+            new Message(`Cannot import "${file.name}": ${err.message ?? err}`, MessageType.ERROR, 10000)
+          );
+          return EMPTY;
+        }),
+        switchMap(mappings => {
+          const existingIds = (this.result?.mappings ?? []).map(mapping => mapping.getId());
+          return ImportMappingsComponent.open(this.modalService, file.name, mappings, existingIds).pipe(
+            switchMap(options => this.confirmImport(mappings, existingIds, options)),
+            switchMap(options =>
+              this.wiremockService
+                .importMappings(MappingTransfer.importBody(mappings, options))
+                .pipe(map(() => mappings.length))
+            )
+          );
+        })
+      )
+      .subscribe({
+        next: count => {
+          this.messageService.setMessage(
+            new Message(`Imported ${count} mapping${count === 1 ? "" : "s"} from "${file.name}"`, MessageType.INFO)
+          );
+        },
+        error: err => {
+          this.messageService.setMessage(
+            new Message(
+              `Import of "${file.name}" failed: ${MappingsComponent.serverError(err)}`,
+              MessageType.ERROR,
+              10000
+            )
+          );
+        },
+      });
+  }
+
+  private confirmImport(mappings: any[], existingIds: string[], options: ImportOptions): Observable<ImportOptions> {
+    if (!options.deleteAllNotInImport) {
+      return of(options);
+    }
+    const removed = MappingTransfer.preview(mappings, existingIds).notInImport.length;
+    return ConfirmDialogComponent.open(this.modalService, {
+      title: "Import and remove mappings",
+      message: `Import ${mappings.length} mapping${mappings.length === 1 ? "" : "s"} and remove ${removed} existing mapping${
+        removed === 1 ? "" : "s"
+      } that ${removed === 1 ? "is" : "are"} not in the file?`,
+      confirmLabel: "Import and remove",
+    }).pipe(map(() => options));
+  }
+
+  /** The details of a WireMock admin error response ({"errors": [{title, detail}]}) or the plain message. */
+  private static serverError(err: any): string {
+    const errors = err?.error?.errors;
+    if (Array.isArray(errors) && errors.length > 0) {
+      return errors.map((e: any) => [e.title, e.detail].filter(Boolean).join(": ")).join("\n");
+    }
+    if (typeof err?.error === "string" && err.error.length > 0) {
+      return err.error;
+    }
+    return err?.message ?? String(err);
+  }
+
+  private isEditing(): boolean {
+    return this.editMode === State.EDIT || this.editMode === State.NEW;
+  }
+
+  private acceptsDrop(event: DragEvent): boolean {
+    return !this.isEditing() && !this.loginService?.isReadOnly() && MappingsComponent.hasFiles(event);
+  }
+
+  private static hasFiles(event: DragEvent): boolean {
+    return Array.from(event.dataTransfer?.types ?? []).includes("Files");
+  }
+
+  @HostListener("dragover", ["$event"])
+  onDragOver(event: DragEvent) {
+    if (this.acceptsDrop(event)) {
+      event.preventDefault();
+      this.importDropActive = true;
+    }
+  }
+
+  @HostListener("dragleave", ["$event"])
+  onDragLeave(event: DragEvent) {
+    // leaving into a child element is no leave
+    if (!event.relatedTarget || !(event.currentTarget as Node | null)?.contains(event.relatedTarget as Node)) {
+      this.importDropActive = false;
+    }
+  }
+
+  @HostListener("drop", ["$event"])
+  onDrop(event: DragEvent) {
+    this.importDropActive = false;
+    if (!this.acceptsDrop(event)) {
+      return;
+    }
+    event.preventDefault();
+    const file = event.dataTransfer?.files?.[0];
+    if (file) {
+      this.importMappingsFromFile(file);
+    }
+  }
+
   onMessage(): void {
     this.loadMappings();
   }
@@ -330,6 +479,10 @@ export class MappingsComponent implements OnInit, OnDestroy, WebSocketListener {
 
   helpersAddFolder(): void {
     this.setMappingForHelper(MappingHelperService.helperAddFolder(this.getMappingForHelper()));
+  }
+
+  helpersAddComment(): void {
+    this.setMappingForHelper(MappingHelperService.helperAddComment(this.getMappingForHelper()));
   }
 
   helpersAddDelay(): void {

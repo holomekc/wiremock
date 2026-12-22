@@ -38,6 +38,8 @@ public class AdminSessionAuth {
 
   static final Duration IDLE_TIMEOUT = Duration.ofHours(12);
   static final Duration SETUP_TOKEN_LIFETIME = Duration.ofMinutes(15);
+  static final Duration PENDING_LOGIN_LIFETIME = Duration.ofMinutes(5);
+  static final int PENDING_LOGIN_ATTEMPTS = 5;
 
   private final AdminAuthSettings settings;
   private final Notifier notifier;
@@ -46,6 +48,10 @@ public class AdminSessionAuth {
   private final SetupToken setupToken;
   private final RateLimiter loginLimiter;
   private final RateLimiter setupLimiter;
+  private final RateLimiter mfaLimiter;
+  private final RateLimiter mfaUserLimiter;
+  private final PendingLogins pendingLogins;
+  private final TotpService totp;
   private final AdminAccessPolicy policy = new AdminAccessPolicy();
   private final List<LoginMethod> loginMethods;
 
@@ -62,6 +68,12 @@ public class AdminSessionAuth {
     this.setupToken = new SetupToken(SETUP_TOKEN_LIFETIME, clock);
     this.loginLimiter = new RateLimiter(10, 60, Duration.ofMinutes(1), clock);
     this.setupLimiter = new RateLimiter(10, 60, Duration.ofMinutes(1), clock);
+    this.mfaLimiter = new RateLimiter(10, 60, Duration.ofMinutes(1), clock);
+    this.mfaUserLimiter = new RateLimiter(10, 1000, Duration.ofMinutes(5), clock);
+    this.pendingLogins = new PendingLogins(PENDING_LOGIN_LIFETIME, PENDING_LOGIN_ATTEMPTS, clock);
+    this.totp =
+        new TotpService(
+            store, new SecretBox(authDir.resolve(SecretBox.KEY_FILE)), hasher, clock, notifier);
     this.loginMethods = List.of(new PasswordLoginMethod(store));
   }
 
@@ -186,6 +198,24 @@ public class AdminSessionAuth {
 
   public RateLimiter setupLimiter() {
     return setupLimiter;
+  }
+
+  /** Second login step and TOTP confirmation, per client address. */
+  public RateLimiter mfaLimiter() {
+    return mfaLimiter;
+  }
+
+  /** Second login step per user, against guessing codes from many addresses. */
+  public RateLimiter mfaUserLimiter() {
+    return mfaUserLimiter;
+  }
+
+  public PendingLogins pendingLogins() {
+    return pendingLogins;
+  }
+
+  public TotpService totp() {
+    return totp;
   }
 
   public AdminAccessPolicy policy() {

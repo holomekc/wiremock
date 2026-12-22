@@ -55,7 +55,7 @@ By default the admin API and the GUI are open (or protected by `--admin-api-basi
 | Option                         | Environment variable                | Description                                                         |
 |--------------------------------|-------------------------------------|---------------------------------------------------------------------|
 | `--admin-auth=session`         | `WIREMOCK_ADMIN_AUTH=session`       | Enables the login. Cannot be combined with `--admin-api-basic-auth` |
-| `--admin-auth-dir=<dir>`       | `WIREMOCK_ADMIN_AUTH_DIR`           | Where `users.json` and `tokens.json` live. Default `<root-dir>/auth` |
+| `--admin-auth-dir=<dir>`       | `WIREMOCK_ADMIN_AUTH_DIR`           | Where `users.json`, `tokens.json` and `secret.key` live. Default `<root-dir>/auth` |
 | `--admin-auth-trust-proxy`     | `WIREMOCK_ADMIN_AUTH_TRUST_PROXY`   | Trust `X-Forwarded-For`/`-Proto` of a reverse proxy                 |
 | `--admin-auth-cors-origins=..` | `WIREMOCK_ADMIN_AUTH_CORS_ORIGINS`  | Comma separated origins allowed to call the admin API cross-origin  |
 
@@ -68,6 +68,12 @@ By default the admin API and the GUI are open (or protected by `--admin-api-basi
   CSRF header.
 - Passwords are stored as Argon2id hashes, tokens only as SHA-256 hashes. Sessions are kept in memory (a restart
   logs everyone out) and expire after 12 hours without activity.
+- **Two-factor login (optional, per user):** under *Password & two-factor login* every user can add an
+  authenticator app (TOTP: 6 digits, 30 s). After the password the login then asks for a code; 10 one-time
+  recovery codes are shown once when turning it on. Turning it off needs the password; admins can reset it for a
+  user under *Users*. Users without it log in as before. The TOTP keys are stored AES-GCM encrypted with
+  `secret.key` from the auth directory (created on first use, owner-only). This protects them if only
+  `users.json` leaks, not if the whole directory does; deleting `secret.key` invalidates all TOTP setups.
 - Behind a TLS terminating proxy set `--admin-auth-trust-proxy` so the session cookie gets the `Secure` flag.
   Without `--admin-auth-cors-origins` the admin API only accepts same-origin browser calls.
 

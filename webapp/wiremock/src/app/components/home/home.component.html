@@ -128,7 +128,7 @@
         @if (authState?.mode === "session" && authState?.authenticated) {
           <a id="wmChangePassword" class="dropdown-item" routerLink="/password">
             <fa-icon icon="key"></fa-icon>
-            Change password
+            Password &amp; two-factor login
           </a>
         }
         @if (canLogout) {

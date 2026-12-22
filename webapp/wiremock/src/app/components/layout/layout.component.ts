@@ -118,16 +118,19 @@ export class LayoutComponent implements OnInit, OnChanges, OnDestroy {
         currentUrl.indexOf(newPath) === -1 ||
         (currentUrl.indexOf(newPath) > -1 && currentUrl.indexOf(this.activeItemId) === -1)
       ) {
-        this.router.navigate([this.router.url.split("?")[0]], {
+        // merge keeps other query params, like the journal filter
+        this.router.navigate([newPath], {
           queryParams: { active: this.activeItemId },
+          queryParamsHandling: "merge",
         });
       }
     } else {
       this.activeItemId = undefined;
-      const currentUrl = this.router.url;
-      const newUrl = this.router.url.split("?")[0];
-      if (currentUrl !== newUrl) {
-        this.router.navigate([newUrl]);
+      if (this.router.parseUrl(this.router.url).queryParamMap.has("active")) {
+        this.router.navigate([this.router.url.split("?")[0]], {
+          queryParams: { active: null },
+          queryParamsHandling: "merge",
+        });
       }
     }
   }

@@ -1,0 +1,69 @@
+<div class="modal-header">
+  <h4 class="modal-title">Import mappings</h4>
+  <button
+    type="button"
+    class="btn-close"
+    tabindex="-1"
+    aria-label="Close"
+    (click)="activeModal.dismiss('cancel')"></button>
+</div>
+<div class="modal-body">
+  <p>
+    <strong>{{ fileName }}</strong> contains {{ preview.total }} mapping{{ preview.total === 1 ? "" : "s" }}:
+    {{ preview.added }} new, {{ preview.conflicts.length }} already exist{{
+      preview.conflicts.length === 1 ? "s" : ""
+    }}.
+  </p>
+  @if (listedConflicts.length > 0) {
+    <p class="mb-1">Already existing (same id):</p>
+    <ul class="small">
+      @for (label of listedConflicts; track $index) {
+        <li class="wmImportConflict">{{ label }}</li>
+      }
+      @if (unlistedConflicts > 0) {
+        <li>… and {{ unlistedConflicts }} more</li>
+      }
+    </ul>
+    <div class="mb-3">
+      <div class="form-check">
+        <input
+          class="form-check-input"
+          type="radio"
+          name="wmImportDuplicatePolicy"
+          id="wmImportOverwrite"
+          value="OVERWRITE"
+          [(ngModel)]="duplicatePolicy" />
+        <label class="form-check-label" for="wmImportOverwrite">Overwrite existing mappings</label>
+      </div>
+      <div class="form-check">
+        <input
+          class="form-check-input"
+          type="radio"
+          name="wmImportDuplicatePolicy"
+          id="wmImportIgnore"
+          value="IGNORE"
+          [(ngModel)]="duplicatePolicy" />
+        <label class="form-check-label" for="wmImportIgnore">Keep existing mappings, skip these</label>
+      </div>
+    </div>
+  }
+  <div class="form-check">
+    <input class="form-check-input" type="checkbox" id="wmImportDeleteOthers" [(ngModel)]="deleteAllNotInImport" />
+    <label class="form-check-label" for="wmImportDeleteOthers">Remove all mappings that are not in the file</label>
+  </div>
+  @if (deleteAllNotInImport) {
+    <div class="alert alert-danger mt-2 mb-0 wmImportDeleteWarning" role="alert">
+      {{ preview.notInImport.length }} existing mapping{{ preview.notInImport.length === 1 ? "" : "s" }} will be
+      removed.
+    </div>
+  }
+</div>
+<div class="modal-footer">
+  <button type="button" class="btn btn-primary btn-import" (click)="import()">
+    <fa-icon icon="upload"></fa-icon>
+    Import
+  </button>
+  <button type="button" class="btn btn-outline btn-cancel" ngbAutofocus (click)="activeModal.dismiss('cancel')">
+    Cancel
+  </button>
+</div>

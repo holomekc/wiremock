@@ -64,6 +64,12 @@ class AdminSessionAuthAcceptanceTest {
 
     assertThat(send("GET", "/__admin/mappings", null, null, null).statusCode(), is(200));
     assertThat(send("GET", "/__admin/auth/me", null, null, null).statusCode(), is(404));
+    assertThat(send("POST", "/__admin/auth/login/totp", "{}", null, null).statusCode(), is(404));
+    assertThat(send("POST", "/__admin/auth/totp/setup", "{}", null, null).statusCode(), is(404));
+    assertThat(send("POST", "/__admin/auth/totp/enable", "{}", null, null).statusCode(), is(404));
+    assertThat(send("POST", "/__admin/auth/totp/disable", "{}", null, null).statusCode(), is(404));
+    assertThat(
+        send("DELETE", "/__admin/auth/users/admin/totp", null, null, null).statusCode(), is(404));
     assertThat(notifier.joined(), not(containsString("[admin-auth]")));
   }
 
@@ -326,6 +332,347 @@ class AdminSessionAuthAcceptanceTest {
         is(204));
     assertThat(
         bearer("GET", "/__admin/mappings", null, full.get("token").asText()).statusCode(), is(401));
+  }
+
+  // ---------------------------------------------------------------- TOTP
+
+  @Test
+  void usersWithoutTotpLogInWithThePasswordOnly() throws Exception {
+    Admin admin = adminSession();
+
+    JsonNode me = json(admin.send("GET", "/__admin/auth/me", null));
+    assertThat(me.get("totpEnabled").asBoolean(), is(false));
+    HttpResponse<String> login = login("admin", ADMIN_PW);
+    assertThat(login.statusCode(), is(200));
+    assertThat(json(login).has("mfaRequired"), is(false));
+    assertThat(login.headers().firstValue("Set-Cookie").isPresent(), is(true));
+  }
+
+  @Test
+  void usersSetUpTotpAndThenNeedACodeAfterThePassword() throws Exception {
+    Admin admin = adminSession();
+
+    JsonNode setup = json(admin.post("/__admin/auth/totp/setup", "{}"));
+    String secret = setup.get("secret").asText();
+    assertThat(
+        setup.get("otpauthUri").asText(),
+        is(
+            "otpauth://totp/WireMock:admin?secret="
+                + secret
+                + "&issuer=WireMock"
+                + "&algorithm=SHA1&digits=6&period=30"));
+    assertThat(admin.post("/__admin/auth/totp/enable", code("wrong!")).statusCode(), is(400));
+    HttpResponse<String> enabled = admin.post("/__admin/auth/totp/enable", code(totp(secret, 0)));
+    assertThat(enabled.statusCode(), is(200));
+    assertThat(json(enabled).get("recoveryCodes").size(), is(10));
+    JsonNode me = json(admin.send("GET", "/__admin/auth/me", null));
+    assertThat(me.get("totpEnabled").asBoolean(), is(true));
+    assertThat(me.get("recoveryCodesLeft").asInt(), is(10));
+
+    HttpResponse<String> first = login("admin", ADMIN_PW);
+    assertThat(first.statusCode(), is(200));
+    assertThat(first.headers().firstValue("Set-Cookie").isPresent(), is(false));
+    JsonNode pending = json(first);
+    assertThat(pending.get("mfaRequired").asBoolean(), is(true));
+    assertThat(pending.get("authenticated").asBoolean(), is(false));
+    String pendingToken = pending.get("pendingToken").asText();
+    assertThat(
+        send("GET", "/__admin/mappings", null, "wiremock_session=" + pendingToken, null)
+            .statusCode(),
+        is(401));
+
+    String next = totp(secret, 1);
+    HttpResponse<String> second = loginTotp(pendingToken, "code", next);
+    assertThat(second.statusCode(), is(200));
+    JsonNode session = json(second);
+    assertThat(session.get("authenticated").asBoolean(), is(true));
+    assertThat(session.get("user").asText(), is("admin"));
+    assertThat(send("GET", "/__admin/mappings", null, cookie(second), null).statusCode(), is(200));
+
+    assertThat(loginTotp(pendingToken, "code", next).statusCode(), is(401));
+    String recoveryCode = json(enabled).get("recoveryCodes").get(0).asText();
+    assertThat(loginTotp(pendingToken, "recoveryCode", recoveryCode).statusCode(), is(401));
+    String again = json(login("admin", ADMIN_PW)).get("pendingToken").asText();
+    assertThat(loginTotp(again, "code", next).statusCode(), is(401));
+    assertThat(notifier.joined(), containsString("login_mfa_failed user=admin"));
+  }
+
+  @Test
+  void wrongPasswordsOfTotpUsersLookLikeAnyOtherWrongPassword() throws Exception {
+    Admin admin = adminSession();
+    enableTotp(admin);
+
+    HttpResponse<String> wrong = login("admin", "wrong password!!");
+    HttpResponse<String> unknown = login("nobody", "wrong password!!");
+
+    assertThat(wrong.statusCode(), is(401));
+    assertThat(wrong.body(), is(unknown.body()));
+    assertThat(wrong.body(), not(containsString("pendingToken")));
+  }
+
+  @Test
+  void recoveryCodesLogInOnceEach() throws Exception {
+    Admin admin = adminSession();
+    List<String> codes = enableTotp(admin).recoveryCodes;
+
+    String token = json(login("admin", ADMIN_PW)).get("pendingToken").asText();
+    HttpResponse<String> ok = loginTotp(token, "recoveryCode", codes.get(0).toUpperCase());
+    assertThat(ok.statusCode(), is(200));
+    assertThat(
+        json(send("GET", "/__admin/auth/me", null, cookie(ok), null))
+            .get("recoveryCodesLeft")
+            .asInt(),
+        is(9));
+
+    String again = json(login("admin", ADMIN_PW)).get("pendingToken").asText();
+    assertThat(loginTotp(again, "recoveryCode", codes.get(0)).statusCode(), is(401));
+    assertThat(loginTotp(again, "recoveryCode", codes.get(1)).statusCode(), is(200));
+  }
+
+  @Test
+  void aPendingLoginAllowsAtMostFiveAttempts() throws Exception {
+    Admin admin = adminSession();
+    String secret = enableTotp(admin).secret;
+    String token = json(login("admin", ADMIN_PW)).get("pendingToken").asText();
+
+    for (int i = 0; i < 5; i++) {
+      assertThat(loginTotp(token, "code", "000000x").statusCode(), is(401));
+    }
+
+    assertThat(loginTotp(token, "code", totp(secret, 1)).statusCode(), is(401));
+  }
+
+  @Test
+  void theSecondStepIsRateLimitedPerIp() throws Exception {
+    Admin admin = adminSession();
+    enableTotp(admin);
+
+    for (int i = 0; i < 2; i++) {
+      String token = json(login("admin", ADMIN_PW)).get("pendingToken").asText();
+      for (int j = 0; j < 5; j++) {
+        assertThat(loginTotp(token, "code", "000000x").statusCode(), is(401));
+      }
+    }
+
+    String token = "anything";
+    assertThat(loginTotp(token, "code", "123456").statusCode(), is(429));
+    assertThat(notifier.joined(), containsString("login_mfa_rate_limited"));
+  }
+
+  @Test
+  void theSecondStepIsRateLimitedPerUserAcrossAddresses() throws Exception {
+    start(
+        wireMockConfig()
+            .dynamicPort()
+            .usingFilesUnderDirectory(root.toString())
+            .notifier(notifier)
+            .adminAuthSettings(
+                AdminAuthSettings.builder().sessionEnabled(true).trustProxy(true).build()));
+    HttpResponse<String> setup =
+        postJson("/__admin/auth/setup", setupBody(setupToken(), "admin", ADMIN_PW), null, null);
+    enableTotp(new Admin(cookie(setup), json(setup).get("csrfToken").asText()));
+
+    int ip = 1;
+    for (int i = 0; i < 2; i++) {
+      String token =
+          json(fromIp(ip++, "/__admin/auth/login", loginBody("admin", ADMIN_PW)))
+              .get("pendingToken")
+              .asText();
+      for (int j = 0; j < 5; j++) {
+        assertThat(fromIp(ip++, "/__admin/auth/login/totp", totpBody(token)).statusCode(), is(401));
+      }
+    }
+    String token =
+        json(fromIp(ip++, "/__admin/auth/login", loginBody("admin", ADMIN_PW)))
+            .get("pendingToken")
+            .asText();
+
+    assertThat(fromIp(ip, "/__admin/auth/login/totp", totpBody(token)).statusCode(), is(429));
+    assertThat(notifier.joined(), containsString("login_mfa_rate_limited user=admin"));
+  }
+
+  @Test
+  void aPasswordChangeEndsPendingLogins() throws Exception {
+    Admin admin = adminSession();
+    String secret = enableTotp(admin).secret;
+    String token = json(login("admin", ADMIN_PW)).get("pendingToken").asText();
+
+    admin.post(
+        "/__admin/auth/password",
+        "{\"currentPassword\":\"" + ADMIN_PW + "\",\"newPassword\":\"new admin password\"}");
+
+    assertThat(loginTotp(token, "code", totp(secret, 1)).statusCode(), is(401));
+  }
+
+  @Test
+  void theSecondStepNeedsAJsonContentType() throws Exception {
+    setUpAdmin();
+
+    HttpRequest request =
+        HttpRequest.newBuilder(uri("/__admin/auth/login/totp"))
+            .header("Content-Type", "text/plain")
+            .POST(HttpRequest.BodyPublishers.ofString("{\"pendingToken\":\"x\",\"code\":\"1\"}"))
+            .build();
+
+    assertThat(http.send(request, HttpResponse.BodyHandlers.ofString()).statusCode(), is(415));
+  }
+
+  @Test
+  void disablingTotpNeedsTheCurrentPassword() throws Exception {
+    Admin admin = adminSession();
+    enableTotp(admin);
+
+    assertThat(
+        admin
+            .post("/__admin/auth/totp/disable", "{\"password\":\"wrong password!!\"}")
+            .statusCode(),
+        is(403));
+    assertThat(
+        admin
+            .post("/__admin/auth/totp/disable", "{\"password\":\"" + ADMIN_PW + "\"}")
+            .statusCode(),
+        is(204));
+
+    assertThat(json(login("admin", ADMIN_PW)).has("mfaRequired"), is(false));
+    assertThat(
+        admin
+            .post("/__admin/auth/totp/disable", "{\"password\":\"" + ADMIN_PW + "\"}")
+            .statusCode(),
+        is(409));
+  }
+
+  @Test
+  void setupIsRefusedWhileTotpIsEnabledAndNeedsCsrf() throws Exception {
+    Admin admin = adminSession();
+
+    assertThat(
+        send("POST", "/__admin/auth/totp/setup", "{}", admin.cookie, null).statusCode(), is(403));
+    enableTotp(admin);
+    assertThat(admin.post("/__admin/auth/totp/setup", "{}").statusCode(), is(409));
+  }
+
+  @Test
+  void readOnlyUsersManageTheirOwnTotpAndAdminsResetIt() throws Exception {
+    Admin admin = adminSession();
+    admin.post(
+        "/__admin/auth/users",
+        "{\"username\":\"viewer\",\"password\":\"viewer password\",\"role\":\"READ_ONLY\"}");
+    HttpResponse<String> login = login("viewer", "viewer password");
+    Admin viewer = new Admin(cookie(login), json(login).get("csrfToken").asText());
+
+    Enabled enabled = enableTotp(viewer);
+    assertThat(enabled.recoveryCodes, hasSize(10));
+    JsonNode users = json(admin.send("GET", "/__admin/auth/users", null));
+    assertThat(users.toString(), containsString("\"totpEnabled\":true"));
+    assertThat(users.toString(), not(containsString(enabled.secret)));
+    assertThat(users.toString(), not(containsString("recoveryCodes")));
+    assertThat(
+        viewer.send("DELETE", "/__admin/auth/users/viewer/totp", null).statusCode(), is(403));
+
+    assertThat(admin.send("DELETE", "/__admin/auth/users/viewer/totp", null).statusCode(), is(204));
+    assertThat(admin.send("DELETE", "/__admin/auth/users/nobody/totp", null).statusCode(), is(404));
+    assertThat(json(login("viewer", "viewer password")).has("mfaRequired"), is(false));
+    assertThat(notifier.joined(), containsString("totp_reset user=viewer?by:admin"));
+  }
+
+  @Test
+  void enablingTotpEndsTheOtherSessionsOfTheUser() throws Exception {
+    Admin admin = adminSession();
+    String other = cookie(login("admin", ADMIN_PW));
+
+    enableTotp(admin);
+
+    assertThat(send("GET", "/__admin/mappings", null, other, null).statusCode(), is(401));
+    assertThat(admin.send("GET", "/__admin/mappings", null).statusCode(), is(200));
+  }
+
+  @Test
+  void apiTokensCantSetUpTotp() throws Exception {
+    Admin admin = adminSession();
+    String token =
+        json(admin.post("/__admin/auth/tokens", "{\"name\":\"ci\",\"role\":\"ADMIN\"}"))
+            .get("token")
+            .asText();
+
+    assertThat(bearer("POST", "/__admin/auth/totp/setup", "{}", token).statusCode(), is(400));
+  }
+
+  @Test
+  void secretsCodesAndTokensOfTheTotpFlowAreNeverLogged() throws Exception {
+    Admin admin = adminSession();
+    Enabled enabled = enableTotp(admin);
+    String token = json(login("admin", ADMIN_PW)).get("pendingToken").asText();
+    String code = totp(enabled.secret, 1);
+    loginTotp(token, "code", code);
+
+    String log = notifier.joined();
+    assertThat(log, not(containsString(enabled.secret)));
+    assertThat(log, not(containsString(token)));
+    assertThat(log, not(containsString("\"" + code + "\"")));
+    for (String recoveryCode : enabled.recoveryCodes) {
+      assertThat(log, not(containsString(recoveryCode)));
+    }
+  }
+
+  @Test
+  void totpSecretsAreStoredEncrypted() throws Exception {
+    Admin admin = adminSession();
+    String secret = enableTotp(admin).secret;
+
+    String users = java.nio.file.Files.readString(root.resolve("auth").resolve("users.json"));
+    assertThat(users, matchesPattern("(?s).*\"totpSecret\" ?: ?\"v1:.*"));
+    assertThat(users, not(containsString(secret)));
+    assertThat(java.nio.file.Files.exists(root.resolve("auth").resolve("secret.key")), is(true));
+  }
+
+  static class Enabled {
+    final String secret;
+    final List<String> recoveryCodes;
+
+    Enabled(String secret, List<String> recoveryCodes) {
+      this.secret = secret;
+      this.recoveryCodes = recoveryCodes;
+    }
+  }
+
+  Enabled enableTotp(Admin user) throws Exception {
+    String secret = json(user.post("/__admin/auth/totp/setup", "{}")).get("secret").asText();
+    HttpResponse<String> enabled = user.post("/__admin/auth/totp/enable", code(totp(secret, 0)));
+    assertThat(enabled.body(), enabled.statusCode(), is(200));
+    List<String> codes = new java.util.ArrayList<>();
+    json(enabled).get("recoveryCodes").forEach(c -> codes.add(c.asText()));
+    return new Enabled(secret, codes);
+  }
+
+  static String totp(String secret, int stepOffset) {
+    long step = Totp.step(java.time.Instant.now()) + stepOffset;
+    return Totp.code(Totp.fromBase32(secret), step, 6, "HmacSHA1");
+  }
+
+  HttpResponse<String> fromIp(int ip, String path, String body) throws Exception {
+    HttpRequest request =
+        HttpRequest.newBuilder(uri(path))
+            .header("Content-Type", "application/json")
+            .header("X-Forwarded-For", "10.0.0." + ip)
+            .POST(HttpRequest.BodyPublishers.ofString(body))
+            .build();
+    return http.send(request, HttpResponse.BodyHandlers.ofString());
+  }
+
+  static String totpBody(String pendingToken) {
+    return "{\"pendingToken\":\"" + pendingToken + "\",\"code\":\"000000x\"}";
+  }
+
+  static String code(String code) {
+    return "{\"code\":\"" + code + "\"}";
+  }
+
+  HttpResponse<String> loginTotp(String pendingToken, String field, String value) throws Exception {
+    return postJson(
+        "/__admin/auth/login/totp",
+        "{\"pendingToken\":\"" + pendingToken + "\",\"" + field + "\":\"" + value + "\"}",
+        null,
+        null);
   }
 
   // ---------------------------------------------------------------- proxy
