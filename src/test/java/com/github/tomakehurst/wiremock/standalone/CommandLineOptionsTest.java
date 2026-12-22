@@ -365,6 +365,12 @@ public class CommandLineOptionsTest {
   }
 
   @Test
+  public void returnsCorrectlyParsedTimeout() {
+    CommandLineOptions options = new CommandLineOptions("--timeout", "5000");
+    assertThat(options.timeout(), is(5000L));
+  }
+
+  @Test
   public void returnsCorrectlyParsedJettyIdleTimeout() {
     CommandLineOptions options = new CommandLineOptions("--jetty-idle-timeout", "2000");
     assertThat(options.jettySettings().getIdleTimeout().get(), is(2000L));
